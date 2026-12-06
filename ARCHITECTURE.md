@@ -40,10 +40,11 @@ The station EUI is derived from the ESP32-S3 base MAC: `FF FE` is inserted in th
 | `main` | Start order, nothing else | Skeleton |
 | `components/board` | ThinkNode M5 pins, I/O expander, power rails, PCB revision detection | M1: expander, peripheral and radio power, revision. Not run on a device yet |
 | `components/radio` | SX1262 HAL, radio profiles, the RX task | M1: reset, status and version string over SPI. Profiles and RX task in M2 |
+| `components/display` | E-paper (SSD1681). Shows the Smart Parks logo at start, from a low-priority task; a display error is logged and does not stop the station | Logo only. Status screen in M5. Not run on a device yet |
 | `components/capture` | A frame and its metadata to a station line | Stub, M2 |
 | `components/transfer_serial` | Line output over USB serial; later the framed command set of `protocol/serial.md` | Stub, M2 |
 
-Added later, as milestones need them: `lp0_station`, `frame_log`, `gnss`, `timekeeping`, `display`, `input`, `battery`, `transfer_ble`, `ota`, and `third_party/lp0_core` (the portable LP0 library taken from the collar firmware).
+Added later, as milestones need them: `lp0_station`, `frame_log`, `gnss`, `timekeeping`, `input`, `battery`, `transfer_ble`, `ota`, and `third_party/lp0_core` (the portable LP0 library taken from the collar firmware).
 
 Dependencies go one way: `radio` and `board` know nothing of `capture` or the transports, and `capture` knows nothing of the transports. `radio` gets its SPI host and pins from `board`; pin numbers are in `components/board/board_pins.h` only.
 

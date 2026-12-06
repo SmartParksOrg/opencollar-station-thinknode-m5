@@ -4,4 +4,5 @@
 | --- | --- |
 | `fetch_protect_parser.sh` | Fetches the station file parser of Smart Parks Protect at the pinned commit into `tests/host/.cache/`, and checks its SHA-256. Run it before the host tests |
 | `build_flasher_site.py` | Assembles the web flasher from a build directory: the page, the firmware parts with a manifest, and ESP Web Tools at its pinned version |
+| `make_logo_bitmap.py` | Makes `components/display/logo_200x200.pbm` from a 200 x 200 PNG of `assets/brand/logo-stacked.svg`, dark on white with a margin. Render the PNG with any SVG tool, for example a browser screenshot of the SVG at 176 pixels wide, centred on a white 200 x 200 page |
 | `check_image_size.py` | Fails when the application image is larger than 90 % of the `ota_0` partition. CI runs it after the build |

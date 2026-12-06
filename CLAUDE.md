@@ -16,7 +16,11 @@ State today: the M1 code is written and builds, and has not run on a device. `ca
 
 Allowed in parallel, only if Tim asks for it: preparing the portable LP0 core (`lp0_codec`, `lp0_crypto`, `lp0_security`, `lp0_channel_plan`, frame timing, `lorawan_tools`) as a library without Zephyr or LR11xx dependencies, with the firmware's own fixtures as tests. Take it from the branch and commit Tim names, and expect to re-sync when the release version lands.
 
-Out of scope until told otherwise: LP0 discovery replies and sessions on the air, flash frame log, GNSS, display, buttons, BLE, WiFi, OTA, Secure Boot, flash encryption.
+In scope since 2026-12-06 (Tim): the Smart Parks logo on the e-paper at start (D20), and the public web flasher (D19).
+
+There is no ThinkNode M5 at hand yet (Tim, 2026-12-06). Work continues as far as it can without one; everything that touches hardware is marked "not run on a device" and is validated when the first unit arrives. Do not present such code as working.
+
+Out of scope until told otherwise: LP0 discovery replies and sessions on the air, flash frame log, GNSS, the status screen on the display, buttons, BLE, WiFi, OTA, Secure Boot, flash encryption.
 
 ## Hard rules
 

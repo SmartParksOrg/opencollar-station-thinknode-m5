@@ -12,7 +12,7 @@ Unit A stays on its original firmware until the backup and restore procedure is 
 | --- | --- | --- |
 | Module | Built by Meshtastic as ESP32-S3-WROOM-1-N4: 4 MB flash, no PSRAM. Read the real chip with esptool | |
 | SX1262 | NSS 17, SCK 16, MOSI 15, MISO 7, RESET 6, BUSY 5, DIO1 4, power enable 46; DIO2 as RF switch; DIO3 supplies the TCXO (3.3 V) | |
-| E-paper | 1.54 inch, 200 x 200; CS 39, DC 40, RES 41, BUSY 42, SCLK 38, MOSI 45 (its own SPI pins) | |
+| E-paper | Panel GDEY0154D67, controller SSD1681, 1.54 inch, 200 x 200; CS 39, DC 40, RES 41, BUSY 42, SCLK 38, MOSI 45 (its own SPI pins) | |
 | I/O expander | PCA9557 at 0x18 on I2C bus SDA 48, SCL 47: IO4 peripheral power (must be high before radio, GNSS or display work), IO5 backlight, IO1 blue LED, IO2 LED supply, IO3 red LED, IO7 GNSS revision input | |
 | RTC | PCF8563 at 0x51 on I2C SCL 1, SDA 2 | |
 | GNSS | PCB v1.0: L76K; v2.0: AG3352 (IO7 high). UART on GPIO 19 and 20, swapped between revisions; v2.0 needs GPIO10 high for the 0.8 V core rail; reset GPIO13; standby or RTC interrupt GPIO11 | |
@@ -43,6 +43,7 @@ I (...) board: expander inputs 0x.., peripheral power reads high
 I (...) board: PCB revision v1.0 (GNSS L76K)        or v2.0 (GNSS AG3352)
 I (...) radio: status 0x.. (chip mode 2), version string "SX126..."
 I (...) radio: SX126x answers on SPI, in standby; the radio is not configured and does not receive yet
+I (...) display: the Smart Parks logo is on the display
 ```
 
 A step that fails prints an error with its reason and the firmware restarts, so the same error repeats. Copy the log lines into the results below, without the MAC address that the boot loader prints.
@@ -52,6 +53,7 @@ A step that fails prints an error with its reason and the firmware restarts, so 
 | `no I/O expander at 0x18` | Wrong I2C pins or address |
 | `peripheral power was set high but reads low` | IO4 is not the power pin, or something pulls it down |
 | `BUSY stays high` | The radio has no power (GPIO46 or expander IO4), or BUSY or RESET is another pin |
+| `display: ... the station continues without it` | Wrong e-paper pins or another panel; the station works without its display |
 | `no SX126x in standby answers on SPI` | Wrong SPI pins; status 0x00 or 0xff means MISO is stuck |
 
 ## Results
@@ -68,4 +70,5 @@ A step that fails prints an error with its reason and the firmware restarts, so 
 | I/O expander answers, inputs byte | | | |
 | PCB revision as the firmware reads it, against the print on the PCB | | | |
 | SX1262 answers on SPI: status byte and version string | | | |
+| E-paper: the logo shows, upright and not mirrored, after one refresh | | | |
 | Web flasher: port found, bootloader entered without a button, firmware boots | | | |
