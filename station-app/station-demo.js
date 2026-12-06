@@ -34,7 +34,7 @@ export class DemoStation {
     this.mode = this.provisioned ? "lp0_station" : "lp1_monitor";
     // The collar firmware's default radio settings.
     this.radio = { region: 1, bounds: 1, listen_hz: 869150000, answer_hz: 869150000, sf: 7, bw: 250, cr: 1, power: 22 };
-    this.time = 0;
+    this.clockOffset = null; // seconds between the station's clock and this computer's; null: not set
     // For the tests: lose this many replies, or damage the next one.
     this.loseReplies = 0;
     this.damageNext = false;
@@ -95,7 +95,8 @@ export class DemoStation {
       }
       return [
         `ok mode=${this.mode} state=${state} stored=${this.frames.size} first_unacked=${this.firstUnacked} next_seq=${this.nextSeq} full=0 ` +
-          `time=${this.time} time_source=${this.time ? "host" : "none"} uptime=321 rx=${this.nextSeq} crc_errors=0 dropped=0 ` +
+          `time=${this.clockOffset === null ? 321 : Math.floor(Date.now() / 1000) + this.clockOffset} ` +
+          `time_source=${this.clockOffset === null ? "none" : "host"} uptime=321 rx=${this.nextSeq} crc_errors=0 dropped=0 ` +
           `battery_mv=3987 usb=1 ble=0 ${this.gnss()}`,
       ];
     }
@@ -113,7 +114,7 @@ export class DemoStation {
     }
     if (text.startsWith("time set ")) {
       if (Number(words[2]) < 1704067200) return ["err refused"];
-      this.time = Number(words[2]);
+      this.clockOffset = Number(words[2]) - Math.floor(Date.now() / 1000);
       return [`ok time=${words[2]} time_source=host`];
     }
     if (text.startsWith("radio set ")) {

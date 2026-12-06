@@ -168,6 +168,19 @@
     .tabs { view-transition-name: tabs; }
     .tabs a[aria-current="page"] { view-transition-name: tab-marker; }
     ::view-transition-group(tab-marker) { animation-duration: 0.25s; }
+    /* A phone on its side: wide, with little height. The header shrinks to one line. */
+    @media (max-height: 30rem) and (orientation: landscape) {
+      header.wrap { padding-top: 0.75rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 1rem; }
+      .logo img { height: 2.75rem; }
+      h1 { margin: 0; font-size: 1.3rem; }
+      .tabs { margin-top: 0; }
+      .lead { display: none; }
+      header.wrap::after { content: ""; flex-basis: 100%; height: 0; order: 1; }
+      .rule { order: 2; margin: 0.1rem auto 0.9rem; }
+      .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
+      .card { height: 11rem; gap: 0.8rem; }
+      .art { height: 5.5rem; }
+    }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
       @view-transition { navigation: none; }
