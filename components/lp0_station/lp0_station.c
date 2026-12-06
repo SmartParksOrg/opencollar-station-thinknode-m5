@@ -272,6 +272,30 @@ bool lp0_station_active(void)
     return s_active;
 }
 
+const char *lp0_station_state(void)
+{
+    if (!s_active) {
+        return "off";
+    }
+    switch (s_station.phase) {
+    case LP0_STATION_LISTENING:
+        return "listening";
+    case LP0_STATION_OFFER_TX:
+    case LP0_STATION_PENDING:
+    case LP0_STATION_ACCEPT_TX:
+        return "discovered";
+    case LP0_STATION_SWITCH_WAIT:
+    case LP0_STATION_LINK:
+    case LP0_STATION_READY_TX:
+        return "linking";
+    case LP0_STATION_RECEIVING:
+    case LP0_STATION_RECEIPT_TX:
+        return "receiving";
+    default:
+        return "finishing";
+    }
+}
+
 void lp0_station_handle(const radio_frame_t *event)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);

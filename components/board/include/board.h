@@ -36,6 +36,15 @@ typedef struct {
     gpio_num_t busy;
 } board_display_bus_t;
 
+/** The two buttons, the battery measurement and the USB power sense. The ui component is the only user. */
+typedef struct {
+    gpio_num_t button_a;       /**< pressed is low; needs a pull-up */
+    gpio_num_t button_b;
+    gpio_num_t usb_detect;     /**< high when USB power is present */
+    int battery_adc_channel;   /**< on ADC unit 1 */
+    int battery_divider;       /**< the pin sees the battery voltage divided by this */
+} board_ui_pins_t;
+
 /** The PCB revision, told by the GNSS revision input of the I/O expander. */
 typedef enum {
     BOARD_PCB_V1_0, /**< GNSS L76K */
@@ -55,6 +64,9 @@ const board_radio_bus_t *board_radio_bus(void);
 
 /** The e-paper's SPI host and pins. */
 const board_display_bus_t *board_display_bus(void);
+
+/** The buttons, the battery measurement and the USB power sense. */
+const board_ui_pins_t *board_ui_pins(void);
 
 /** The PCB revision read by board_init(). */
 board_pcb_revision_t board_pcb_revision(void);

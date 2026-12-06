@@ -45,6 +45,9 @@ void lp0_station_end(void);
 
 bool lp0_station_active(void);
 
+/** What the station is doing, in a few words for the screen. */
+const char *lp0_station_state(void);
+
 /** Give an event of the radio to the station. Call from the task that reads the radio. */
 void lp0_station_handle(const radio_frame_t *event);
 

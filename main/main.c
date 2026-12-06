@@ -19,32 +19,25 @@
 #include "board.h"
 #include "capture.h"
 #include "control.h"
-#include "display.h"
 #include "frame_log.h"
 #include "lp0_station.h"
 #include "radio.h"
 #include "transfer_serial.h"
+#include "ui.h"
 
 static const char *TAG = "main";
 
 #define FRAME_TASK_STACK_BYTES 4096
 #define COUNTERS_LOG_SECONDS   60
 
-/*
- * The e-paper needs seconds for one refresh. It gets a task of its own at the lowest
- * priority, so the radio never waits for it. A station without a working display still
- * does its work: an error here is logged and nothing more.
- */
-static void display_task(void *arg)
+/* The address a LoRaWAN frame says it comes from: four bytes after the first, low byte first. */
+static uint32_t lorawan_address(const radio_frame_t *frame)
 {
-    esp_err_t err = display_init();
-    if (err == ESP_OK) {
-        err = display_show_logo();
+    if (frame->size < 12) {
+        return 0;
     }
-    if (err != ESP_OK) {
-        ESP_LOGE(TAG, "display: %s; the station continues without it", esp_err_to_name(err));
-    }
-    vTaskDelete(NULL);
+    return (uint32_t)frame->data[1] | (uint32_t)frame->data[2] << 8 | (uint32_t)frame->data[3] << 16 |
+           (uint32_t)frame->data[4] << 24;
 }
 
 /* Every frame the radio hands over becomes one line on the serial port. */
@@ -59,12 +52,19 @@ static void frame_task(void *arg)
         if (lp0_station_active()) {
             /* The station takes every event; what it stores it also prints. */
             if (received) {
+                if (frame.event == RADIO_EVENT_FRAME && frame.size >= 6) {
+                    /* An LP0 frame carries its sender's address in its header, high byte first. */
+                    ui_note_frame((uint32_t)frame.data[2] << 24 | (uint32_t)frame.data[3] << 16 |
+                                      (uint32_t)frame.data[4] << 8 | frame.data[5],
+                                  frame.rssi_dbm, frame.snr_db);
+                }
                 lp0_station_handle(&frame);
             }
             lp0_station_tick();
         } else
 #endif
         if (received && frame.event == RADIO_EVENT_FRAME) {
+            ui_note_frame(lorawan_address(&frame), frame.rssi_dbm, frame.snr_db);
             ESP_ERROR_CHECK(capture_line(&frame, line, sizeof(line)));
             ESP_ERROR_CHECK(transfer_serial_write_line(line));
         }
@@ -109,9 +109,6 @@ void app_main(void)
 
     /* Power and pins first, then the radio, then what consumes its frames. */
     ESP_ERROR_CHECK(board_init());
-    if (xTaskCreate(display_task, "display", 4096, NULL, tskIDLE_PRIORITY + 1, NULL) != pdPASS) {
-        ESP_ERROR_CHECK(ESP_ERR_NO_MEM);
-    }
     ESP_ERROR_CHECK(radio_init());
     ESP_ERROR_CHECK(frame_log_init());
     ESP_ERROR_CHECK(capture_init());
@@ -126,6 +123,8 @@ void app_main(void)
         ESP_LOGW(TAG, "no cluster key or place yet: listening only. Set them with \"lp0 key\" and \"lp0 place\"");
     }
 #endif
+    /* The screen and the buttons last: they show what the others do. */
+    ESP_ERROR_CHECK(ui_start());
     if (xTaskCreate(frame_task, "frames", FRAME_TASK_STACK_BYTES, NULL, tskIDLE_PRIORITY + 3, NULL) != pdPASS) {
         ESP_ERROR_CHECK(ESP_ERR_NO_MEM);
     }

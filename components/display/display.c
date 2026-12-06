@@ -164,24 +164,29 @@ esp_err_t display_init(void)
     return ESP_OK;
 }
 
-esp_err_t display_show_logo(void)
+esp_err_t display_show(const uint8_t *picture)
 {
-    const size_t header = strlen(LOGO_PBM_HEADER);
-    ESP_RETURN_ON_FALSE((size_t)(logo_pbm_end - logo_pbm_start) == header + DISPLAY_FRAME_BYTES &&
-                            memcmp(logo_pbm_start, LOGO_PBM_HEADER, header) == 0,
-                        ESP_ERR_INVALID_SIZE, TAG, "the embedded logo is not a 200 x 200 binary PBM");
-    const uint8_t *bits = logo_pbm_start + header;
-
+    ESP_RETURN_ON_FALSE(s_spi != NULL && picture != NULL, ESP_ERR_INVALID_STATE, TAG, "display_init() comes first");
     ESP_RETURN_ON_ERROR(panel_start(), TAG, "panel start");
     /* Both RAMs get the image, so a later partial refresh starts from what is shown. */
-    ESP_RETURN_ON_ERROR(write_frame(SSD1681_WRITE_RAM_BW, bits), TAG, "image");
-    ESP_RETURN_ON_ERROR(write_frame(SSD1681_WRITE_RAM_RED, bits), TAG, "previous image");
+    ESP_RETURN_ON_ERROR(write_frame(SSD1681_WRITE_RAM_BW, picture), TAG, "image");
+    ESP_RETURN_ON_ERROR(write_frame(SSD1681_WRITE_RAM_RED, picture), TAG, "previous image");
     /* Full refresh: clock and analog on, load temperature and waveform, display, all off. */
     ESP_RETURN_ON_ERROR(command(SSD1681_DISPLAY_UPDATE_2, (const uint8_t[]){0xF7}, 1), TAG, "update mode");
     ESP_RETURN_ON_ERROR(command(SSD1681_MASTER_ACTIVATION, NULL, 0), TAG, "refresh");
     ESP_RETURN_ON_ERROR(wait_while_busy(), TAG, "refresh");
     /* The image stays without power. A hardware reset wakes the panel again. */
     ESP_RETURN_ON_ERROR(command(SSD1681_DEEP_SLEEP_MODE, (const uint8_t[]){0x01}, 1), TAG, "deep sleep");
+    return ESP_OK;
+}
+
+esp_err_t display_show_logo(void)
+{
+    const size_t header = strlen(LOGO_PBM_HEADER);
+    ESP_RETURN_ON_FALSE((size_t)(logo_pbm_end - logo_pbm_start) == header + DISPLAY_FRAME_BYTES &&
+                            memcmp(logo_pbm_start, LOGO_PBM_HEADER, header) == 0,
+                        ESP_ERR_INVALID_SIZE, TAG, "the embedded logo is not a 200 x 200 binary PBM");
+    ESP_RETURN_ON_ERROR(display_show(logo_pbm_start + header), TAG, "logo");
     ESP_LOGI(TAG, "the Smart Parks logo is on the display");
     return ESP_OK;
 }

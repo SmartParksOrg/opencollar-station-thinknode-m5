@@ -53,4 +53,6 @@
 #define BOARD_BUTTON_PIN_2        14
 #define BOARD_BUZZER_PIN          9
 #define BOARD_BATTERY_PIN_ADC     8   /* ADC1 channel 7, divider factor 2 */
+#define BOARD_BATTERY_ADC_CHANNEL 7
+#define BOARD_BATTERY_DIVIDER     2
 #define BOARD_USB_DETECT_PIN      12
