@@ -1,0 +1,308 @@
+/*
+ * The LP0 station on the device, see lp0_station.h. Not run on a device yet.
+ */
+
+#include "lp0_station.h"
+
+#include <string.h>
+
+#include "bootloader_random.h"
+#include "esp_check.h"
+#include "esp_log.h"
+#include "esp_random.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "nvs.h"
+
+#include "capture.h"
+#include "frame_log.h"
+#include "lp0_station_core.h"
+
+static const char *TAG = "lp0";
+
+/* The settings live in the `cfg` partition, which frame_log_init() has opened. */
+#define CONFIG_PARTITION   "cfg"
+#define NVS_NAMESPACE      "lp0"
+#define NVS_KEY            "key"
+#define NVS_ID             "id"
+#define NVS_COUNT          "count"
+#define NVS_TX_END         "tx_end"
+
+/* The discovery channel and its PHY, as in the collar firmware's default settings. */
+#define DISCOVERY_HZ       869150000u
+#define DISCOVERY_SF       7
+#define ROLE_STATION       2
+#define REGION_BOUNDS      1
+/* Transmit counters are reserved in flash this many at a time, so a restart never reuses one. */
+#define COUNTER_BLOCK      64u
+
+static nvs_handle_t s_nvs;
+static SemaphoreHandle_t s_lock;
+static lp0_station_stored_t s_on_stored;
+static lp0_station_t s_station;
+static bool s_active;
+static bool s_has_key;
+static uint8_t s_key[16];
+static uint8_t s_id;
+static uint8_t s_count;
+static uint16_t s_counter;
+static uint16_t s_counter_end;
+
+static int64_t now_ms(void)
+{
+    return esp_timer_get_time() / 1000;
+}
+
+/* ---- what the protocol logic needs from the device ---- */
+
+static radio_profile_t radio_setting(const lp0_station_phy_t *phy)
+{
+    return (radio_profile_t){
+        .name = "lp0_station",
+        .mode = "lp0",
+        .frequency_hz = phy->frequency_hz,
+        .spreading_factor = phy->spreading_factor,
+        .bandwidth_khz = phy->bandwidth_khz,
+        .coding_rate = phy->coding_rate,
+        .preamble_symbols = phy->preamble_symbols,
+        .iq_inverted = phy->iq_inverted,
+    };
+}
+
+static void port_listen(void *context, const lp0_station_phy_t *phy)
+{
+    const radio_profile_t setting = radio_setting(phy);
+    ESP_ERROR_CHECK(radio_listen(&setting));
+}
+
+static void port_transmit(void *context, const lp0_station_phy_t *phy, const uint8_t *frame, size_t length, int64_t at_ms)
+{
+    const radio_profile_t setting = radio_setting(phy);
+    ESP_ERROR_CHECK(radio_transmit(&setting, frame, length, at_ms * 1000));
+}
+
+static bool port_storage_ready(void *context)
+{
+    frame_log_info_t info;
+    frame_log_info(&info);
+    return info.free_bytes >= STATION_LINE_MAX_CHARS;
+}
+
+/* The frame as one station line, into the frame log. True only when the log has it. */
+static bool port_store(void *context, const lp0_station_frame_t *frame)
+{
+    static char line[STATION_LINE_MAX_CHARS];
+    char source[STATION_EUI_CHARS + 1];
+    for (int i = 0; i < 8; i++) {
+        static const char HEX[] = "0123456789ABCDEF";
+        source[2 * i] = HEX[frame->source_eui[i] >> 4];
+        source[2 * i + 1] = HEX[frame->source_eui[i] & 0x0F];
+    }
+    source[STATION_EUI_CHARS] = '\0';
+    const station_line_t fields = {
+        .station_eui = capture_station_eui(),
+        /* No clock yet: the time counts from start, and says so. */
+        .unix_seconds = frame->received_ms / 1000,
+        .time_source = "none",
+        .mode = "lp0",
+        .sequence = frame_log_next_sequence(),
+        .frequency_hz = frame->phy.frequency_hz,
+        .spreading_factor = frame->phy.spreading_factor,
+        .bandwidth_khz = frame->phy.bandwidth_khz,
+        .rssi_dbm = frame->rssi_dbm,
+        .snr_db = frame->snr_db,
+        .data = frame->inner,
+        .size = frame->length,
+        .lp0_version = LP0_CODEC_VERSION,
+        .lp0_source_eui = source,
+        .lp0_session = frame->session_id,
+        .lp0_window = frame->window,
+        .lp0_slot = frame->slot,
+    };
+    const int length = station_line_format(&fields, line, sizeof(line));
+    if (length <= 0 || frame_log_store(line, (size_t)length) != ESP_OK) {
+        return false;
+    }
+    if (s_on_stored != NULL) {
+        s_on_stored(line);
+    }
+    return true;
+}
+
+static void port_random(void *context, uint8_t *bytes, size_t length)
+{
+    /* Without WiFi or Bluetooth running, the chip's random numbers need this source. */
+    bootloader_random_enable();
+    esp_fill_random(bytes, length);
+    bootloader_random_disable();
+}
+
+static bool port_next_counter(void *context, uint16_t *counter)
+{
+    if (s_counter == s_counter_end) {
+        /* Reserve the next block before using its first number. */
+        const uint16_t end = (uint16_t)(s_counter_end + COUNTER_BLOCK);
+        if (nvs_set_u16(s_nvs, NVS_TX_END, end) != ESP_OK || nvs_commit(s_nvs) != ESP_OK) {
+            ESP_LOGE(TAG, "the transmit counter could not be reserved");
+            return false;
+        }
+        s_counter_end = end;
+    }
+    *counter = s_counter++;
+    return true;
+}
+
+static const lp0_station_port_t PORT = {
+    .listen = port_listen,
+    .transmit = port_transmit,
+    .store = port_store,
+    .storage_ready = port_storage_ready,
+    .random = port_random,
+    .next_counter = port_next_counter,
+};
+
+/* ---- settings ---- */
+
+static void fill_settings(struct lp0_settings_snapshot *settings)
+{
+    *settings = (struct lp0_settings_snapshot){
+        .node = {ROLE_STATION, s_id, s_count, REGION_BOUNDS, 0},
+        .radio = {DISCOVERY_SF, LR11XX_RADIO_LORA_BW_250, LR11XX_RADIO_LORA_CR_4_5, 0},
+        .lr_region = SMTC_MODEM_REGION_EU_868,
+        .tx_hz = DISCOVERY_HZ,
+        .rx_hz = DISCOVERY_HZ,
+    };
+    memcpy(settings->link.key, s_key, sizeof(s_key));
+    /* The station EUI, from its sixteen hex digits. */
+    const char *eui = capture_station_eui();
+    for (int i = 0; i < 8; i++) {
+        uint8_t byte = 0;
+        for (int j = 0; j < 2; j++) {
+            const char c = eui[2 * i + j];
+            byte = (uint8_t)(byte << 4 | (c <= '9' ? c - '0' : c - 'A' + 10));
+        }
+        settings->eui[i] = byte;
+    }
+}
+
+esp_err_t lp0_station_init(lp0_station_stored_t on_stored)
+{
+    s_on_stored = on_stored;
+    s_lock = xSemaphoreCreateMutex();
+    ESP_RETURN_ON_FALSE(s_lock != NULL, ESP_ERR_NO_MEM, TAG, "lock");
+    ESP_RETURN_ON_ERROR(nvs_open_from_partition(CONFIG_PARTITION, NVS_NAMESPACE, NVS_READWRITE, &s_nvs), TAG, "settings");
+
+    size_t length = sizeof(s_key);
+    esp_err_t err = nvs_get_blob(s_nvs, NVS_KEY, s_key, &length);
+    ESP_RETURN_ON_FALSE(err == ESP_OK || err == ESP_ERR_NVS_NOT_FOUND, err, TAG, "cluster key");
+    s_has_key = err == ESP_OK && length == sizeof(s_key);
+    err = nvs_get_u8(s_nvs, NVS_ID, &s_id);
+    ESP_RETURN_ON_FALSE(err == ESP_OK || err == ESP_ERR_NVS_NOT_FOUND, err, TAG, "station id");
+    err = nvs_get_u8(s_nvs, NVS_COUNT, &s_count);
+    ESP_RETURN_ON_FALSE(err == ESP_OK || err == ESP_ERR_NVS_NOT_FOUND, err, TAG, "station count");
+    /* After a restart the counter goes on at the end of the block that was reserved. */
+    err = nvs_get_u16(s_nvs, NVS_TX_END, &s_counter_end);
+    ESP_RETURN_ON_FALSE(err == ESP_OK || err == ESP_ERR_NVS_NOT_FOUND, err, TAG, "transmit counter");
+    s_counter = s_counter_end;
+
+    ESP_LOGI(TAG, "station %u of %u, cluster key %s", s_id, s_count, s_has_key ? "set" : "NOT set");
+    return ESP_OK;
+}
+
+bool lp0_station_provisioned(void)
+{
+    return s_has_key && s_count > 0 && s_id < s_count;
+}
+
+esp_err_t lp0_station_set_key(const uint8_t key[16])
+{
+    ESP_RETURN_ON_ERROR(nvs_set_blob(s_nvs, NVS_KEY, key, sizeof(s_key)), TAG, "cluster key");
+    ESP_RETURN_ON_ERROR(nvs_commit(s_nvs), TAG, "cluster key");
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    memcpy(s_key, key, sizeof(s_key));
+    s_has_key = true;
+    xSemaphoreGive(s_lock);
+    return ESP_OK;
+}
+
+esp_err_t lp0_station_set_place(uint8_t id, uint8_t count)
+{
+    ESP_RETURN_ON_FALSE(count > 0 && id < count, ESP_ERR_INVALID_ARG, TAG, "the id must be below the count");
+    ESP_RETURN_ON_ERROR(nvs_set_u8(s_nvs, NVS_ID, id), TAG, "station id");
+    ESP_RETURN_ON_ERROR(nvs_set_u8(s_nvs, NVS_COUNT, count), TAG, "station count");
+    ESP_RETURN_ON_ERROR(nvs_commit(s_nvs), TAG, "station place");
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_id = id;
+    s_count = count;
+    xSemaphoreGive(s_lock);
+    return ESP_OK;
+}
+
+/* ---- running ---- */
+
+esp_err_t lp0_station_begin(void)
+{
+    ESP_RETURN_ON_FALSE(lp0_station_provisioned(), ESP_ERR_INVALID_STATE, TAG,
+                        "set the cluster key and the station's place first");
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    struct lp0_settings_snapshot settings;
+    fill_settings(&settings);
+    const int err = lp0_station_start(&s_station, &settings, &PORT, now_ms());
+    s_active = err == 0;
+    xSemaphoreGive(s_lock);
+    ESP_RETURN_ON_FALSE(err == 0, ESP_FAIL, TAG, "the station settings are refused (%d)", err);
+    ESP_LOGI(TAG, "station mode: answering trackers on %lu Hz, at %d dBm", (unsigned long)DISCOVERY_HZ,
+             CONFIG_STATION_LP0_TX_POWER_DBM);
+    return ESP_OK;
+}
+
+void lp0_station_end(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_active = false;
+    xSemaphoreGive(s_lock);
+}
+
+bool lp0_station_active(void)
+{
+    return s_active;
+}
+
+void lp0_station_handle(const radio_frame_t *event)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (s_active) {
+        const lp0_station_phase_t before = s_station.phase;
+        switch (event->event) {
+        case RADIO_EVENT_FRAME:
+            lp0_station_on_frame(&s_station, event->data, event->size, event->uptime_us / 1000, event->rssi_dbm,
+                                 event->snr_db);
+            break;
+        case RADIO_EVENT_TX_DONE:
+            lp0_station_on_tx_done(&s_station, event->uptime_us / 1000);
+            break;
+        case RADIO_EVENT_TX_FAILED:
+            /* Nothing went out. The station's own watchdog ends the visit. */
+            ESP_LOGW(TAG, "a frame of the station was not sent");
+            break;
+        }
+        if (s_station.phase != before) {
+            ESP_LOGI(TAG, "phase %d -> %d", (int)before, (int)s_station.phase);
+        }
+    }
+    xSemaphoreGive(s_lock);
+}
+
+void lp0_station_tick(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    if (s_active) {
+        const lp0_station_phase_t before = s_station.phase;
+        lp0_station_on_tick(&s_station, now_ms());
+        if (s_station.phase != before) {
+            ESP_LOGI(TAG, "phase %d -> %d", (int)before, (int)s_station.phase);
+        }
+    }
+    xSemaphoreGive(s_lock);
+}
