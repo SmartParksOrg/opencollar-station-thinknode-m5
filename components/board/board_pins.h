@@ -31,13 +31,16 @@
 #define BOARD_EXPANDER_IO_BACKLIGHT      5
 #define BOARD_EXPANDER_IO_GNSS_REVISION  7  /* input: high on PCB v2.0 (AG3352) */
 
-/* Not used before M5; listed so the board file is complete. */
+/* E-paper GDEY0154D67 (controller SSD1681), 200 x 200, on its own SPI host. */
+#define BOARD_EPAPER_SPI_HOST     SPI3_HOST
 #define BOARD_EPAPER_PIN_CS       39
 #define BOARD_EPAPER_PIN_DC       40
 #define BOARD_EPAPER_PIN_RES      41
 #define BOARD_EPAPER_PIN_BUSY     42
 #define BOARD_EPAPER_PIN_SCLK     38
 #define BOARD_EPAPER_PIN_MOSI     45
+
+/* Not used before M5; listed so the board file is complete. */
 #define BOARD_RTC_PIN_SCL         1
 #define BOARD_RTC_PIN_SDA         2
 #define BOARD_RTC_ADDRESS         0x51
