@@ -88,6 +88,15 @@ For a 4 MB flash, in `partitions.csv`, used from the start so that a later OTA n
 
 CI fails when the application image is larger than 90 % of 1536 KB.
 
+## Power
+
+The processor is always awake. Two parts sleep:
+
+- **The radio**, while the LP0 station waits for a tracker: it listens for a short time and sleeps for a longer one, timed to the wake preamble of a DISCOVER (D65). A sleeping radio is woken before any command. In a visit, and in the passive modes, it listens without end.
+- **The GNSS receiver**, after a fix: it sleeps half an hour and then checks again.
+
+Bluetooth is not started until it is asked for (D54).
+
 ## Web flasher
 
 `flasher/index.html` is a static page that installs the firmware over Web Serial with ESP Web Tools. `tools/build_flasher_site.py` puts it together with the parts of one build and a manifest. The page flashes the bootloader, the partition table, the OTA data and the application at the offsets of the build's `flasher_args.json`, as `idf.py flash` does. It does not write `nvs`, `cfg` or `frames`, so an update keeps a station's settings and stored frames unless the user chooses to erase.
