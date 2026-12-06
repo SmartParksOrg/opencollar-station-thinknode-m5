@@ -1,0 +1,8 @@
+# The ESP-IDF container in ci.yml is pinned on purpose (docs/decisions.md, D11) and is
+# changed by hand, together with README.md and CLAUDE.md.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
