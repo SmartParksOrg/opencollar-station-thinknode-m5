@@ -1,6 +1,6 @@
 /*
- * Serial transfer: station lines out over USB serial, as defined in
- * protocol/serial.md. Later the framed command set.
+ * Serial transfer: station lines out over USB serial and a few text commands in, as
+ * defined in protocol/serial.md. Later the framed command set.
  */
 
 #pragma once
@@ -11,10 +11,17 @@
 extern "C" {
 #endif
 
+/** Called with one command line from the host, without its line end. */
+typedef void (*transfer_serial_command_t)(const char *line);
+
 /**
- * Start the component. A stub until M2: it logs and returns ESP_OK.
+ * Take over the console UART for reading and start the task that reads command lines.
+ * `on_command` runs in that task.
  */
-esp_err_t transfer_serial_init(void);
+esp_err_t transfer_serial_init(transfer_serial_command_t on_command);
+
+/** Write one station line, which ends in a newline, as a whole. Safe from any task. */
+esp_err_t transfer_serial_write_line(const char *line);
 
 #ifdef __cplusplus
 }

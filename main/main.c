@@ -1,10 +1,14 @@
 /*
  * OpenCollar station for the Elecrow ThinkNode M5.
  *
- * The application entry: it starts the components in order and does nothing else.
- * M1: the board is powered and the SX1262 is asked to answer. capture and
- * transfer_serial are stubs until M2, see ROADMAP.md.
+ * The application entry: it starts the components in order and joins them. A frame goes
+ * from the radio through capture to the serial port; main is the only place that knows
+ * all three.
+ *
+ * M2: passive reception. The radio receives and never transmits.
  */
+
+#include <string.h>
 
 #include "esp_app_desc.h"
 #include "esp_err.h"
@@ -19,6 +23,9 @@
 #include "transfer_serial.h"
 
 static const char *TAG = "main";
+
+#define FRAME_TASK_STACK_BYTES 4096
+#define COUNTERS_LOG_SECONDS   60
 
 /*
  * The e-paper needs seconds for one refresh. It gets a task of its own at the lowest
@@ -37,10 +44,46 @@ static void display_task(void *arg)
     vTaskDelete(NULL);
 }
 
+/* Every frame the radio hands over becomes one line on the serial port. */
+static void frame_task(void *arg)
+{
+    static radio_frame_t frame;
+    static char line[STATION_LINE_MAX_CHARS];
+    TickType_t last_log = xTaskGetTickCount();
+    for (;;) {
+        if (radio_receive(&frame, pdMS_TO_TICKS(1000)) == ESP_OK) {
+            ESP_ERROR_CHECK(capture_line(&frame, line, sizeof(line)));
+            ESP_ERROR_CHECK(transfer_serial_write_line(line));
+        }
+        if (xTaskGetTickCount() - last_log >= pdMS_TO_TICKS(COUNTERS_LOG_SECONDS * 1000)) {
+            last_log = xTaskGetTickCount();
+            radio_counters_t counters;
+            radio_counters(&counters);
+            ESP_LOGI(TAG, "%s: %lu frames, %lu CRC errors, %lu header errors, %lu dropped", radio_profile()->name,
+                     (unsigned long)counters.frames, (unsigned long)counters.crc_errors,
+                     (unsigned long)counters.header_errors, (unsigned long)counters.dropped);
+        }
+    }
+}
+
+/* The commands of M2, see protocol/serial.md: "radio lp1" and "radio lp0". */
+static void on_command(const char *line)
+{
+    static const char PREFIX[] = "radio ";
+    radio_profile_id_t profile;
+    if (strncmp(line, PREFIX, strlen(PREFIX)) == 0 &&
+        radio_profile_by_name(line + strlen(PREFIX), &profile) == ESP_OK) {
+        ESP_ERROR_CHECK(radio_set_profile(profile));
+        return;
+    }
+    ESP_LOGW(TAG, "unknown command \"%s\"; known: radio lp1, radio lp0", line);
+}
+
 void app_main(void)
 {
     const esp_app_desc_t *app = esp_app_get_description();
-    ESP_LOGI(TAG, "%s %s, M1 bring-up: the radio does not receive or transmit", app->project_name, app->version);
+    ESP_LOGI(TAG, "%s %s, M2 passive reception: the radio receives and never transmits", app->project_name,
+             app->version);
 
     /* Power and pins first, then the radio, then what consumes its frames. */
     ESP_ERROR_CHECK(board_init());
@@ -49,5 +92,9 @@ void app_main(void)
     }
     ESP_ERROR_CHECK(radio_init());
     ESP_ERROR_CHECK(capture_init());
-    ESP_ERROR_CHECK(transfer_serial_init());
+    ESP_ERROR_CHECK(transfer_serial_init(on_command));
+    ESP_ERROR_CHECK(radio_start(RADIO_PROFILE_LP1_MONITOR));
+    if (xTaskCreate(frame_task, "frames", FRAME_TASK_STACK_BYTES, NULL, tskIDLE_PRIORITY + 3, NULL) != pdPASS) {
+        ESP_ERROR_CHECK(ESP_ERR_NO_MEM);
+    }
 }

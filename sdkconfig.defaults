@@ -7,7 +7,11 @@ CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 
 # The console is UART0 through the USB-UART bridge. Native USB is not available.
-CONFIG_ESP_CONSOLE_UART_DEFAULT=y
 
 # The radio must not transmit in M1 to M3 (docs/decisions.md, D13).
 # CONFIG_STATION_RADIO_TX_ENABLE is not set
+
+# Station lines go out at 921600 baud (protocol/serial.md). The ROM boot loader still
+# prints its first lines at 115200.
+CONFIG_ESP_CONSOLE_UART_CUSTOM=y
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=921600
