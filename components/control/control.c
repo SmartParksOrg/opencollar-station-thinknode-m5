@@ -1,0 +1,260 @@
+/*
+ * The station's commands, see control.h and protocol/serial.md.
+ */
+
+#include "control.h"
+
+#include <inttypes.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "esp_app_desc.h"
+#include "esp_heap_caps.h"
+#include "esp_system.h"
+#include "esp_timer.h"
+#include "sdkconfig.h"
+
+#include "board.h"
+#include "capture.h"
+#include "control_line.h"
+#include "frame_log.h"
+#include "lp0_station.h"
+#include "radio.h"
+#include "timekeeping.h"
+
+#define PROTOCOL_VERSION    1
+#if CONFIG_STATION_RADIO_TX_ENABLE
+#define STATION_BUILD       1
+#else
+#define STATION_BUILD       0
+#endif
+#define FRAMES_PER_READ_MAX 64u
+
+typedef struct {
+    control_request_t request;
+    control_reply_t reply;
+    void *arg;
+    uint32_t sent;
+    uint32_t limit;
+    uint32_t last_sequence;
+} context_t;
+
+/* One reply line: framed for a framed request, plain with "> " for a person. */
+static void respond(const context_t *context, const char *format, ...)
+{
+    static char text[CONTROL_LINE_MAX_CHARS];
+    static char line[CONTROL_LINE_MAX_CHARS + 32];
+    va_list arguments;
+    va_start(arguments, format);
+    vsnprintf(text, sizeof(text), format, arguments);
+    va_end(arguments);
+    if (context->request.framed) {
+        if (control_line_format(line, sizeof(line), context->request.id, text) < 0) {
+            control_line_format(line, sizeof(line), context->request.id, "err too_long");
+        }
+    } else {
+        snprintf(line, sizeof(line), "> %s\n", text);
+    }
+    context->reply(line, context->arg);
+}
+
+static bool lp0_active(void)
+{
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    return lp0_station_active();
+#else
+    return false;
+#endif
+}
+
+/* ---- the commands ---- */
+
+static void on_info(const context_t *context)
+{
+    const esp_app_desc_t *app = esp_app_get_description();
+    respond(context, "ok eui=%s fw=%s proto=%d build=%s pcb=%s", capture_station_eui(), app->version, PROTOCOL_VERSION,
+#if CONFIG_STATION_RADIO_TX_ENABLE
+            "lp0_station",
+#else
+            "receive_only",
+#endif
+            board_pcb_revision() == BOARD_PCB_V2_0 ? "2.0" : "1.0");
+}
+
+static void on_status(const context_t *context)
+{
+    frame_log_info_t log;
+    frame_log_info(&log);
+    radio_counters_t radio;
+    radio_counters(&radio);
+    timekeeping_source_t source;
+    const int64_t now = timekeeping_now(&source);
+    respond(context,
+            "ok mode=%s stored=%" PRIu32 " first_unacked=%" PRIu32 " next_seq=%" PRIu32
+            " full=%d time=%lld time_source=%s uptime=%lld rx=%" PRIu32 " crc_errors=%" PRIu32 " dropped=%" PRIu32,
+            lp0_active() ? "lp0_station" : radio_profile()->name, log.records, log.first_unacknowledged,
+            log.next_sequence, log.free_bytes == 0, (long long)now, timekeeping_source_name(source),
+            (long long)(esp_timer_get_time() / 1000000), radio.frames, radio.crc_errors, radio.dropped);
+}
+
+static void on_time(const context_t *context, const char *arguments)
+{
+    long long unix_seconds;
+    if (sscanf(arguments, "set %lld", &unix_seconds) != 1) {
+        respond(context, "err usage time set <unix seconds>");
+    } else if (!timekeeping_set(unix_seconds, TIMEKEEPING_HOST)) {
+        respond(context, "err refused"); /* before 2024, or the station has a better clock */
+    } else {
+        respond(context, "ok time=%lld time_source=host", unix_seconds);
+    }
+}
+
+static void on_radio(const context_t *context, const char *arguments)
+{
+    radio_profile_id_t profile;
+    if (strcmp(arguments, "get") == 0) {
+        const radio_profile_t *now = radio_profile();
+        respond(context, "ok mode=%s hz=%" PRIu32 " sf=%u bw=%u", lp0_active() ? "lp0_station" : now->name,
+                now->frequency_hz, now->spreading_factor, now->bandwidth_khz);
+        return;
+    }
+    if (strncmp(arguments, "set ", 4) == 0) {
+        arguments += 4;
+    }
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    if (strcmp(arguments, "station") == 0) {
+        respond(context, lp0_station_begin() == ESP_OK ? "ok mode=lp0_station" : "err not_provisioned");
+        return;
+    }
+#endif
+    if (radio_profile_by_name(arguments, &profile) != ESP_OK) {
+        respond(context, "err usage radio get | radio set lp1|lp0%s", STATION_BUILD ? "|station" : "");
+        return;
+    }
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    lp0_station_end(); /* a visit in progress is dropped; what was stored stays */
+#endif
+    if (radio_set_profile(profile) != ESP_OK) {
+        respond(context, "err radio");
+        return;
+    }
+    respond(context, "ok mode=%s", arguments);
+}
+
+static bool send_frame(const char *record, size_t length, uint32_t sequence, void *arg)
+{
+    context_t *context = arg;
+    if (context->sent >= context->limit) {
+        return false;
+    }
+    /* The stored line without its newline; the reply line ends itself. */
+    respond(context, "frame %" PRIu32 " %.*s", sequence, (int)(length > 0 && record[length - 1] == '\n' ? length - 1 : length),
+            record);
+    context->sent++;
+    context->last_sequence = sequence;
+    return true;
+}
+
+static void on_frames(context_t *context, const char *arguments)
+{
+    frame_log_info_t log;
+    frame_log_info(&log);
+    unsigned long from = log.first_unacknowledged, limit = FRAMES_PER_READ_MAX, through;
+    if (strcmp(arguments, "clear") == 0) {
+        respond(context, frame_log_clear() == ESP_OK ? "ok" : "err flash");
+    } else if (sscanf(arguments, "ack %lu", &through) == 1) {
+        if (frame_log_acknowledge((uint32_t)through) != ESP_OK) {
+            respond(context, "err flash");
+            return;
+        }
+        frame_log_info(&log);
+        respond(context, "ok stored=%" PRIu32 " first_unacked=%" PRIu32, log.records, log.first_unacknowledged);
+    } else if (strcmp(arguments, "read") == 0 || sscanf(arguments, "read %lu %lu", &from, &limit) >= 1) {
+        context->limit = limit < FRAMES_PER_READ_MAX ? (uint32_t)limit : FRAMES_PER_READ_MAX;
+        context->sent = 0;
+        context->last_sequence = (uint32_t)from;
+        if (frame_log_read_from((uint32_t)from, send_frame, context) != ESP_OK) {
+            respond(context, "err flash");
+            return;
+        }
+        /* `more` tells the host to ask again, from the frame after the last one it got. */
+        const uint32_t next = context->sent > 0 ? context->last_sequence + 1 : (uint32_t)from;
+        respond(context, "ok count=%" PRIu32 " next=%" PRIu32 " more=%d", context->sent, next, next < log.next_sequence &&
+                                                                                                     context->sent >= context->limit);
+    } else {
+        respond(context, "err usage frames read [from [count]] | frames ack <through> | frames clear");
+    }
+}
+
+#if CONFIG_STATION_RADIO_TX_ENABLE
+static void on_lp0(const context_t *context, const char *arguments)
+{
+    unsigned id, count;
+    if (strncmp(arguments, "key ", 4) == 0 && strlen(arguments + 4) == 32) {
+        uint8_t key[16];
+        for (int i = 0; i < 16; i++) {
+            unsigned byte;
+            if (sscanf(arguments + 4 + 2 * i, "%2x", &byte) != 1) {
+                respond(context, "err usage lp0 key <32 hex digits>");
+                return;
+            }
+            key[i] = (uint8_t)byte;
+        }
+        /* The key is stored and never shown again, in a reply or in the log. */
+        respond(context, lp0_station_set_key(key) == ESP_OK ? "ok" : "err flash");
+    } else if (sscanf(arguments, "place %u %u", &id, &count) == 2) {
+        respond(context, count > 0 && count <= 255 && id < count && lp0_station_set_place((uint8_t)id, (uint8_t)count) == ESP_OK
+                             ? "ok"
+                             : "err usage lp0 place <id> <count>, the id below the count");
+    } else if (strcmp(arguments, "start") == 0) {
+        respond(context, lp0_station_begin() == ESP_OK ? "ok mode=lp0_station" : "err not_provisioned");
+    } else if (strcmp(arguments, "stop") == 0) {
+        lp0_station_end();
+        respond(context, radio_set_profile(RADIO_PROFILE_LP1_MONITOR) == ESP_OK ? "ok mode=lp1_monitor" : "err radio");
+    } else {
+        respond(context, "err usage lp0 key <32 hex digits> | lp0 place <id> <count> | lp0 start | lp0 stop");
+    }
+}
+#endif
+
+static void on_diag(const context_t *context)
+{
+    respond(context, "ok heap_free=%u heap_min=%u reset_reason=%d", (unsigned)esp_get_free_heap_size(),
+            (unsigned)esp_get_minimum_free_heap_size(), (int)esp_reset_reason());
+}
+
+void control_handle_line(char *line, control_reply_t reply, void *arg)
+{
+    context_t context = {.reply = reply, .arg = arg};
+    const int parsed = control_line_parse(line, &context.request);
+    if (parsed == -1) {
+        return;
+    }
+    if (parsed != 0) {
+        /* A damaged framed line: no id to answer to. The host sees no reply and asks again. */
+        return;
+    }
+    const char *text = context.request.text;
+    if (strcmp(text, "info") == 0) {
+        on_info(&context);
+    } else if (strcmp(text, "status") == 0) {
+        on_status(&context);
+    } else if (strncmp(text, "time ", 5) == 0) {
+        on_time(&context, text + 5);
+    } else if (strncmp(text, "radio ", 6) == 0) {
+        on_radio(&context, text + 6);
+    } else if (strcmp(text, "frames") == 0) {
+        on_frames(&context, "read");
+    } else if (strncmp(text, "frames ", 7) == 0) {
+        on_frames(&context, text + 7);
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    } else if (strncmp(text, "lp0 ", 4) == 0) {
+        on_lp0(&context, text + 4);
+#endif
+    } else if (strcmp(text, "diag") == 0) {
+        on_diag(&context);
+    } else {
+        respond(&context, "err unknown_command");
+    }
+}

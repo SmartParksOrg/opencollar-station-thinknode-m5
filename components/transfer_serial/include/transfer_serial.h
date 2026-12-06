@@ -11,8 +11,8 @@
 extern "C" {
 #endif
 
-/** Called with one command line from the host, without its line end. */
-typedef void (*transfer_serial_command_t)(const char *line);
+/** Called with one line from the host. The line may be changed while it is read. */
+typedef void (*transfer_serial_command_t)(char *line);
 
 /**
  * Take over the console UART for reading and start the task that reads command lines.

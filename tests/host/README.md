@@ -11,6 +11,8 @@ python3 -m unittest discover -s tests/host -v
 | --- | --- |
 | `test_station_line.py` | Lines in the format of `protocol/station-line.md` are accepted by Protect's own parser, with every field read as meant |
 | `test_firmware_lines.py` | The firmware's own line writer, built for the host from `components/capture/station_line.c` with `station_line_harness.c`, writes lines that Protect's parser accepts and reads as meant |
+| `test_control_line.py` | Builds and runs `components/control/tests/test_control_line.c`: the framed lines of the command protocol and their checksum |
+| `test_station_tool.py` | `tools/station.py` against a station made of Python that loses and damages lines: frames are confirmed only once they are on disk, and an interrupted pull loses nothing |
 | `test_capture_station_file.py` | The capture tool keeps the right lines, names the file as Protect expects, writes the computer's time only where the station had none, and never changes a frame |
 | `test_frame_log.py` | Builds and runs `components/frame_log/tests/test_frame_log.c`: the frame log on a simulated flash, with a power cut at every byte of a write and a flipped bit |
 | `test_lp0_station.py` | Builds and runs `components/lp0_station/tests/test_lp0_station.c`: whole LP0 visits against a tracker made of the same codec, with lost storage, changed bits, replays and deadlines |

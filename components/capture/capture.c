@@ -11,6 +11,8 @@
 #include "esp_log.h"
 #include "esp_mac.h"
 
+#include "timekeeping.h"
+
 static const char *TAG = "capture";
 
 static char s_station_eui[STATION_EUI_CHARS + 1];
@@ -33,11 +35,13 @@ const char *capture_station_eui(void)
 esp_err_t capture_line(const radio_frame_t *frame, char *out, size_t out_size)
 {
     ESP_RETURN_ON_FALSE(s_station_eui[0] != '\0', ESP_ERR_INVALID_STATE, TAG, "capture_init() comes first");
+    timekeeping_source_t source;
+    const int64_t unix_seconds = timekeeping_unix_at(frame->uptime_us, &source);
     const station_line_t line = {
         .station_eui = s_station_eui,
-        /* No clock in M2: the time counts from start, and says so. */
-        .unix_seconds = frame->uptime_us / 1000000,
-        .time_source = "none",
+        /* Without a clock the time counts from start, and the line says so. */
+        .unix_seconds = unix_seconds,
+        .time_source = timekeeping_source_name(source),
         .mode = frame->profile.mode,
         .sequence = atomic_fetch_add(&s_sequence, 1),
         .frequency_hz = frame->profile.frequency_hz,

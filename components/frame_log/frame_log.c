@@ -23,11 +23,13 @@ static const char *TAG = "frame_log";
 #define CONFIG_PARTITION   "cfg"
 #define NVS_NAMESPACE      "frame_log"
 #define NVS_SEQUENCE_FLOOR "seq_floor"
+#define NVS_FIRST_UNACKED  "first_unack"
 
 static const esp_partition_t *s_partition;
 static flog_t s_log;
 static SemaphoreHandle_t s_lock;
 static nvs_handle_t s_nvs;
+static uint32_t s_first_unacknowledged;
 
 static int flash_read(void *context, uint32_t offset, void *bytes, size_t length)
 {
@@ -69,6 +71,9 @@ esp_err_t frame_log_init(void)
     uint32_t floor = 0;
     const esp_err_t err = nvs_get_u32(s_nvs, NVS_SEQUENCE_FLOOR, &floor);
     ESP_RETURN_ON_FALSE(err == ESP_OK || err == ESP_ERR_NVS_NOT_FOUND, err, TAG, "sequence floor");
+
+    const esp_err_t ack_err = nvs_get_u32(s_nvs, NVS_FIRST_UNACKED, &s_first_unacknowledged);
+    ESP_RETURN_ON_FALSE(ack_err == ESP_OK || ack_err == ESP_ERR_NVS_NOT_FOUND, ack_err, TAG, "acknowledge mark");
 
     const flog_flash_t flash = {
         .read = flash_read,
@@ -120,10 +125,16 @@ void frame_log_info(frame_log_info_t *info)
     info->records = s_log.records;
     info->next_sequence = s_log.next_sequence;
     info->free_bytes = flog_free_bytes(&s_log);
+    info->first_unacknowledged = s_first_unacknowledged;
     xSemaphoreGive(s_lock);
 }
 
 esp_err_t frame_log_read_all(frame_log_visit_t visit, void *arg)
+{
+    return frame_log_read_from(0, visit, arg);
+}
+
+esp_err_t frame_log_read_from(uint32_t from, frame_log_visit_t visit, void *arg)
 {
     static char record[FRAME_LOG_RECORD_MAX_BYTES + 1];
     flog_cursor_t cursor;
@@ -139,6 +150,9 @@ esp_err_t frame_log_read_all(frame_log_visit_t visit, void *arg)
             return ESP_OK;
         }
         ESP_RETURN_ON_FALSE(err == 0, ESP_FAIL, TAG, "read");
+        if (sequence < from) {
+            continue;
+        }
         record[length] = '\0';
         if (!visit(record, length, sequence, arg)) {
             return ESP_OK;
@@ -158,5 +172,29 @@ esp_err_t frame_log_clear(void)
         err = ESP_FAIL;
     }
     xSemaphoreGive(s_lock);
+    return err;
+}
+
+esp_err_t frame_log_acknowledge(uint32_t through)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    esp_err_t err = ESP_OK;
+    /* A host cannot confirm what was never stored. */
+    const uint32_t first = through + 1u > s_log.next_sequence ? s_log.next_sequence : through + 1u;
+    if (first > s_first_unacknowledged) {
+        err = nvs_set_u32(s_nvs, NVS_FIRST_UNACKED, first);
+        if (err == ESP_OK) {
+            err = nvs_commit(s_nvs);
+        }
+        if (err == ESP_OK) {
+            s_first_unacknowledged = first;
+        }
+    }
+    const bool all_confirmed = err == ESP_OK && s_log.records > 0 && s_first_unacknowledged >= s_log.next_sequence;
+    xSemaphoreGive(s_lock);
+    if (all_confirmed) {
+        ESP_LOGI(TAG, "a host has every record; erasing the log");
+        err = frame_log_clear();
+    }
     return err;
 }
