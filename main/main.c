@@ -19,6 +19,7 @@
 #include "board.h"
 #include "capture.h"
 #include "display.h"
+#include "frame_log.h"
 #include "radio.h"
 #include "transfer_serial.h"
 
@@ -66,17 +67,37 @@ static void frame_task(void *arg)
     }
 }
 
-/* The commands of M2, see protocol/serial.md: "radio lp1" and "radio lp0". */
+static bool print_stored_line(const char *record, size_t length, uint32_t sequence, void *arg)
+{
+    ESP_ERROR_CHECK(transfer_serial_write_line(record));
+    return true;
+}
+
+/* The text commands, see protocol/serial.md. */
 static void on_command(const char *line)
 {
     static const char PREFIX[] = "radio ";
     radio_profile_id_t profile;
+    if (strcmp(line, "frames") == 0) {
+        frame_log_info_t info;
+        frame_log_info(&info);
+        ESP_LOGI(TAG, "frames: %lu stored, next sequence %lu%s", (unsigned long)info.records,
+                 (unsigned long)info.next_sequence, info.free_bytes == 0 ? ", log FULL" : "");
+        ESP_ERROR_CHECK(frame_log_read_all(print_stored_line, NULL));
+        ESP_LOGI(TAG, "frames: end");
+        return;
+    }
+    if (strcmp(line, "frames clear") == 0) {
+        ESP_ERROR_CHECK(frame_log_clear());
+        ESP_LOGI(TAG, "frames: cleared");
+        return;
+    }
     if (strncmp(line, PREFIX, strlen(PREFIX)) == 0 &&
         radio_profile_by_name(line + strlen(PREFIX), &profile) == ESP_OK) {
         ESP_ERROR_CHECK(radio_set_profile(profile));
         return;
     }
-    ESP_LOGW(TAG, "unknown command \"%s\"; known: radio lp1, radio lp0", line);
+    ESP_LOGW(TAG, "unknown command \"%s\"; known: radio lp1, radio lp0, frames, frames clear", line);
 }
 
 void app_main(void)
@@ -91,6 +112,7 @@ void app_main(void)
         ESP_ERROR_CHECK(ESP_ERR_NO_MEM);
     }
     ESP_ERROR_CHECK(radio_init());
+    ESP_ERROR_CHECK(frame_log_init());
     ESP_ERROR_CHECK(capture_init());
     ESP_ERROR_CHECK(transfer_serial_init(on_command));
     ESP_ERROR_CHECK(radio_start(RADIO_PROFILE_LP1_MONITOR));

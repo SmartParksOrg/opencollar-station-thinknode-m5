@@ -10,6 +10,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - The compile-time option `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. A build with the option on stops with an error, because the tree has no transmit code.
 - The documents: architecture, roadmap, decisions, licensing with a provenance table, the security policy, the hardware facts of the ThinkNode M5, the station line format and the serial protocol.
 - Host tests that parse synthetic station lines with the parser of Smart Parks Protect, pinned by commit.
+- A frame log in the `frames` partition: checksummed records, stored and read back before they count, safe against a power cut at any byte. Serial commands `frames` and `frames clear`.
 - The LP0 codec, crypto, frame timing, profile and channel plan from the collar firmware as a portable library in `third_party/lp0_core`, with a port layer (mbedTLS on the station, our own LoRa time-on-air arithmetic) and host tests against RFC 4493 and known LoRa airtimes. Development version 6 of the protocol; not used by the firmware before M4.
 - `tools/capture_station_file.py`: turns a station's serial output into a station file for Protect.
 - A `pre-push` hook that refuses branches whose name ends in `-local`.
