@@ -100,6 +100,7 @@
     dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.75rem 1rem; margin: 0; }
     dt { font-size: 0.8rem; color: var(--muted-foreground); }
     dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+    dd a { color: var(--blue); text-underline-offset: 0.15em; }
     .message { margin-bottom: 1rem; padding: 0.6rem 0.9rem; border-radius: 0.65rem; background: var(--warning-surface); color: var(--warning); }
 
     /* The connected station: a bar that stays at the top while the page scrolls. */
@@ -434,8 +435,8 @@
     const MODES = { lp1_monitor: "LP1 monitor", lp0_discovery: "LP0 listen", lp0_station: "LP0 station" };
     const LINKS = { USB: "#i-usb", Bluetooth: "#i-bluetooth", demo: "#i-play" };
     const LABELS = {
-      stored: "Frames stored", rx: "Frames heard", time_source: "Time from", gnss: "GNSS",
-      usb: "USB power", fw: "Firmware", build: "Build", eui: "Station EUI",
+      stored: "Frames stored", rx: "Frames heard", time_source: "Time from", gnss: "GNSS", position: "Position",
+      battery: "Battery", usb: "USB power", fw: "Firmware", build: "Build", eui: "Station EUI",
     };
 
     // The bar at the top: which station, how it is reached, what it is doing.
@@ -455,10 +456,33 @@
       showDevice(values);
       const shown = { ...values };
       if (shown.usb) shown.usb = shown.usb === "1" ? "yes" : "no";
-      if (shown.gnss === "fix") shown.gnss = `${shown.lat}, ${shown.lon}`;
+      // The GNSS receiver in words: what it is doing, how well it sees the sky, since when.
+      const minutes = (seconds) => (seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`);
+      const sky = `${values.sats} sat${values.hdop > 0 ? `, HDOP ${values.hdop}` : ""}`;
+      shown.gnss = {
+        absent: "no receiver heard",
+        searching: `searching, ${sky}, ${minutes(Number(values.gnss_age))}`,
+        fix: `fix, ${sky}`,
+        asleep: `asleep, last fix ${minutes(Number(values.fix_age))} ago`,
+        lost: `no fix found, last ${minutes(Number(values.fix_age))} ago`,
+      }[values.gnss] ?? values.gnss;
+      const hasPosition = Number(values.fix_age) >= 0;
+      shown.position = hasPosition ? `${Number(values.lat).toFixed(5)}, ${Number(values.lon).toFixed(5)}` : "not known";
+      const battery = Number(values.battery_mv);
+      shown.battery = battery > 0 ? (battery / 1000).toFixed(2) + " V" : "not measured";
       if (shown.build) shown.build = shown.build === "lp0_station" ? "LP0 station" : "receive only";
       if (shown.time_source === "none") shown.time_source = "not set";
       pairs($("status"), Object.fromEntries(Object.keys(LABELS).filter((key) => key in shown).map((key) => [LABELS[key], shown[key]])));
+      // A known position opens on a map.
+      const position = [...$("status").children].find((cell) => cell.firstChild.textContent === LABELS.position)?.lastChild;
+      if (position && hasPosition) {
+        const link = document.createElement("a");
+        link.href = `https://www.openstreetmap.org/?mlat=${values.lat}&mlon=${values.lon}#map=15/${values.lat}/${values.lon}`;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.textContent = shown.position;
+        position.replaceChildren(link);
+      }
     };
 
     function pairs(list, values) {

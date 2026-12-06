@@ -131,3 +131,20 @@ test("radio settings are changed together, and a combination that cannot work ch
   settings = await station.ok("lp0 get");
   assert.deepEqual([settings.sf, settings.bw, settings.power], ["9", "125", "14"]);
 });
+
+test("the status tells how the GNSS receiver is doing", async () => {
+  // A bare board: no receiver heard, no position.
+  const bare = new Station(new DemoStation(), { timeoutMs: 20 });
+  let status = await bare.ok("status");
+  assert.deepEqual([status.gnss, status.fix_age, status.sats], ["absent", "-1", "0"]);
+  // The live demo: a fix with satellites and a precision, later asleep with an ageing fix.
+  const live = new Station(new DemoStation({ live: true }), { timeoutMs: 20 });
+  const seen = new Set();
+  for (let i = 0; i < 12; i++) {
+    status = await live.ok("status");
+    seen.add(status.gnss);
+    assert.ok(Number(status.sats) >= 8 && Number(status.hdop) > 0);
+    if (status.gnss === "asleep") assert.ok(Number(status.fix_age) > 0);
+  }
+  assert.deepEqual([...seen].sort(), ["asleep", "fix"]);
+});
