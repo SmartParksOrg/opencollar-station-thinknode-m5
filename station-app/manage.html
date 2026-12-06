@@ -107,9 +107,43 @@
     /* Settings that belong together: an even grid of fields, with their button under them. */
     .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.8rem 0.9rem; }
     .fields + .row, .field + .fields, .fields + .fields { margin-top: 0.9rem; }
-    .with-unit { position: relative; }
-    .with-unit input { padding-right: 3.2rem; }
-    .with-unit span { position: absolute; right: 0.8rem; top: 50%; translate: 0 -50%; font-size: 0.85rem; color: var(--muted-foreground); pointer-events: none; }
+    /* A value on a scale: a slider to go far, a minus and a plus to go one step, and the value in words. */
+    .fields.scales { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+    .tuner {
+      display: grid; grid-template-columns: var(--control) 1fr var(--control); align-items: center; gap: 0.35rem 0.5rem;
+      padding: 0.55rem 0.6rem 0.5rem; border: 1px solid var(--border); border-radius: 0.65rem; background: var(--background);
+    }
+    .tuner output { text-align: center; font-size: 1.2rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .tuner output small { display: block; font-size: 0.8rem; font-weight: 500; color: var(--muted-foreground); }
+    .tuner button { font-size: 1.3rem; line-height: 1; background: var(--card); }
+    .tuner input[type="range"] {
+      grid-column: 1 / -1; height: 1.7rem; margin: 0; padding: 0; border: 0; background: none; box-shadow: none;
+      accent-color: var(--primary); cursor: pointer; touch-action: pan-y;
+    }
+    .tuner input[type="range"]:focus { box-shadow: none; }
+    .tuner input[type="range"]:focus-visible { outline: 3px solid var(--brand-green-light); outline-offset: 2px; border-radius: 0.4rem; }
+    /* The scale under the slider: a tick every tenth of the way, and the two ends in words. */
+    .tuner .scale {
+      grid-column: 1 / -1; display: flex; justify-content: space-between; margin: -0.2rem 0.5rem 0; padding-top: 0.45rem;
+      font-size: 0.75rem; color: var(--muted-foreground); font-variant-numeric: tabular-nums;
+      background: repeating-linear-gradient(90deg, var(--muted-foreground) 0 1px, transparent 1px calc((100% - 1px) / 10)) top / 100% 0.3rem no-repeat;
+    }
+
+    /* Who was heard: one row per sender. */
+    .heard { margin: 0; padding: 0; list-style: none; }
+    .heard li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.1rem 0.75rem; padding: 0.6rem 0; border-top: 1px solid var(--border); }
+    .heard li:first-child { border-top: 0; padding-top: 0; }
+    .heard li:last-child { padding-bottom: 0; }
+    .heard .bars { grid-row: span 2; display: inline-flex; align-items: flex-end; gap: 2px; height: 1.3rem; }
+    .heard .bars i { width: 4px; border-radius: 1px; background: var(--border); }
+    .heard .bars i:nth-child(1) { height: 25%; } .heard .bars i:nth-child(2) { height: 50%; }
+    .heard .bars i:nth-child(3) { height: 75%; } .heard .bars i:nth-child(4) { height: 100%; }
+    .heard .bars i.on { background: var(--primary); }
+    .heard .id { font-family: ui-monospace, monospace; font-weight: 600; overflow-wrap: anywhere; }
+    .heard .count { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+    .heard .sub { font-size: 0.85rem; color: var(--muted-foreground); }
+    .heard .sub.when { text-align: right; }
+
     input.key { flex: 1; width: auto; min-width: 12rem; font-family: ui-monospace, monospace; letter-spacing: 0.02em; }
     .field { display: flex; flex-direction: column; gap: 0.25rem; }
     .field label { font-size: 0.8rem; color: var(--muted-foreground); }
@@ -303,6 +337,15 @@
         <dl id="status"></dl>
       </section>
 
+      <section class="card" id="heard-card" hidden>
+        <header>
+          <h2>Heard</h2>
+          <button id="heard-clear" class="quiet square" aria-label="Empty the list" title="Empty the list"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button>
+        </header>
+        <ul class="heard" id="heard"></ul>
+        <p class="hint" id="heard-note"></p>
+      </section>
+
       <section class="card">
         <header><h2>Mode</h2></header>
         <div class="segments" role="group" aria-label="Mode">
@@ -340,18 +383,18 @@
         </div>
         <div class="fields">
           <div class="field">
-            <label for="place-id">Station id</label>
-            <input id="place-id" type="number" inputmode="numeric" min="0" max="254">
+            <label for="place-count">Reply slots</label>
+            <select id="place-count"></select>
           </div>
           <div class="field">
-            <label for="place-count">Reply slots</label>
-            <input id="place-count" type="number" inputmode="numeric" min="1" max="255">
+            <label for="place-id">Station id</label>
+            <select id="place-id"></select>
           </div>
         </div>
         <div class="row">
           <button id="save-place"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
         </div>
-        <p class="hint">Stations near each other need different ids.</p>
+        <p class="hint">Reply slots as set in the trackers. Stations near each other need different ids.</p>
 
         <hr class="split">
         <div class="fields">
@@ -372,14 +415,6 @@
             </select>
           </div>
           <div class="field">
-            <label for="radio-listen">Listens on</label>
-            <div class="with-unit"><input id="radio-listen" type="number" inputmode="decimal" step="0.001" min="150" max="960"><span>MHz</span></div>
-          </div>
-          <div class="field">
-            <label for="radio-answer">Answers on</label>
-            <div class="with-unit"><input id="radio-answer" type="number" inputmode="decimal" step="0.001" min="150" max="960"><span>MHz</span></div>
-          </div>
-          <div class="field">
             <label for="radio-sf">Spreading factor</label>
             <select id="radio-sf">
               <option value="5">SF5</option><option value="6">SF6</option><option value="7">SF7</option><option value="8">SF8</option>
@@ -394,9 +429,37 @@
             <label for="radio-cr">Coding rate</label>
             <select id="radio-cr"><option value="1">4/5</option><option value="2">4/6</option><option value="3">4/7</option><option value="4">4/8</option></select>
           </div>
+        </div>
+        <div class="fields scales">
+          <div class="field">
+            <label for="radio-listen">Listens on</label>
+            <div class="tuner">
+              <button class="quiet square" type="button" data-tune="radio-listen" data-direction="-1" aria-label="Lower frequency">−</button>
+              <output for="radio-listen" id="radio-listen-text"></output>
+              <button class="quiet square" type="button" data-tune="radio-listen" data-direction="1" aria-label="Higher frequency">+</button>
+              <input id="radio-listen" type="range">
+              <div class="scale"><span id="radio-listen-min"></span><span id="radio-listen-max"></span></div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="radio-answer">Answers on</label>
+            <div class="tuner">
+              <button class="quiet square" type="button" data-tune="radio-answer" data-direction="-1" aria-label="Lower frequency">−</button>
+              <output for="radio-answer" id="radio-answer-text"></output>
+              <button class="quiet square" type="button" data-tune="radio-answer" data-direction="1" aria-label="Higher frequency">+</button>
+              <input id="radio-answer" type="range">
+              <div class="scale"><span id="radio-answer-min"></span><span id="radio-answer-max"></span></div>
+            </div>
+          </div>
           <div class="field">
             <label for="radio-power">Power</label>
-            <div class="with-unit"><input id="radio-power" type="number" inputmode="numeric" min="-9" max="22"><span>dBm</span></div>
+            <div class="tuner">
+              <button class="quiet square" type="button" data-tune="radio-power" data-direction="-1" aria-label="Less power">−</button>
+              <output for="radio-power" id="radio-power-text"></output>
+              <button class="quiet square" type="button" data-tune="radio-power" data-direction="1" aria-label="More power">+</button>
+              <input id="radio-power" type="range">
+              <div class="scale"><span id="radio-power-min"></span><span id="radio-power-max"></span></div>
+            </div>
           </div>
         </div>
         <div class="row">
@@ -417,6 +480,7 @@
 
   <script type="module">
     import { Station } from "./station-protocol.js";
+    import { bandFor, idChoices, milliwatts, POWER_DBM, signalBars, slotChoices, snap, span, stepFrequency } from "./station-settings.js";
     import { bluetoothSupported, connectBluetooth, connectSerial, serialSupported } from "./station-transports.js";
 
     const $ = (id) => document.getElementById(id);
@@ -490,14 +554,14 @@
       const shown = { ...values };
       if (shown.usb) shown.usb = shown.usb === "1" ? "yes" : "no";
       // The GNSS receiver in words: what it is doing, how well it sees the sky, since when.
-      const minutes = (seconds) => (seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`);
-      const sky = `${values.sats} sat${values.hdop > 0 ? `, HDOP ${values.hdop}` : ""}`;
+      // How far the position may be off, in metres; a firmware before this value gave none.
+      const accuracy = Number(values.accuracy_m) > 0 ? `, ±${values.accuracy_m} m` : "";
       shown.gnss = {
         absent: "no receiver heard",
-        searching: `searching, ${sky}, ${minutes(Number(values.gnss_age))}`,
-        fix: `fix, ${sky}`,
-        asleep: `asleep, last fix ${minutes(Number(values.fix_age))} ago`,
-        lost: `no fix found, last ${minutes(Number(values.fix_age))} ago`,
+        searching: `searching, ${values.sats} sat, ${span(Number(values.gnss_age))}`,
+        fix: `fix, ${values.sats} sat${accuracy}`,
+        asleep: `asleep, last fix ${span(Number(values.fix_age))} ago`,
+        lost: `no fix found, last ${span(Number(values.fix_age))} ago`,
       }[values.gnss] ?? values.gnss;
       const hasPosition = Number(values.fix_age) >= 0;
       shown.position = hasPosition ? `${Number(values.lat).toFixed(5)}, ${Number(values.lon).toFixed(5)}` : "not known";
@@ -561,20 +625,107 @@
       });
     }
 
+    // Who the station heard, the last one first. A firmware that keeps no list shows no block.
+    const KINDS = { lp1_tracker: "LP1 tracker", lp0_sender: "LP0 sender", lp0_tracker: "LP0 tracker", lp0_station: "LP0 station" };
+    const showHeard = async () => {
+      const senders = await station.heard();
+      $("heard-card").hidden = senders === null;
+      if (senders === null) return;
+      $("heard-note").hidden = senders.length > 0;
+      $("heard-note").textContent = "Nothing heard since the station started.";
+      $("heard-clear").disabled = senders.length === 0;
+      $("heard").replaceChildren(
+        ...senders.map((sender) => {
+          const row = document.createElement("li");
+          const bars = document.createElement("span");
+          bars.className = "bars";
+          bars.title = `${sender.rssi} dBm, SNR ${sender.snr} dB`;
+          bars.setAttribute("role", "img");
+          bars.setAttribute("aria-label", `Signal ${signalBars(sender.rssi)} of 4`);
+          for (let bar = 1; bar <= 4; bar++) bars.append(Object.assign(document.createElement("i"), { className: bar <= signalBars(sender.rssi) ? "on" : "" }));
+          const cell = (className, text) => Object.assign(document.createElement("span"), { className, textContent: text });
+          row.append(
+            bars,
+            cell("id", sender.id),
+            cell("count", `${sender.frames} frame${sender.frames === 1 ? "" : "s"}`),
+            cell("sub", `${KINDS[sender.kind] ?? sender.kind} · ${sender.rssi} dBm`),
+            cell("sub when", `${span(sender.age)} ago`),
+          );
+          return row;
+        }),
+      );
+    };
+
+    // A value on a scale: the slider, its minus and plus, and the value in words.
+    const TUNERS = {
+      "radio-listen": { text: (mhz) => `${mhz.toFixed(3)} MHz`, end: (mhz) => `${mhz} MHz` },
+      "radio-answer": { text: (mhz) => `${mhz.toFixed(3)} MHz`, end: (mhz) => `${mhz} MHz` },
+      "radio-power": { text: (dbm) => `${dbm} dBm<small>${milliwatts(dbm)}</small>`, end: (dbm) => `${dbm} dBm` },
+    };
+    const isFrequency = (id) => id !== "radio-power";
+    const band = (id) => ({ min: Number($(id).min), max: Number($(id).max) });
+    const showTuner = (id) => {
+      $(`${id}-text`).innerHTML = TUNERS[id].text(Number($(id).value));
+      $(`${id}-min`).textContent = TUNERS[id].end(Number($(id).min));
+      $(`${id}-max`).textContent = TUNERS[id].end(Number($(id).max));
+    };
+    // The scale of a frequency is the band of the chosen region; a value outside it widens the scale.
+    const setFrequency = (id, mhz) => {
+      const range = bandFor($("radio-region").value, mhz);
+      Object.assign($(id), { min: range.min, max: range.max, step: 0.001 });
+      $(id).value = mhz;
+      showTuner(id);
+    };
+    for (const id of Object.keys(TUNERS)) {
+      $(id).addEventListener("input", () => {
+        // The slider moves over the grid of 25 kHz; the buttons go one step of it.
+        if (isFrequency(id)) $(id).value = snap(Number($(id).value), band(id));
+        showTuner(id);
+      });
+    }
+    for (const button of document.querySelectorAll("[data-tune]")) {
+      button.addEventListener("click", () => {
+        const id = button.dataset.tune;
+        const direction = Number(button.dataset.direction);
+        const value = Number($(id).value);
+        $(id).value = isFrequency(id) ? stepFrequency(value, direction, band(id)) : Math.min(POWER_DBM.max, Math.max(POWER_DBM.min, value + direction));
+        showTuner(id);
+      });
+    }
+    // Another region has another band: a frequency outside it moves to the band's nearest edge.
+    $("radio-region").addEventListener("change", () => {
+      for (const id of ["radio-listen", "radio-answer"]) {
+        const range = bandFor($("radio-region").value);
+        setFrequency(id, Math.min(range.max, Math.max(range.min, Number($(id).value))));
+      }
+    });
+
+    // The reply slots to choose from, and under them the ids a station can have.
+    const choices = (select, values, chosen) => {
+      select.replaceChildren(...values.map((value) => new Option(String(value), String(value))));
+      select.value = String(values.includes(chosen) ? chosen : values[0]);
+    };
+    const showPlace = (id, count) => {
+      choices($("place-count"), slotChoices(count), count > 0 ? count : 1);
+      choices($("place-id"), idChoices(Number($("place-count").value)), id);
+    };
+    $("place-count").addEventListener("change", () => choices($("place-id"), idChoices(Number($("place-count").value)), Number($("place-id").value)));
+
     // What an LP0 station is set to.
     const showLp0 = async () => {
       const settings = await station.ok("lp0 get");
       $("key").value = settings.key === "none" ? "" : settings.key;
-      $("place-id").value = settings.count === "0" ? "" : settings.id;
-      $("place-count").value = settings.count === "0" ? "" : settings.count;
+      showPlace(Number(settings.id), Number(settings.count));
       $("radio-region").value = settings.region;
       $("radio-bounds").value = settings.bounds;
-      $("radio-listen").value = (settings.listen_hz / 1e6).toFixed(3);
-      $("radio-answer").value = (settings.answer_hz / 1e6).toFixed(3);
+      setFrequency("radio-listen", settings.listen_hz / 1e6);
+      setFrequency("radio-answer", settings.answer_hz / 1e6);
       $("radio-sf").value = settings.sf;
       $("radio-bw").value = settings.bw;
       $("radio-cr").value = settings.cr;
+      Object.assign($("radio-power"), { min: POWER_DBM.min, max: POWER_DBM.max, step: 1 });
       $("radio-power").value = settings.power;
+      showTuner("radio-power");
     };
 
     // `settings: false` leaves the LP0 fields alone: someone may be typing in them.
@@ -593,6 +744,7 @@
         }
       }
       show({ ...info, ...status });
+      await showHeard();
       const isStation = info.build === "lp0_station";
       $("lp0").hidden = !isStation;
       $("mode-station").hidden = !isStation;
@@ -707,6 +859,11 @@
       $("progress").hidden = true;
       $("frames-note").textContent = FRAMES_HINT;
       await refresh();
+    }));
+
+    $("heard-clear").addEventListener("click", guard(async () => {
+      await station.ok("heard clear");
+      await showHeard();
     }));
 
     $("save-key").addEventListener("click", guard(async () => {

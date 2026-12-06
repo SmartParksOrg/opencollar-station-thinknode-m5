@@ -218,3 +218,14 @@ bool nmea_parse_gga(const char *sentence, gnss_quality_t *quality)
     quality->hdop_tenths = hdop <= 0 ? 0 : hdop > 6000 ? 60000 : (uint16_t)(hdop * 10.0 + 0.5);
     return true;
 }
+
+#define METRES_PER_HDOP 5
+
+uint16_t gnss_accuracy_m(uint16_t hdop_tenths)
+{
+    if (hdop_tenths == 0) {
+        return 0;
+    }
+    const uint32_t metres = ((uint32_t)hdop_tenths * METRES_PER_HDOP + 5) / 10;
+    return metres < 1 ? 1 : metres > 9999 ? 9999 : (uint16_t)metres;
+}

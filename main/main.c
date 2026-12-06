@@ -9,6 +9,7 @@
  * is also an LP0 station: it answers trackers and takes their offload.
  */
 
+#include <string.h>
 
 #include "esp_app_desc.h"
 #include "esp_err.h"
@@ -21,6 +22,7 @@
 #include "control.h"
 #include "control_ota.h"
 #include "frame_log.h"
+#include "heard.h"
 #include "lp0_station.h"
 #include "radio.h"
 #include "nvs_flash.h"
@@ -43,6 +45,22 @@ static uint32_t lorawan_address(const radio_frame_t *frame)
     }
     return (uint32_t)frame->data[1] | (uint32_t)frame->data[2] << 8 | (uint32_t)frame->data[3] << 16 |
            (uint32_t)frame->data[4] << 24;
+}
+
+/*
+ * A frame heard in a passive mode goes into the list of heard senders. A LoRaWAN uplink is
+ * known by its device address; an LP0 frame by the address in its header, high byte first.
+ */
+static void note_sender(const radio_frame_t *frame)
+{
+    if (strcmp(frame->profile.mode, "lp1") == 0) {
+        if (frame->size >= 12) {
+            const uint8_t address[4] = {frame->data[4], frame->data[3], frame->data[2], frame->data[1]};
+            heard_note(HEARD_LP1_TRACKER, address, sizeof(address), frame->rssi_dbm, frame->snr_db);
+        }
+    } else if (frame->size >= 6) {
+        heard_note(HEARD_LP0_SENDER, &frame->data[2], 4, frame->rssi_dbm, frame->snr_db);
+    }
 }
 
 /* Every frame the radio hands over becomes one line on the serial port. */
@@ -70,6 +88,7 @@ static void frame_task(void *arg)
 #endif
         if (received && frame.event == RADIO_EVENT_FRAME) {
             ui_note_frame(lorawan_address(&frame), frame.rssi_dbm, frame.snr_db);
+            note_sender(&frame);
             ESP_ERROR_CHECK(capture_line(&frame, line, sizeof(line)));
             ESP_ERROR_CHECK(transfer_serial_write_line(line));
         }

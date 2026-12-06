@@ -57,7 +57,7 @@ typedef struct {
     timekeeping_gnss_state_t state;
     int64_t state_seconds;  /**< how long it has been in this state */
     uint8_t satellites;     /**< used in the fix, by the receiver's last report */
-    uint16_t hdop_tenths;   /**< precision of the fix times ten, lower is better; 0 when not known */
+    uint16_t accuracy_m;    /**< how far the position may be off, in metres, from the receiver's HDOP; 0 when not known */
 } timekeeping_gnss_t;
 
 void timekeeping_gnss(timekeeping_gnss_t *gnss);

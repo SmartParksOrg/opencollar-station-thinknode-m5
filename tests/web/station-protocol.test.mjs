@@ -143,8 +143,36 @@ test("the status tells how the GNSS receiver is doing", async () => {
   for (let i = 0; i < 12; i++) {
     status = await live.ok("status");
     seen.add(status.gnss);
-    assert.ok(Number(status.sats) >= 8 && Number(status.hdop) > 0);
+    assert.ok(Number(status.sats) >= 8 && Number(status.accuracy_m) > 0);
     if (status.gnss === "asleep") assert.ok(Number(status.fix_age) > 0);
   }
   assert.deepEqual([...seen].sort(), ["asleep", "fix"]);
+});
+
+test("the station tells who it heard, the last one first", async () => {
+  // A bare demo has heard no one.
+  const bare = new Station(new DemoStation(), { timeoutMs: 20 });
+  assert.deepEqual(await bare.heard(), []);
+  const demo = new DemoStation({ live: true });
+  const live = new Station(demo, { timeoutMs: 20 });
+  let senders = await live.heard();
+  assert.deepEqual(senders.map((sender) => sender.kind), ["lp0_tracker", "lp0_tracker", "lp0_station"]);
+  assert.ok(senders[0].age < senders[1].age && senders[1].age < senders[2].age);
+  assert.match(senders[0].id, /^[0-9A-F]{16}$/);
+  // A visit adds frames to its tracker.
+  const before = senders[0].frames;
+  for (let i = 0; i < 6; i++) await live.ok("status");
+  senders = await live.heard();
+  assert.equal(senders[0].frames, before + 2);
+  assert.equal(typeof senders[0].rssi, "number");
+  // The list can be emptied.
+  await live.ok("heard clear");
+  assert.deepEqual(await live.heard(), []);
+});
+
+test("a firmware that keeps no list of senders gives none", async () => {
+  const demo = new DemoStation();
+  const answer = demo.answer.bind(demo);
+  demo.answer = (text) => (text === "heard" ? ["err unknown_command"] : answer(text));
+  assert.equal(await new Station(demo, { timeoutMs: 20 }).heard(), null);
 });

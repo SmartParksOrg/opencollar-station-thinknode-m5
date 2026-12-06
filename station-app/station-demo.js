@@ -17,7 +17,14 @@ export class DemoStation {
     // A live demo plays a tracker's visit over and over, so the page has something to show.
     this.live = live;
     this.beat = 0;
-    this.heard = 0;
+    // Who the demo station heard: made-up senders, as everything here is. `at` is when, in ms.
+    this.senders = live
+      ? [
+          { kind: "lp0_tracker", id: "A0A1A2A3A4A5A6A7", frames: frames, at: Date.now() - 20000, rssi: -80, snr: 9 },
+          { kind: "lp0_tracker", id: "A0A1A2A3A4A5A6B2", frames: 12, at: Date.now() - 1260000, rssi: -109, snr: -2 },
+          { kind: "lp0_station", id: "012345FFFE67A001", frames: 3, at: Date.now() - 4500000, rssi: -121, snr: -9 },
+        ]
+      : [];
     this.kind = "demo";
     this.frames = new Map();
     for (let i = 0; i < frames; i++) this.frames.set(40 + i, lines ? lines[i % lines.length] : FRAME);
@@ -67,12 +74,12 @@ export class DemoStation {
   // The receiver as a station reports it. A live demo has a fix, with a made-up position
   // in the middle of a city; otherwise it has heard no receiver, as a bare board would.
   gnss() {
-    if (!this.live) return "gnss=absent gnss_age=321 sats=0 hdop=0.0 lat=0.0000000 lon=0.0000000 fix_age=-1";
+    if (!this.live) return "gnss=absent gnss_age=321 sats=0 accuracy_m=0 lat=0.0000000 lon=0.0000000 fix_age=-1";
     const asleep = this.beat % 12 >= 8;
     const age = (this.beat % 12) * 4;
     return asleep
-      ? `gnss=asleep gnss_age=${age - 28} sats=9 hdop=0.9 lat=52.0907000 lon=5.1214000 fix_age=${age - 28}`
-      : `gnss=fix gnss_age=${age} sats=${8 + (this.beat % 3)} hdop=0.9 lat=52.0907000 lon=5.1214000 fix_age=0`;
+      ? `gnss=asleep gnss_age=${age - 28} sats=9 accuracy_m=5 lat=52.0907000 lon=5.1214000 fix_age=${age - 28}`
+      : `gnss=fix gnss_age=${age} sats=${8 + (this.beat % 3)} accuracy_m=${4 + (this.beat % 3)} lat=52.0907000 lon=5.1214000 fix_age=0`;
   }
 
   close() {
@@ -90,7 +97,9 @@ export class DemoStation {
         if (state === "receiving") {
           this.frames.set(this.nextSeq++, [...this.frames.values()][0] ?? "{}");
           if (this.firstUnacked === 0 && this.frames.size === 1) this.firstUnacked = this.nextSeq - 1;
-          this.heard++;
+          // The tracker of the visit is heard again, a little stronger or weaker each time.
+          const tracker = this.senders[0];
+          if (tracker) Object.assign(tracker, { frames: tracker.frames + 1, at: Date.now(), rssi: -84 + (this.beat % 7) });
         }
       }
       return [
@@ -123,6 +132,17 @@ export class DemoStation {
       if (words[2] === "station" && !this.provisioned) return ["err not_provisioned"];
       this.mode = modes[words[2]];
       return [`ok mode=${this.mode}`];
+    }
+    if (text === "heard") {
+      const newest = [...this.senders].sort((a, b) => b.at - a.at);
+      return [
+        ...newest.map((s) => `heard kind=${s.kind} id=${s.id} frames=${s.frames} age=${Math.floor((Date.now() - s.at) / 1000)} rssi=${s.rssi} snr=${s.snr}`),
+        `ok count=${newest.length}`,
+      ];
+    }
+    if (text === "heard clear") {
+      this.senders = [];
+      return ["ok count=0"];
     }
     if (text === "lp0 get") {
       return [

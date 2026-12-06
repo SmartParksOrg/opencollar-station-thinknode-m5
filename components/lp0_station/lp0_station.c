@@ -17,6 +17,7 @@
 
 #include "capture.h"
 #include "frame_log.h"
+#include "heard.h"
 #include "lp0_station_core.h"
 #include "timekeeping.h"
 
@@ -152,6 +153,9 @@ static bool port_store(void *context, const lp0_station_frame_t *frame)
     if (length <= 0 || frame_log_store(line, (size_t)length) != ESP_OK) {
         return false;
     }
+    /* A STATUS frame has no session: it is another station's own report. */
+    heard_note(frame->session_id == 0 ? HEARD_LP0_STATION : HEARD_LP0_TRACKER, frame->source_eui,
+               sizeof(frame->source_eui), frame->rssi_dbm, frame->snr_db);
     if (s_on_stored != NULL) {
         s_on_stored(line);
     }

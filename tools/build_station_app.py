@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "station-app" / "index.html"
 BRAND = ROOT / "assets" / "brand"
 #: The Flash page's step logic, and the Manage page with its modules.
-STATION_APP_FILES = ("flash-flow.js", "manage.html", "station-protocol.js", "station-transports.js", "station-demo.js")
+STATION_APP_FILES = ("flash-flow.js", "manage.html", "station-protocol.js", "station-settings.js", "station-transports.js", "station-demo.js")
 BRAND_FILES = ("logo-landscape.webp", "logo-landscape-white.webp")
 
 ESP_WEB_TOOLS_VERSION = "10.5.2"
