@@ -110,14 +110,18 @@ static void on_status(const context_t *context)
     int32_t latitude = 0, longitude = 0;
     int64_t fix_age = 0;
     const bool has_fix = timekeeping_position(&latitude, &longitude, &fix_age);
+    timekeeping_gnss_t gnss;
+    timekeeping_gnss(&gnss);
     respond(context,
             "ok mode=%s state=%s stored=%" PRIu32 " first_unacked=%" PRIu32 " next_seq=%" PRIu32
             " full=%d time=%lld time_source=%s uptime=%lld rx=%" PRIu32 " crc_errors=%" PRIu32 " dropped=%" PRIu32
-            " battery_mv=%u usb=%d ble=%d gnss=%s lat=%s%ld.%07ld lon=%s%ld.%07ld fix_age=%lld",
+            " battery_mv=%u usb=%d ble=%d gnss=%s gnss_age=%lld sats=%u hdop=%u.%u lat=%s%ld.%07ld lon=%s%ld.%07ld fix_age=%lld",
             lp0_active() ? "lp0_station" : radio_profile()->name, station_state(), log.records, log.first_unacknowledged,
             log.next_sequence, log.free_bytes == 0, (long long)now, timekeeping_source_name(source),
             (long long)(esp_timer_get_time() / 1000000), radio.frames, radio.crc_errors, radio.dropped,
-            (unsigned)ui_battery_mv(), (int)ui_usb_power(), (int)transfer_ble_is_on(), has_fix ? "fix" : "none", latitude < 0 ? "-" : "",
+            (unsigned)ui_battery_mv(), (int)ui_usb_power(), (int)transfer_ble_is_on(), timekeeping_gnss_state_name(gnss.state),
+            (long long)gnss.state_seconds, (unsigned)gnss.satellites, (unsigned)(gnss.hdop_tenths / 10),
+            (unsigned)(gnss.hdop_tenths % 10), latitude < 0 ? "-" : "",
             labs(latitude) / 10000000, labs(latitude) % 10000000, longitude < 0 ? "-" : "", labs(longitude) / 10000000,
             labs(longitude) % 10000000,
             (long long)(has_fix ? fix_age : -1));

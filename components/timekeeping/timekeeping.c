@@ -28,7 +28,24 @@ static const char *TAG = "time";
 #define GNSS_SLEEP_S          1800   /* after a fix the receiver sleeps this long */
 #define GNSS_SEARCH_S         300    /* and then looks for a new fix for at most this long */
 
+static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static i2c_master_dev_handle_t s_rtc;
+static struct {
+    timekeeping_gnss_state_t state;
+    int64_t since_uptime_s;
+    uint8_t satellites;
+    uint16_t hdop_tenths;
+} s_gnss;
+
+static void gnss_state(timekeeping_gnss_state_t state)
+{
+    portENTER_CRITICAL(&s_lock);
+    if (s_gnss.state != state) {
+        s_gnss.state = state;
+        s_gnss.since_uptime_s = esp_timer_get_time() / 1000000;
+    }
+    portEXIT_CRITICAL(&s_lock);
+}
 static struct {
     bool known;
     int32_t latitude_e7;
@@ -36,7 +53,6 @@ static struct {
     int64_t at_uptime_s;
 } s_position;
 
-static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static timekeeping_source_t s_source = TIMEKEEPING_NONE;
 static int64_t s_unix_at_start; /* Unix seconds when the uptime clock stood at zero */
 
@@ -150,13 +166,24 @@ static void gnss_task(void *arg)
         }
     }
     ESP_LOGI(TAG, "GNSS receiver heard at %d baud", speed);
+    gnss_state(TIMEKEEPING_GNSS_SEARCHING);
 
     int64_t last_time_set_s = -GNSS_TIME_EVERY_S;
     int64_t search_since_s = esp_timer_get_time() / 1000000;
     bool had_fix = false;
     for (;;) {
         gnss_fix_t fix;
-        const bool fixed = gnss_read_line(line, pdMS_TO_TICKS(5000)) && nmea_parse_rmc(line, &fix) && fix.valid;
+        gnss_quality_t quality;
+        const bool heard = gnss_read_line(line, pdMS_TO_TICKS(5000));
+        if (heard && nmea_parse_gga(line, &quality)) {
+            /* How many satellites it uses and how precise it is: the sign of a working antenna. */
+            portENTER_CRITICAL(&s_lock);
+            s_gnss.satellites = quality.satellites;
+            s_gnss.hdop_tenths = quality.hdop_tenths;
+            portEXIT_CRITICAL(&s_lock);
+            continue;
+        }
+        const bool fixed = heard && nmea_parse_rmc(line, &fix) && fix.valid;
         const int64_t uptime_s = esp_timer_get_time() / 1000000;
         /* The receiver is the hungriest part after the processor. Once the station knows
            the time and where it is, the receiver sleeps, and wakes now and then to check. */
@@ -169,17 +196,23 @@ static void gnss_task(void *arg)
                 portEXIT_CRITICAL(&s_lock);
                 timekeeping_set(fix.unix_seconds, TIMEKEEPING_GNSS);
             }
+            /* Asleep after a fix; "lost" stays in view while the receiver rests after a search that found nothing. */
+            gnss_state(fixed ? TIMEKEEPING_GNSS_ASLEEP : TIMEKEEPING_GNSS_LOST);
             board_gnss_sleep(true);
             vTaskDelay(pdMS_TO_TICKS(GNSS_SLEEP_S * 1000));
             board_gnss_sleep(false);
             uart_flush_input(GNSS_UART);
             search_since_s = esp_timer_get_time() / 1000000;
+            if (fixed) {
+                gnss_state(TIMEKEEPING_GNSS_SEARCHING);
+            }
             continue;
         }
         if (!fixed) {
             continue;
         }
         had_fix = true;
+        gnss_state(TIMEKEEPING_GNSS_FIX);
         portENTER_CRITICAL(&s_lock);
         s_position.known = true;
         s_position.latitude_e7 = fix.latitude_e7;
@@ -253,4 +286,20 @@ const char *timekeeping_source_name(timekeeping_source_t source)
 {
     static const char *const NAMES[] = {"none", "host", "rtc", "gnss"};
     return NAMES[source];
+}
+
+void timekeeping_gnss(timekeeping_gnss_t *gnss)
+{
+    portENTER_CRITICAL(&s_lock);
+    gnss->state = s_gnss.state;
+    gnss->state_seconds = esp_timer_get_time() / 1000000 - s_gnss.since_uptime_s;
+    gnss->satellites = s_gnss.satellites;
+    gnss->hdop_tenths = s_gnss.hdop_tenths;
+    portEXIT_CRITICAL(&s_lock);
+}
+
+const char *timekeeping_gnss_state_name(timekeeping_gnss_state_t state)
+{
+    static const char *const NAMES[] = {"absent", "searching", "fix", "asleep", "lost"};
+    return NAMES[state];
 }
