@@ -13,6 +13,7 @@ python3 -m unittest discover -s tests/host -v
 | `test_firmware_lines.py` | The firmware's own line writer, built for the host from `components/capture/station_line.c` with `station_line_harness.c`, writes lines that Protect's parser accepts and reads as meant |
 | `test_capture_station_file.py` | The capture tool keeps the right lines, names the file as Protect expects, writes the computer's time only where the station had none, and never changes a frame |
 | `test_frame_log.py` | Builds and runs `components/frame_log/tests/test_frame_log.c`: the frame log on a simulated flash, with a power cut at every byte of a write and a flipped bit |
+| `test_lp0_station.py` | Builds and runs `components/lp0_station/tests/test_lp0_station.c`: whole LP0 visits against a tracker made of the same codec, with lost storage, changed bits, replays and deadlines |
 | `test_lp0_core.py` | Builds and runs `third_party/lp0_core/tests/test_lp0_core.c`: the CMAC against RFC 4493 and the time on air against known LoRa figures, then the ported LP0 crypto, codec, timing, profile and channel plan |
 | `test_flasher_site.py` | The web flasher's manifest names the build's own parts, in order, and never covers the `nvs` partition |
 | `test_logo_bitmap.py` | The embedded logo has the size and format the firmware expects, and the tool that makes it sets the right bits |

@@ -55,12 +55,19 @@ Rules for every file taken:
 | `third_party/lp0_core/src/lp0_profile.c` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_profile.c` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
 | `third_party/lp0_core/include/lp0_channel_plan.h` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_channel_plan.h` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
 | `third_party/lp0_core/src/lp0_channel_plan.c` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_channel_plan.c` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/include/lp0_handover.h` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_handover.h` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/src/lp0_handover.c` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_handover.c` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/include/lp0_signal.h` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_signal.h` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/src/lp0_signal.c` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_signal.c` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/include/lp0_scan_types.h` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `lib/lp0_communication/lp0_communication.h`, lines 76 to 102 and 116 to 161 | Carries an Irnas notice. Use and open-source publication agreed (Tim, 2026-12-06) |
 
 Changes made to these files, also noted in each header:
 
 - Their Zephyr, tinycrypt, LR11xx, Semtech modem and firmware library includes are replaced by `third_party/lp0_core/port/lp0_port.h` and `lp0_port_radio.h`.
 - The two tinycrypt call sites in the codec and the crypto call `lp0_port_cmac()`.
 - The LR-FHSS branch of `lp0_airtime_ms()` returns an error: the station's radio has standard LoRa only.
+
+- `lp0_scan_types.h` holds only the operation and scan type definitions of the firmware's `lp0_communication.h`; the rest of that header belongs to its LR11xx radio layer.
 
 Nothing else. The files under `port/` and `tests/` are this repository's own work: byte order helpers, AES-128 CMAC, the LoRa time on air from the SX1261/2 datasheet, the public parameter and region codes of the Semtech drivers, and a settings structure with only the fields a station has.
 
