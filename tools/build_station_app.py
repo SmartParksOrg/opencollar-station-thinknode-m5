@@ -20,6 +20,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tarfile
@@ -29,8 +30,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "station-app" / "index.html"
 BRAND = ROOT / "assets" / "brand"
-#: The Manage page and its modules.
-STATION_APP_FILES = ("manage.html", "station-protocol.js", "station-transports.js", "station-demo.js")
+#: The Flash page's step logic, and the Manage page with its modules.
+STATION_APP_FILES = ("flash-flow.js", "manage.html", "station-protocol.js", "station-transports.js", "station-demo.js")
 BRAND_FILES = ("logo-landscape.webp", "logo-landscape-white.webp")
 
 ESP_WEB_TOOLS_VERSION = "10.5.2"
@@ -109,6 +110,36 @@ def fetch_esp_web_tools(out_dir: Path) -> None:
         raise ValueError("the package has no dist/web/install-button.js")
 
 
+def installer_entry(install_button: str) -> str:
+    """The module through which the Flash page reaches the installer's parts.
+
+    The page asks for the USB port itself, as its step 1, and opens the installer's dialog at
+    step 3. The bundle's chunks carry a hash in their names, so those names are read from
+    `install-button.js`, the bundle's one stable file, which loads the same three chunks.
+    """
+
+    def chunk(pattern: str) -> str:
+        match = re.search(pattern, install_button)
+        if match is None:
+            raise ValueError(f"install-button.js of esp-web-tools {ESP_WEB_TOOLS_VERSION} has no {pattern}")
+        return match.group(1)
+
+    dialog = chunk(r'import\("\./(install-dialog-[\w-]+\.js)"\)')
+    no_port = chunk(r'import\("\./(no-port-picked-[\w-]+\.js)"\)')
+    usb = chunk(r'import\("\./(index-[\w-]+\.js)"\)')
+    usb_export = chunk(r'import\("\./index-[\w-]+\.js"\)\.then\(\(function\((?:\w+)\)\{return \w+\.(\w+)\}\)\)')
+    if "openNoPortPickedDialog" not in install_button or "requestUsbSerialPort" not in install_button:
+        raise ValueError(f"install-button.js of esp-web-tools {ESP_WEB_TOOLS_VERSION} has changed its calls")
+    return (
+        f"// Written by tools/build_station_app.py for ESP Web Tools {ESP_WEB_TOOLS_VERSION}.\n"
+        f'export const loadInstallDialog = () => import("./esp-web-tools/{dialog}");\n'
+        "export const openNoPortPicked = (retry) =>\n"
+        f'  import("./esp-web-tools/{no_port}").then((module) => module.openNoPortPickedDialog(retry));\n'
+        "export const requestUsbSerialPort = () =>\n"
+        f'  import("./esp-web-tools/{usb}").then((module) => module.{usb_export}.requestUsbSerialPort());\n'
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("build_dir", type=Path, help="the ESP-IDF build directory")
@@ -133,6 +164,8 @@ def main() -> int:
         station = manifest(args.station_build, chip, station_parts, "OpenCollar LP0 station (ThinkNode M5), experimental")
         (args.out_dir / "manifest-lp0.json").write_text(json.dumps(station, indent=2) + "\n", encoding="utf-8")
     fetch_esp_web_tools(args.out_dir)
+    install_button = (args.out_dir / "esp-web-tools" / "install-button.js").read_text(encoding="utf-8")
+    (args.out_dir / "esp-web-tools-entry.js").write_text(installer_entry(install_button), encoding="utf-8")
     print(f"station app for version {document['version']} in {args.out_dir}: {len(parts)} parts")
     return 0
 

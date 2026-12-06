@@ -6,54 +6,45 @@
   <title>OpenCollar station app · Flash</title>
   <meta name="description" content="Install the OpenCollar station firmware on an Elecrow ThinkNode M5 from the browser.">
   <link rel="icon" type="image/webp" href="brand/logo-landscape.webp">
-  <script type="module" src="esp-web-tools/install-button.js"></script>
   <style>
     /* The colour tokens of Smart Parks Protect, day and night. */
     :root {
       color-scheme: light dark;
-      --brand-green-dark: #52735e;
       --brand-green-light: #90ae9b;
-      --brand-sand: #c6b187;
-      --brand-coral: #eda08f;
-      --background: #ffffff;
-      --surface: #f6f8f6;
-      --foreground: #1f2a24;
-      --card: #ffffff;
-      --primary: var(--brand-green-dark);
-      --primary-foreground: #ffffff;
-      --muted: #eef2ef;
-      --muted-foreground: #5b6a62;
-      --accent: #e4ece7;
-      --border: #d9e1dc;
-      --warning: #8a6d2f;
-      --warning-surface: #f8f3e6;
-      --radius: 0.5rem;
-      --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px rgb(31 42 36 / 0.06);
+      --background: #f3f6f3; --foreground: #1f2a24; --card: #ffffff;
+      --primary: #52735e; --primary-foreground: #ffffff;
+      --muted-foreground: #5b6a62; --accent: #e4ece7; --border: #d9e1dc;
+      --blue: #2f6f8f; --blue-foreground: #ffffff;
+      --control: 2.6rem;
+      /* Depth: a page that is a little darker at its edges, and cards that lie on it at three heights. */
+      --glow: radial-gradient(120% 80% at 50% 0%, #ffffff 0%, var(--background) 60%);
+      --shadow-low: 0 1px 2px rgb(31 42 36 / 0.06);
+      --shadow: 0 1px 2px rgb(31 42 36 / 0.06), 0 6px 16px rgb(31 42 36 / 0.07);
+      --shadow-high: 0 2px 4px rgb(31 42 36 / 0.06), 0 14px 34px rgb(31 42 36 / 0.14);
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --background: #121917;
-        --surface: #121917;
-        --foreground: #e6ece8;
-        --card: #1a2320;
-        --primary: var(--brand-green-light);
-        --primary-foreground: #10201a;
-        --muted: #22302a;
-        --muted-foreground: #9fb0a6;
-        --accent: #27362f;
-        --border: #2d3d35;
-        --warning: var(--brand-sand);
-        --warning-surface: #2a281f;
-        --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+        --background: #0f1513; --foreground: #e6ece8; --card: #1a2320;
+        --primary: var(--brand-green-light); --primary-foreground: #10201a;
+        --muted-foreground: #9fb0a6; --accent: #27362f; --border: #2d3d35;
+        --blue: #7fb6cf; --blue-foreground: #0d1f27;
+        --glow: radial-gradient(120% 80% at 50% 0%, #1b2622 0%, var(--background) 60%);
+        --shadow-low: 0 1px 2px rgb(0 0 0 / 0.3);
+        --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 16px rgb(0 0 0 / 0.28);
+        --shadow-high: 0 2px 4px rgb(0 0 0 / 0.3), 0 16px 36px rgb(0 0 0 / 0.5);
       }
     }
-    /* The installer's own dialog takes the same colours. */
-    :root {
-      --md-sys-color-primary: var(--primary);
-      --md-sys-color-on-primary: var(--primary-foreground);
-      --md-sys-color-surface-container-high: var(--card);
-      --md-sys-color-on-surface: var(--foreground);
-      --md-sys-color-on-surface-variant: var(--muted-foreground);
+    /* The installer's own dialogs are always light with dark text, whatever the page's theme:
+       their surface does not follow ours, so the text must not either. */
+    ewt-install-dialog, ewt-no-port-picked-dialog {
+      color-scheme: light;
+      --md-sys-color-primary: #2f6f8f; --md-sys-color-on-primary: #ffffff;
+      --md-sys-color-surface: #ffffff; --md-sys-color-surface-container: #ffffff;
+      --md-sys-color-surface-container-high: #ffffff; --md-sys-color-surface-container-highest: #eef2ef;
+      --md-sys-color-on-surface: #1f2a24; --md-sys-color-on-surface-variant: #45524b;
+      --md-sys-color-outline-variant: #d9e1dc; --md-sys-color-secondary-container: #e4ece7;
+      --md-sys-color-on-secondary-container: #1f2a24;
+      color: #1f2a24;
     }
 
     html { scrollbar-gutter: stable; }
@@ -62,136 +53,146 @@
     body {
       margin: 0; min-height: 100vh; display: flex; flex-direction: column;
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.5; color: var(--foreground); background: var(--surface);
+      line-height: 1.5; color: var(--foreground); background: var(--glow) fixed, var(--background);
       -webkit-font-smoothing: antialiased;
     }
-    a { color: var(--primary); text-underline-offset: 0.15em; }
     .wrap { width: 100%; max-width: 62rem; margin: 0 auto; padding: 0 1.25rem; }
-
     header.wrap { padding-top: 2.5rem; text-align: center; }
     .logo { display: inline-block; }
     .logo img { display: block; height: 6.5rem; width: auto; }
     .logo .night { display: none; }
-    @media (prefers-color-scheme: dark) {
-      .logo .day { display: none; }
-      .logo .night { display: block; }
-    }
+    @media (prefers-color-scheme: dark) { .logo .day { display: none; } .logo .night { display: block; } }
     h1 { margin: 1.75rem 0 0; font-size: clamp(1.6rem, 4vw, 2.3rem); line-height: 1.15; letter-spacing: -0.02em; }
     .lead { margin: 1.1rem 0 0; color: var(--muted-foreground); }
-    .tabs { display: inline-flex; gap: 0.25rem; margin-top: 1.25rem; padding: 0.25rem; border-radius: 999px; background: var(--accent); }
-    .tabs a { padding: 0.4rem 1.2rem; border-radius: 999px; font-weight: 600; text-decoration: none; color: var(--muted-foreground); }
-    .tabs a[aria-current="page"] { color: var(--primary-foreground); background: var(--primary); }
     .rule { width: min(32rem, 70vw); height: 1px; margin: 2rem auto; border: 0; background: linear-gradient(90deg, transparent, var(--brand-green-light), transparent); }
-
+    .tabs { display: inline-flex; gap: 0.25rem; margin-top: 1.25rem; padding: 0.25rem; border-radius: 999px; background: var(--accent); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.06); }
+    .tabs a { padding: 0.4rem 1.2rem; border-radius: 999px; font-weight: 600; text-decoration: none; color: var(--muted-foreground); }
+    .tabs a[aria-current="page"] { color: var(--primary-foreground); background: var(--primary); box-shadow: var(--shadow-low); }
     main { flex: 1; }
-    .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; padding: 0; margin: 0; list-style: none; }
-    .card {
-      position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem;
-      height: 17rem; padding: 1.5rem;
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: calc(var(--radius) * 2.5); box-shadow: var(--shadow);
+
+    /* Three steps. Each is one block: its number, its picture, what it is, what to do, and its control. */
+    .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; padding: 0; margin: 0; list-style: none; }
+    .step {
+      position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.5rem;
+      padding: 1.5rem 1.25rem 1.4rem; background: var(--card); border: 1px solid var(--border); border-radius: 1.1rem;
+      box-shadow: var(--shadow); transition: box-shadow 0.25s, transform 0.25s, opacity 0.25s, border-color 0.25s;
     }
+    /* The step to do now lies highest; a step that waits for an earlier one lies flat and pale. */
+    .step[data-state="now"] { box-shadow: var(--shadow-high); transform: translateY(-3px); border-color: color-mix(in srgb, var(--blue) 45%, var(--border)); }
+    .step[data-state="later"] { box-shadow: var(--shadow-low); opacity: 0.6; }
     .number {
       position: absolute; top: 0.9rem; left: 0.9rem; display: grid; place-items: center;
-      width: 1.9rem; height: 1.9rem; border-radius: 50%; font-size: 0.9rem; font-weight: 600;
-      background: var(--accent); color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+      width: 1.9rem; height: 1.9rem; border-radius: 50%; font-size: 0.9rem; font-weight: 700;
+      background: var(--accent); color: var(--primary);
     }
-    /* Every picture takes the same height, so the controls under them stand on one line. */
-    .art { height: 8rem; width: auto; flex: none; }
-    .art.icon { padding: 0.75rem 0; fill: none; stroke: var(--primary); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .step[data-state="now"] .number { background: var(--blue); color: var(--blue-foreground); }
+    .step[data-state="done"] .number { background: var(--primary); color: var(--primary-foreground); }
+    .number svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .art { height: 6.5rem; width: auto; flex: none; margin-top: 0.4rem; }
+    .art.icon { padding: 0.9rem 0; fill: none; stroke: var(--primary); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
     .device .case { fill: #23282b; }
     .device .part { fill: #3a4145; }
     .device .screen { fill: #e9ebe6; }
-    .device .led { fill: var(--brand-coral); }
+    .device .led { fill: #eda08f; }
     @media (prefers-color-scheme: dark) {
       .device .case { fill: #2f373b; stroke: #56615f; stroke-width: 1.5; }
       .device .part { fill: #56615f; }
     }
+    .step h2 { margin: 0.4rem 0 0; font-size: 1.1rem; }
+    .step p { margin: 0; min-height: 3rem; color: var(--muted-foreground); }
+    .step .control { margin-top: 0.6rem; min-height: var(--control); display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap; width: 100%; }
 
-    esp-web-install-button { display: block; }
-    .pill, button[slot="activate"] {
-      display: block; margin: 0; font: inherit; font-weight: 600; line-height: 1.2;
-      height: 2.6rem; padding: 0 1.4rem; border-radius: 0.65rem; border: 0; line-height: 2.6rem;
-      color: var(--primary-foreground); background: var(--primary);
+    /* A button is something to press, and looks like nothing else on the page. */
+    button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+      height: var(--control); padding: 0 1.4rem; border: 0; border-radius: 0.65rem;
+      font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer;
+      color: var(--blue-foreground); background: var(--blue); box-shadow: var(--shadow-low);
+      transition: filter 0.15s, transform 0.1s, box-shadow 0.15s;
     }
-    button[slot="activate"] { cursor: pointer; transition: filter 0.15s, transform 0.15s; }
-    button[slot="activate"]:hover { filter: brightness(1.08); }
-    button[slot="activate"]:active { transform: translateY(1px); }
-    button[slot="activate"]:focus-visible { outline: 3px solid var(--brand-green-light); outline-offset: 2px; }
-    /* The firmware choice looks like the other two controls, with a small arrow to show it opens. */
-    select.choice {
-      max-width: 100%; cursor: pointer; appearance: none; text-overflow: ellipsis;
-      padding-right: 2.2rem; font-size: 0.95rem;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    button:hover:not(:disabled) { filter: brightness(1.08); box-shadow: var(--shadow); }
+    button:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+    button:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+    button:focus-visible { outline: 3px solid var(--brand-green-light); outline-offset: 2px; }
+    button.flash { min-width: 9rem; height: 3rem; font-size: 1.05rem; }
+    button.link { height: auto; padding: 0; color: var(--blue); background: none; box-shadow: none; font-weight: 500; text-decoration: underline; text-underline-offset: 0.15em; }
+    button svg { width: 1.15rem; height: 1.15rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    /* What is so: a state, not a button. */
+    .state { display: inline-flex; align-items: center; gap: 0.4rem; font-weight: 600; color: var(--primary); }
+    .state svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+    /* A choice: a field with an arrow. */
+    select {
+      appearance: none; width: 100%; max-width: 15rem; height: var(--control); padding: 0 2.2rem 0 0.8rem; border-radius: 0.65rem;
+      border: 1px solid var(--border); font: inherit; font-weight: 500; text-overflow: ellipsis; cursor: pointer;
+      color: var(--foreground); background-color: var(--card);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%237c8a82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
       background-repeat: no-repeat; background-position: right 0.8rem center; background-size: 0.7rem;
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
-    @media (prefers-color-scheme: dark) {
-      select.choice { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%2310201a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-    }
-    select.choice option { color: var(--foreground); background: var(--card); }
-    .unsupported { display: block; max-width: 14rem; text-align: center; font-size: 0.9rem; color: var(--warning); }
-
-    .step h2 { margin: 1.1rem 0 0.25rem; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--primary); }
-    .step p { margin: 0; color: var(--muted-foreground); }
+    select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
+    .message { max-width: 34rem; margin: 1.25rem auto 0; padding: 0.6rem 0.9rem; border-radius: 0.65rem; text-align: center; background: #f8f3e6; color: #8a6d2f; }
+    @media (prefers-color-scheme: dark) { .message { background: #2a281f; color: #c6b187; } }
 
     footer { display: flex; align-items: center; justify-content: center; gap: 1.25rem; padding: 2.5rem 0 2rem; font-size: 0.85rem; color: var(--muted-foreground); }
     footer a { display: inline-flex; align-items: center; gap: 0.4rem; color: inherit; text-decoration: none; }
     footer a:hover { color: var(--foreground); }
     footer svg { width: 1rem; height: 1rem; fill: currentColor; }
 
-    @media (max-width: 46rem) {
-      .steps { grid-template-columns: 1fr; gap: 1.75rem; }
-      .card { height: 13rem; }
-    }
-    /* On a phone: less room around things, and controls a thumb can hit. */
-    @media (max-width: 34rem) {
-      .wrap { padding: 0 0.9rem; }
-      header.wrap { padding-top: 1.5rem; }
-      .logo img { height: 5rem; }
-      h1 { margin-top: 1.25rem; }
-      .rule { margin: 1.5rem auto; }
-      .card { height: 12rem; gap: 1rem; border-radius: 1rem; }
-      .art { height: 6.5rem; }
-      .pill, button[slot="activate"] { height: 2.9rem; line-height: 2.9rem; min-width: 9rem; }
-    }
-    /* Motion that explains: every animation says that something is waiting, arriving or done.
-       Nothing lasts longer than a third of a second, except a pulse that means "still busy". */
+    /* Motion that explains: every animation says that something is waiting, arriving or done. */
     @keyframes rise { from { opacity: 0; transform: translateY(0.5rem); } }
-    @keyframes pulse-ring { from { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); } to { box-shadow: 0 0 0 0.8rem transparent; } }
+    @keyframes pulse-ring { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--blue) 45%, transparent); } to { box-shadow: 0 0 0 0.8rem transparent; } }
     @keyframes breathe { 50% { opacity: 0.35; } }
-    @keyframes draw { from { stroke-dashoffset: 1; } }
-    @keyframes flash { from { background: color-mix(in srgb, var(--brand-green-light) 45%, transparent); } }
-    /* Going from Flash to Manage and back, the header stays and the marked tab slides. */
     @view-transition { navigation: auto; }
     .logo { view-transition-name: logo; }
     h1 { view-transition-name: title; }
     .tabs { view-transition-name: tabs; }
     .tabs a[aria-current="page"] { view-transition-name: tab-marker; }
     ::view-transition-group(tab-marker) { animation-duration: 0.25s; }
+    .step { animation: rise 0.3s ease-out backwards; }
+    .step:nth-child(2) { animation-delay: 0.06s; }
+    .step:nth-child(3) { animation-delay: 0.12s; }
+    button.busy { animation: pulse-ring 1.1s ease-out infinite; }
+    /* While the installer is open, the lightning bolt says that step 3 is at work. */
+    .installing .step:nth-child(3) .art { animation: breathe 1.2s ease-in-out infinite; }
+
+    @media (max-width: 46rem) {
+      .steps { grid-template-columns: 1fr; gap: 1rem; }
+      .step[data-state="now"] { transform: none; }
+      .step p { min-height: 0; }
+      /* A step that has nothing to press yet takes no room for it. */
+      .step .control:not(:has(> :not([hidden]))) { display: none; }
+    }
+    /* On a phone: less room around things, and controls a thumb can hit. */
+    @media (max-width: 34rem) {
+      :root { --control: 2.9rem; }
+      .wrap { padding: 0 0.9rem; }
+      header.wrap { padding-top: 1.5rem; }
+      .logo img { height: 5rem; }
+      h1 { margin-top: 1.25rem; }
+      .rule { margin: 1.5rem auto; }
+      .step { padding: 1.25rem 1rem 1.2rem; }
+      .art { height: 5.5rem; }
+      button.flash { width: 100%; }
+    }
     /* A phone on its side: wide, with little height. The header shrinks to one line. */
     @media (max-height: 30rem) and (orientation: landscape) {
       header.wrap { padding-top: 0.75rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 1rem; }
+      header.wrap::after { content: ""; flex-basis: 100%; height: 0; order: 1; }
       .logo img { height: 2.75rem; }
       h1 { margin: 0; font-size: 1.3rem; }
       .tabs { margin-top: 0; }
       .lead { display: none; }
-      header.wrap::after { content: ""; flex-basis: 100%; height: 0; order: 1; }
       .rule { order: 2; margin: 0.1rem auto 0.9rem; }
-      .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
-      .card { height: 11rem; gap: 0.8rem; }
-      .art { height: 5.5rem; }
+      .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; }
+      .step { padding: 1rem 0.8rem; gap: 0.3rem; }
+      .step[data-state="now"] { transform: translateY(-2px); }
+      .art { height: 4rem; margin-top: 0; }
+      .step p { font-size: 0.9rem; min-height: 2.7rem; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
       @view-transition { navigation: none; }
     }
-    /* The three steps come in one after the other. */
-    .step { animation: rise 0.3s ease-out backwards; }
-    .step:nth-child(2) { animation-delay: 0.06s; }
-    .step:nth-child(3) { animation-delay: 0.12s; }
-    /* While the installer is open, the lightning bolt says that step 3 is at work. */
-    .installing .step:nth-child(3) .art { animation: breathe 1.2s ease-in-out infinite; }
-    .installing .step:nth-child(3) .number { animation: pulse-ring 1.2s ease-out infinite; }
   </style>
 </head>
 <body>
@@ -211,61 +212,58 @@
 
   <main class="wrap">
     <ol class="steps">
-      <li class="step">
-        <div class="card">
-          <span class="number">1</span>
-          <!-- Our own drawing of the ThinkNode M5, not a product photo. -->
-          <svg class="art device" viewBox="0 0 150 220" role="img" aria-label="Elecrow ThinkNode M5">
-            <rect class="part" x="30" y="6" width="16" height="64" rx="6"/>
-            <rect class="part" x="26" y="56" width="24" height="14" rx="3"/>
-            <rect class="part" x="96" y="44" width="26" height="26" rx="6"/>
-            <rect class="part" x="134" y="96" width="7" height="24" rx="3"/>
-            <rect class="part" x="134" y="128" width="7" height="24" rx="3"/>
-            <rect class="case" x="10" y="64" width="128" height="150" rx="18"/>
-            <rect class="screen" x="32" y="86" width="84" height="84" rx="4"/>
-            <circle class="led" cx="66" cy="190" r="2.5"/>
-            <circle class="part" cx="74" cy="190" r="2.5"/>
-            <circle class="part" cx="82" cy="190" r="2.5"/>
-          </svg>
-          <span class="pill">ThinkNode M5</span>
+      <li class="step" id="step-connect" data-state="now">
+        <span class="number">1</span>
+        <!-- Our own drawing of the ThinkNode M5, not a product photo. -->
+        <svg class="art device" viewBox="0 0 150 220" role="img" aria-label="Elecrow ThinkNode M5">
+          <rect class="part" x="30" y="6" width="16" height="64" rx="6"/>
+          <rect class="part" x="26" y="56" width="24" height="14" rx="3"/>
+          <rect class="part" x="96" y="44" width="26" height="26" rx="6"/>
+          <rect class="part" x="134" y="96" width="7" height="24" rx="3"/>
+          <rect class="part" x="134" y="128" width="7" height="24" rx="3"/>
+          <rect class="case" x="10" y="64" width="128" height="150" rx="18"/>
+          <rect class="screen" x="32" y="86" width="84" height="84" rx="4"/>
+          <circle class="led" cx="66" cy="190" r="2.5"/>
+          <circle class="part" cx="74" cy="190" r="2.5"/>
+          <circle class="part" cx="82" cy="190" r="2.5"/>
+        </svg>
+        <h2>Connect</h2>
+        <p id="connect-text">Plug the ThinkNode M5 into this device with a USB data cable.</p>
+        <div class="control">
+          <button id="connect"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v14"/><path d="M9.5 5.5 12 3l2.5 2.5"/><path d="M12 13 7 10V8"/><path d="M12 15l5-3V9.5"/><rect x="5.9" y="5.8" width="2.2" height="2.2"/><circle cx="17" cy="8.3" r="1.2"/><circle cx="12" cy="19" r="2"/></svg>Connect</button>
+          <span class="state" id="connected" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Connected</span>
+          <button class="link" id="reconnect" hidden>Change</button>
         </div>
-        <h2>Step 1 · Device</h2>
-        <p>Connect the M5 with a USB data cable, so the app can find it.</p>
       </li>
 
-      <li class="step">
-        <div class="card">
-          <span class="number">2</span>
-          <svg class="art icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-            <path d="M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5"/>
-          </svg>
-          <span class="pill" id="version">…</span>
-          <select class="pill choice" id="firmware" aria-label="Firmware" hidden>
-            <option value="manifest.json" id="choice-receive">Receive only</option>
-            <option value="manifest-lp0.json" id="choice-station">LP0 station (test)</option>
+      <li class="step" id="step-firmware" data-state="later">
+        <span class="number">2</span>
+        <svg class="art icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+          <path d="M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5"/>
+        </svg>
+        <h2>Firmware</h2>
+        <p id="firmware-text">Choose the firmware once the M5 is connected.</p>
+        <div class="control">
+          <select id="firmware" aria-label="Firmware" hidden>
+            <option value="manifest.json">Receive only</option>
           </select>
         </div>
-        <h2>Step 2 · Firmware</h2>
-        <p id="firmware-note">The newest OpenCollar station firmware is selected.</p>
       </li>
 
-      <li class="step">
-        <div class="card">
-          <span class="number">3</span>
-          <svg class="art icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z"/>
-          </svg>
-          <esp-web-install-button manifest="manifest.json">
-            <button slot="activate">Flash</button>
-            <span slot="unsupported" class="unsupported">Open this page in Chrome or Edge on a computer.</span>
-            <span slot="not-allowed" class="unsupported">Open this page over HTTPS or from localhost.</span>
-          </esp-web-install-button>
+      <li class="step" id="step-flash" data-state="later">
+        <span class="number">3</span>
+        <svg class="art icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z"/>
+        </svg>
+        <h2>Flash</h2>
+        <p id="flash-text">Writes the firmware to the M5. Takes about a minute.</p>
+        <div class="control">
+          <button class="flash" id="flash" disabled>Flash</button>
         </div>
-        <h2>Step 3 · Flash</h2>
-        <p>Press Flash, pick the serial port of the M5 and wait until it is done.</p>
       </li>
     </ol>
+    <div class="message" id="message" role="status" hidden></div>
   </main>
 
   <footer>
@@ -278,36 +276,114 @@
   </footer>
 
   <script type="module">
-    // Show the version of the firmware this page installs, and which build the page is.
+    import { FlashFlow, NOTES } from "./flash-flow.js";
+    import { loadInstallDialog, openNoPortPicked, requestUsbSerialPort } from "./esp-web-tools-entry.js";
+
+    const $ = (id) => document.getElementById(id);
+    const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const say = (text) => {
+      $("message").textContent = text;
+      $("message").hidden = !text;
+    };
+
+    // The firmwares this page carries, and its own version in the footer.
     const response = await fetch("manifest.json");
     if (!response.ok) throw new Error(`manifest.json: ${response.status}`);
     const manifest = await response.json();
-    document.getElementById("version").textContent = manifest.version;
-
-    // When the page also carries the LP0 station firmware, step 2 becomes a choice.
-    const NOTES = {
-      "manifest.json": "Receive only: listens to trackers and never transmits. The safe choice.",
-      "manifest-lp0.json": "LP0 station, experimental: takes offloads and transmits. Not yet tried on a device.",
-    };
-    const station = await fetch("manifest-lp0.json");
-    if (station.ok) {
-      const choice = document.getElementById("firmware");
-      document.getElementById("version").hidden = true;
-      choice.hidden = false;
-      const apply = () => {
-        document.querySelector("esp-web-install-button").setAttribute("manifest", choice.value);
-        document.getElementById("firmware-note").textContent = NOTES[choice.value];
-      };
-      choice.addEventListener("change", apply);
-      apply();
+    $("build").textContent = "v" + manifest.version + (manifest.commit ? " · " + manifest.commit : "");
+    if ((await fetch("manifest-lp0.json")).ok) {
+      $("firmware").add(new Option("LP0 station (test)", "manifest-lp0.json"));
     }
-    // The installer opens a dialog of its own; while it is there, step 3 shows that it is at work.
+
+    // The three steps follow one small piece of logic: what is done, what is next.
+    const flow = new FlashFlow();
+    const render = () => {
+      const steps = flow.steps();
+      for (const [id, state] of Object.entries({ "step-connect": steps.connect, "step-firmware": steps.firmware, "step-flash": steps.flash })) {
+        $(id).dataset.state = state;
+        const number = $(id).querySelector(".number");
+        const digit = String([...$(id).parentElement.children].indexOf($(id)) + 1);
+        // A step that is done shows a check where its number was.
+        if (state === "done") number.innerHTML = CHECK;
+        else number.textContent = digit;
+      }
+      $("connect").hidden = flow.connected;
+      $("connected").hidden = $("reconnect").hidden = !flow.connected;
+      $("connect-text").textContent = flow.connected
+        ? "A USB device is connected. The installer checks that it is a ThinkNode M5."
+        : "Plug the ThinkNode M5 into this device with a USB data cable.";
+      $("firmware").hidden = !flow.connected;
+      $("firmware-text").textContent = flow.connected ? NOTES[$("firmware").value] : "Choose the firmware once the M5 is connected.";
+      $("flash").disabled = !flow.ready;
+    };
+
+    const supported = "serial" in navigator || "usb" in navigator;
+    // On Android the browser reaches the serial chip over USB itself, as the installer does.
+    const overUsb = "usb" in navigator && (!("serial" in navigator) || /Android/.test(navigator.userAgent));
+    let port = null;
+
+    const connect = async () => {
+      say("");
+      $("connect").classList.add("busy");
+      try {
+        port = overUsb ? await requestUsbSerialPort() : await navigator.serial.requestPort();
+        if (port) flow.connect();
+      } catch (error) {
+        if (error.name === "NotFoundError") openNoPortPicked(connect); // no device was picked: the installer's own help
+        else say(error.message);
+      } finally {
+        $("connect").classList.remove("busy");
+        render();
+      }
+    };
+    const disconnect = () => {
+      port = null;
+      flow.disconnect();
+      render();
+    };
+
+    if (!supported || !window.isSecureContext) {
+      $("connect").disabled = true;
+      say(supported ? "Open this page over HTTPS or from localhost." : "This browser cannot reach a USB device. Use Chrome or Edge.");
+    }
+    $("connect").addEventListener("click", connect);
+    $("reconnect").addEventListener("click", () => {
+      disconnect();
+      connect();
+    });
+    $("firmware").addEventListener("change", () => {
+      $("firmware").blur();
+      flow.choose();
+      render();
+    });
+    // A cable that is pulled takes the page back to step 1.
+    navigator.serial?.addEventListener("disconnect", (event) => {
+      if (event.target === port) disconnect();
+    });
+
+    $("flash").addEventListener("click", async () => {
+      say("");
+      try {
+        await loadInstallDialog();
+        await port.open({ baudRate: 115200, bufferSize: 8192 });
+      } catch (error) {
+        say(error.message);
+        return;
+      }
+      // The installer's own dialog: it checks the chip, asks about erasing, writes and verifies.
+      const dialog = document.createElement("ewt-install-dialog");
+      dialog.port = port;
+      dialog.manifestPath = $("firmware").value;
+      dialog.addEventListener("closed", () => port?.close().catch(() => {}), { once: true });
+      document.body.appendChild(dialog);
+    });
+    // While the installer is open, step 3 shows that it is at work.
     new MutationObserver(() => {
       document.body.classList.toggle("installing", document.querySelector("ewt-install-dialog") !== null);
     }).observe(document.body, { childList: true });
 
-    document.getElementById("build").textContent =
-      "v" + manifest.version + (manifest.commit ? " · " + manifest.commit : "");
+    flow.choose(); // one firmware is always selected
+    render();
   </script>
 </body>
 </html>
