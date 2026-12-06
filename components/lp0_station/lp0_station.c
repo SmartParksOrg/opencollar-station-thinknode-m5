@@ -45,8 +45,9 @@ static lp0_station_t s_station;
 static bool s_active;
 static bool s_has_key;
 static uint8_t s_key[16];
-static uint8_t s_id;
-static uint8_t s_count;
+/* The collar firmware's defaults (lp0_node_params): slot 0 of 10 response slots. */
+static uint8_t s_id = 0;
+static uint8_t s_count = 10;
 static uint16_t s_counter;
 static uint16_t s_counter_end;
 

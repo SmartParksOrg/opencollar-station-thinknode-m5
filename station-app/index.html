@@ -81,7 +81,7 @@
     .tabs { display: inline-flex; gap: 0.25rem; margin-top: 1.25rem; padding: 0.25rem; border-radius: 999px; background: var(--accent); }
     .tabs a { padding: 0.4rem 1.2rem; border-radius: 999px; font-weight: 600; text-decoration: none; color: var(--muted-foreground); }
     .tabs a[aria-current="page"] { color: var(--primary-foreground); background: var(--primary); }
-    .rule { width: min(32rem, 70%); height: 1px; margin: 2rem auto; border: 0; background: linear-gradient(90deg, transparent, var(--brand-green-light), transparent); }
+    .rule { width: min(32rem, 70vw); height: 1px; margin: 2rem auto; border: 0; background: linear-gradient(90deg, transparent, var(--brand-green-light), transparent); }
 
     main { flex: 1; }
     .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; padding: 0; margin: 0; list-style: none; }
@@ -140,8 +140,20 @@
     footer svg { width: 1rem; height: 1rem; fill: currentColor; }
 
     @media (max-width: 46rem) {
-      .steps { grid-template-columns: 1fr; gap: 2rem; }
-      .card { height: 14rem; }
+      .steps { grid-template-columns: 1fr; gap: 1.75rem; }
+      .card { height: 13rem; }
+    }
+    /* On a phone: less room around things, and controls a thumb can hit. */
+    @media (max-width: 34rem) {
+      .wrap { padding: 0 0.9rem; }
+      header.wrap { padding-top: 1.5rem; }
+      .logo img { height: 5rem; }
+      h1 { margin-top: 1.25rem; }
+      .rule { margin: 1.5rem auto; }
+      .card { height: 12rem; gap: 1rem; border-radius: 1rem; }
+      .art { height: 6.5rem; }
+      .pill, button[slot="activate"] { min-height: 2.9rem; min-width: 9rem; padding-top: 0.8rem; }
+      select.choice { padding-top: 0.65rem; }
     }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
