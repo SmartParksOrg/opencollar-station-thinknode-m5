@@ -24,6 +24,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "flasher" / "index.html"
+BRAND = ROOT / "assets" / "brand"
+BRAND_FILES = ("logo-mark.svg", "logo-wide.svg")
 
 ESP_WEB_TOOLS_VERSION = "10.5.2"
 ESP_WEB_TOOLS_URL = (
@@ -105,6 +107,9 @@ def main() -> int:
         raise FileExistsError(f"{args.out_dir} exists; remove it first")
     args.out_dir.mkdir(parents=True)
     shutil.copyfile(PAGE, args.out_dir / "index.html")
+    (args.out_dir / "brand").mkdir()
+    for name in BRAND_FILES:
+        shutil.copyfile(BRAND / name, args.out_dir / "brand" / name)
     chip, parts = firmware_parts(args.build_dir, args.out_dir)
     document = manifest(args.build_dir, chip, parts)
     (args.out_dir / "manifest.json").write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")

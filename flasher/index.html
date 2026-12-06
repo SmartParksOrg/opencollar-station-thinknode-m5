@@ -4,11 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OpenCollar station flasher</title>
+  <link rel="icon" type="image/svg+xml" href="brand/logo-mark.svg">
   <script type="module" src="esp-web-tools/install-button.js"></script>
   <style>
     :root { color-scheme: light dark; --accent: #2e7d32; }
     body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 40rem; margin: 0 auto; padding: 1.5rem; }
+    .logo { display: block; height: 4.5rem; margin: 0.5rem 0 1.5rem; }
+    @media (prefers-color-scheme: dark) { .logo { filter: invert(1); } }
     h1 { font-size: 1.6rem; margin-bottom: 0.2rem; }
+    [hidden] { display: none; }
     h2 { font-size: 1.1rem; margin-top: 2rem; }
     .sub { margin-top: 0; opacity: 0.75; }
     .card { border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 0.6rem; padding: 1rem 1.2rem; margin: 1.2rem 0; }
@@ -23,10 +27,16 @@
   </style>
 </head>
 <body>
+  <a href="https://www.smartparks.org/"><img class="logo" src="brand/logo-wide.svg" alt="Smart Parks"></a>
   <h1>OpenCollar station flasher</h1>
   <p class="sub">Firmware <strong id="version">unknown</strong> for the Elecrow ThinkNode M5</p>
 
   <p>This page puts the OpenCollar station firmware on an Elecrow ThinkNode M5, from the browser, over the USB cable. Nothing is installed on your computer.</p>
+
+  <div class="card warn" id="development" hidden>
+    <strong>Development build.</strong>
+    This firmware is not a release and has not been validated on a ThinkNode M5 yet. Flash it only on a device you can restore, and make the backup first.
+  </div>
 
   <div class="card warn">
     <strong>This replaces the firmware that is on the device.</strong>
@@ -68,7 +78,10 @@
     // Show the version of the firmware this page installs.
     const response = await fetch("manifest.json");
     if (!response.ok) throw new Error(`manifest.json: ${response.status}`);
-    document.getElementById("version").textContent = (await response.json()).version;
+    const version = (await response.json()).version;
+    document.getElementById("version").textContent = version;
+    // A version with a suffix, such as 0.1.0-dev, is not a release.
+    document.getElementById("development").hidden = !version.includes("-");
   </script>
 </body>
 </html>
