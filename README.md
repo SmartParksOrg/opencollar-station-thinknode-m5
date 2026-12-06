@@ -77,6 +77,19 @@ idf.py -p /dev/ttyUSB0 flash monitor
 
 The console is UART0 through the board's USB-UART bridge. Keep backups out of the repository; `*.bin` is ignored by git and refused by the pre-commit hook.
 
+## Web flasher
+
+`flasher/` holds a small web page that installs the firmware from Chrome or Edge over the USB cable, for people who do not want a toolchain. It is built on [ESP Web Tools](https://esphome.github.io/esp-web-tools/). It is not published yet: that waits for a test on a device and the first release (D18 in `docs/decisions.md`).
+
+To try it with your own build:
+
+```bash
+python3 tools/build_flasher_site.py build flasher-site
+python3 -m http.server 8000 --bind 127.0.0.1 --directory flasher-site
+```
+
+Then open `http://localhost:8000` in Chrome or Edge. Every CI run also keeps the assembled site as the artifact `flasher-site`.
+
 ## Contributing
 
 - Read `CLAUDE.md` for the scope, the hard rules and the house style. They hold for people and for coding assistants.

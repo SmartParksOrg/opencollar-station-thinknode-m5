@@ -8,6 +8,7 @@ This repository is MIT licensed, see `LICENSE`. This file lists what comes from 
 | --- | --- | --- | --- |
 | [ESP-IDF](https://github.com/espressif/esp-idf) v5.5.6 | SDK, FreeRTOS, drivers | Apache-2.0 | No, used at build time |
 | [Smart Parks Protect](https://github.com/SmartParksOrg/smartparks-protect) `shared/shared/station_files.py` | Parser for the line-format test | MIT | No, fetched by `tools/fetch_protect_parser.sh` at a pinned commit |
+| [ESP Web Tools](https://github.com/esphome/esp-web-tools) 10.5.2, with `esptool-js` and its other bundled dependencies | The installer in the web flasher | Apache-2.0 | No, fetched by `tools/build_flasher_site.py` at a pinned version and served with the flasher, with its licence file |
 
 Allowed when a milestone needs them, not used yet:
 
@@ -21,7 +22,7 @@ Any other dependency needs Tim's agreement first and a row in this file.
 
 ## Code that must not be used
 
-Do not copy code from Meshtastic or GxEPD2. Both are GPL-3.0, which does not fit an MIT repository. Pin numbers are facts and may be used; the board file is written from scratch.
+Do not copy code from Meshtastic or GxEPD2. Both are GPL-3.0, which does not fit an MIT repository. That includes the Meshtastic web flasher. Pin numbers are facts and may be used; the board file is written from scratch.
 
 ## OpenCollar Edge firmware code
 

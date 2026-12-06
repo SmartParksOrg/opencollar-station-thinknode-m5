@@ -36,6 +36,18 @@ jobs:
           . "$IDF_PATH/export.sh"
           python tools/check_image_size.py build/opencollar-station-thinknode-m5.bin partitions.csv
 
+      - name: Assemble the web flasher
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          python tools/build_flasher_site.py build flasher-site
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flasher-site
+          path: flasher-site
+          if-no-files-found: error
+
   host:
     name: host tests
     runs-on: ubuntu-latest

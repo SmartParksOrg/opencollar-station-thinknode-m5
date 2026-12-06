@@ -10,6 +10,9 @@ dependencies.lock
 *.elf
 *.map
 
+# The assembled web flasher
+flasher-site/
+
 # Host tests
 __pycache__/
 tests/host/.cache/
