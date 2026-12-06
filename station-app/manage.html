@@ -16,6 +16,8 @@
       --primary: #52735e; --primary-foreground: #ffffff;
       --muted-foreground: #5b6a62; --accent: #e4ece7; --border: #d9e1dc;
       --warning: #8a6d2f; --warning-surface: #f8f3e6;
+      --blue: #2f6f8f; --blue-foreground: #ffffff; --red: #a13d2d; --red-foreground: #ffffff;
+      --sand: #c6b187; --sand-foreground: #2b2415;
       --radius: 0.5rem; --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px rgb(31 42 36 / 0.06);
     }
     @media (prefers-color-scheme: dark) {
@@ -24,6 +26,7 @@
         --primary: var(--brand-green-light); --primary-foreground: #10201a;
         --muted-foreground: #9fb0a6; --accent: #27362f; --border: #2d3d35;
         --warning: var(--brand-sand); --warning-surface: #2a281f; --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+        --blue: #7fb6cf; --blue-foreground: #0d1f27; --red: #e06c5a; --red-foreground: #1a0f0d;
       }
     }
     html { scrollbar-gutter: stable; }
@@ -56,6 +59,16 @@
       color: var(--primary-foreground); background: var(--primary);
     }
     button.quiet { color: var(--foreground); background: var(--accent); }
+    /* Colour says what a button does: blue connects, red ends or erases, green saves and sends, sand is the demo. */
+    button.connect { color: var(--blue-foreground); background: var(--blue); }
+    button.danger { color: var(--red-foreground); background: var(--red); }
+    button.demo { color: var(--sand-foreground); background: var(--sand); }
+    button:hover:not(:disabled) { filter: brightness(1.08); }
+    button.icon { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; color: var(--foreground); background: var(--accent); }
+    button.icon svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .field { display: flex; flex-direction: column; gap: 0.25rem; }
+    .field label { font-size: 0.8rem; color: var(--muted-foreground); }
+    .facts { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
     button:disabled { opacity: 0.5; cursor: default; }
     button:focus-visible, input:focus-visible { outline: 3px solid var(--brand-green-light); outline-offset: 2px; }
     input { font: inherit; padding: 0.55rem 0.7rem; border-radius: var(--radius); border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
@@ -89,14 +102,21 @@
     <section class="card" id="connect">
       <h2>Connect</h2>
       <div class="row">
-        <button id="connect-usb">USB</button>
-        <button id="connect-ble">Bluetooth</button>
-        <button id="connect-demo" class="quiet">Demo station</button>
-        <button id="disconnect" class="quiet" hidden>Disconnect</button>
+        <button id="connect-usb" class="connect">USB</button>
+        <button id="connect-ble" class="connect">Bluetooth</button>
+        <button id="disconnect" class="danger" hidden>Disconnect</button>
         <span id="connection"></span>
       </div>
-      <p id="connect-hint">For Bluetooth, hold button A on the station until the screen shows BT. The first time, type the code from its screen. The demo station is simulated and needs no device.</p>
+      <p id="connect-hint">For Bluetooth, hold button A on the station until the screen shows BT. The first time, type the code from its screen.</p>
       <div class="message" id="message" hidden></div>
+    </section>
+
+    <section class="card" id="demo">
+      <h2>Demo</h2>
+      <div class="row">
+        <button id="connect-demo" class="demo">Connect the demo station</button>
+      </div>
+      <p>A simulated LP0 station with made-up settings and frames, to try this page without a device.</p>
     </section>
 
     <div id="connected" hidden>
@@ -105,7 +125,7 @@
         <dl id="status"></dl>
         <div class="row" style="margin-top: 1rem">
           <button id="refresh" class="quiet">Refresh</button>
-          <button id="set-time" class="quiet">Set the time</button>
+          <button id="set-time">Set the time</button>
         </div>
       </section>
 
@@ -122,24 +142,43 @@
         <h2>Stored frames</h2>
         <div class="row">
           <button id="download">Download</button>
-          <button id="confirm" class="quiet" disabled>I have the file: clear the station</button>
+          <button id="confirm" class="danger" disabled>I have the file: clear the station</button>
         </div>
         <p id="frames-note">Download saves the frames as a file for Protect. The station keeps them until you confirm.</p>
       </section>
 
       <section class="card" id="lp0" hidden>
         <h2>LP0 station settings</h2>
-        <div class="row">
-          <input class="key" id="key" type="password" autocomplete="off" placeholder="Cluster key, 32 hex digits" maxlength="32">
-          <button id="save-key" class="quiet">Save key</button>
+        <div class="field">
+          <label for="key">Cluster master key</label>
+          <div class="row">
+            <input class="key" id="key" type="password" autocomplete="off" spellcheck="false" placeholder="32 hex digits" maxlength="32">
+            <button class="icon" id="key-show" type="button" aria-label="Show the key" aria-pressed="false" title="Show or hide the key">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+                <path id="key-slash" d="M4 4l16 16"/>
+              </svg>
+            </button>
+            <button class="icon" id="key-copy" type="button" aria-label="Copy the key" title="Copy the key">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+            </button>
+            <button id="save-key">Save key</button>
+          </div>
         </div>
-        <div class="row" style="margin-top: 0.6rem">
-          <input class="small" id="place-id" type="number" min="0" max="254" placeholder="Id">
-          <span>of</span>
-          <input class="small" id="place-count" type="number" min="1" max="255" placeholder="Count">
-          <button id="save-place" class="quiet">Save place</button>
+        <div class="row" style="margin-top: 0.9rem; align-items: flex-end">
+          <div class="field">
+            <label for="place-id">Station id</label>
+            <input class="small" id="place-id" type="number" min="0" max="254">
+          </div>
+          <div class="field">
+            <label for="place-count">Stations in the cluster</label>
+            <input class="small" id="place-count" type="number" min="1" max="255">
+          </div>
+          <button id="save-place">Save place</button>
         </div>
-        <p>The key is stored on the station and never shown again.</p>
+        <p>The id is this station's reply slot, below the number of stations. The number must match what the trackers are set to.</p>
+        <dl class="facts" id="lp0-facts"></dl>
+        <p>The radio settings are fixed in this firmware.</p>
       </section>
     </div>
   </main>
@@ -184,18 +223,39 @@
       const MODES = { lp1_monitor: "LP1 monitor", lp0_discovery: "LP0 listen", lp0_station: "LP0 station" };
       if (shown.mode) shown.mode = MODES[shown.mode] ?? shown.mode;
       if (shown.time_source === "none") shown.time_source = "not set";
-      $("status").replaceChildren(
-        ...Object.keys(LABELS).filter((key) => key in shown).map((key) => {
+      pairs($("status"), Object.fromEntries(Object.keys(LABELS).filter((key) => key in shown).map((key) => [LABELS[key], shown[key]])));
+    };
+
+    function pairs(list, values) {
+      list.replaceChildren(
+        ...Object.entries(values).map(([label, text]) => {
           // A label and its value stay together as one cell of the grid.
           const pair = document.createElement("div");
           const term = document.createElement("dt");
-          term.textContent = LABELS[key];
+          term.textContent = label;
           const value = document.createElement("dd");
-          value.textContent = shown[key];
+          value.textContent = text;
           pair.append(term, value);
           return pair;
         }),
       );
+    }
+
+    // What an LP0 station is set to: the key and the place can be changed, the rest is shown.
+    const showLp0 = async () => {
+      const settings = await station.ok("lp0 get");
+      $("key").value = settings.key === "none" ? "" : settings.key;
+      $("place-id").value = settings.count === "0" ? "" : settings.id;
+      $("place-count").value = settings.count === "0" ? "" : settings.count;
+      pairs($("lp0-facts"), {
+        "Region": settings.region,
+        "Discovery channel": (settings.hz / 1e6).toFixed(3) + " MHz",
+        "Spreading factor": "SF" + settings.sf,
+        "Bandwidth": settings.bw + " kHz",
+        "Transmit power": settings.power + " dBm",
+        "Waiting for a tracker": settings.cycled === "1" ? "radio sleeps between listens" : "radio listens without end",
+        "Station mode": settings.active === "1" ? "on" : "off",
+      });
     };
 
     const refresh = async () => {
@@ -205,20 +265,39 @@
       const isStation = info.build === "lp0_station";
       $("lp0").hidden = !isStation;
       $("mode-station").hidden = !isStation;
+      if (isStation) await showLp0();
     };
+
+    // The key is hidden until the eye is pressed.
+    const showKey = (visible) => {
+      $("key").type = visible ? "text" : "password";
+      $("key-show").setAttribute("aria-pressed", String(visible));
+      $("key-show").setAttribute("aria-label", visible ? "Hide the key" : "Show the key");
+      $("key-slash").style.display = visible ? "none" : "";
+    };
+    $("key-show").addEventListener("click", () => showKey($("key").type === "password"));
+    $("key-copy").addEventListener("click", guard(async () => {
+      if (!$("key").value) throw new Error("There is no key to copy.");
+      await navigator.clipboard.writeText($("key").value);
+      say("The key is copied.");
+    }));
 
     const connected = async (made) => {
       transport = made;
       station = new Station(transport);
       transport.onClosed = () => {
         transport = station = pending = null;
+        showKey(false);
+        $("key").value = "";
+        $("demo").hidden = false;
         $("connected").hidden = true;
         $("disconnect").hidden = true;
         $("connection").textContent = "";
-        $("connect-usb").hidden = $("connect-ble").hidden = $("connect-demo").hidden = $("connect-hint").hidden = false;
+        $("connect-usb").hidden = $("connect-ble").hidden = $("connect-hint").hidden = false;
       };
       $("connection").textContent = `Connected over ${transport.kind}`;
-      $("connect-usb").hidden = $("connect-ble").hidden = $("connect-demo").hidden = $("connect-hint").hidden = true;
+      $("connect-usb").hidden = $("connect-ble").hidden = $("connect-hint").hidden = true;
+      $("demo").hidden = true;
       $("disconnect").hidden = false;
       $("connected").hidden = false;
       await refresh();
@@ -282,11 +361,12 @@
       const key = $("key").value.trim();
       if (!/^[0-9a-fA-F]{32}$/.test(key)) throw new Error("The key is 32 hex digits.");
       await station.ok(`lp0 key ${key}`);
-      $("key").value = "";
+      await refresh();
       say("The key is stored on the station.");
     }));
     $("save-place").addEventListener("click", guard(async () => {
       await station.ok(`lp0 place ${Number($("place-id").value)} ${Number($("place-count").value)}`);
+      await refresh();
       say("The place is stored on the station.");
     }));
   </script>
