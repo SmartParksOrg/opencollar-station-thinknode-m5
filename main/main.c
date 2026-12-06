@@ -9,8 +9,6 @@
  * is also an LP0 station: it answers trackers and takes their offload.
  */
 
-#include <stdio.h>
-#include <string.h>
 
 #include "esp_app_desc.h"
 #include "esp_err.h"
@@ -20,6 +18,7 @@
 
 #include "board.h"
 #include "capture.h"
+#include "control.h"
 #include "display.h"
 #include "frame_log.h"
 #include "lp0_station.h"
@@ -85,85 +84,17 @@ static void on_stored(const char *line)
 {
     ESP_ERROR_CHECK(transfer_serial_write_line(line));
 }
-
-/* "lp0 key <32 hex digits>", "lp0 place <id> <count>", "lp0 start", "lp0 stop". */
-static bool on_lp0_command(const char *arguments)
-{
-    unsigned id, count;
-    if (strncmp(arguments, "key ", 4) == 0 && strlen(arguments + 4) == 32) {
-        uint8_t key[16];
-        for (int i = 0; i < 16; i++) {
-            unsigned byte;
-            if (sscanf(arguments + 4 + 2 * i, "%2x", &byte) != 1) {
-                return false;
-            }
-            key[i] = (uint8_t)byte;
-        }
-        ESP_ERROR_CHECK(lp0_station_set_key(key));
-        ESP_LOGI(TAG, "lp0: cluster key stored"); /* the key itself is never shown */
-        return true;
-    }
-    if (sscanf(arguments, "place %u %u", &id, &count) == 2 && count > 0 && count <= 255 && id < count) {
-        ESP_ERROR_CHECK(lp0_station_set_place((uint8_t)id, (uint8_t)count));
-        ESP_LOGI(TAG, "lp0: station %u of %u", id, count);
-        return true;
-    }
-    if (strcmp(arguments, "start") == 0) {
-        if (lp0_station_begin() != ESP_OK) {
-            ESP_LOGW(TAG, "lp0: not started");
-        }
-        return true;
-    }
-    if (strcmp(arguments, "stop") == 0) {
-        lp0_station_end();
-        ESP_ERROR_CHECK(radio_set_profile(RADIO_PROFILE_LP1_MONITOR));
-        ESP_LOGI(TAG, "lp0: station mode off");
-        return true;
-    }
-    return false;
-}
 #endif
 
-static bool print_stored_line(const char *record, size_t length, uint32_t sequence, void *arg)
+/* A line from the host goes to the commands; their replies go back the same way. */
+static void serial_reply(const char *line, void *arg)
 {
-    ESP_ERROR_CHECK(transfer_serial_write_line(record));
-    return true;
+    ESP_ERROR_CHECK(transfer_serial_write_line(line));
 }
 
-/* The text commands, see protocol/serial.md. */
-static void on_command(const char *line)
+static void on_serial_line(char *line)
 {
-    static const char PREFIX[] = "radio ";
-    radio_profile_id_t profile;
-    if (strcmp(line, "frames") == 0) {
-        frame_log_info_t info;
-        frame_log_info(&info);
-        ESP_LOGI(TAG, "frames: %lu stored, next sequence %lu%s", (unsigned long)info.records,
-                 (unsigned long)info.next_sequence, info.free_bytes == 0 ? ", log FULL" : "");
-        ESP_ERROR_CHECK(frame_log_read_all(print_stored_line, NULL));
-        ESP_LOGI(TAG, "frames: end");
-        return;
-    }
-    if (strcmp(line, "frames clear") == 0) {
-        ESP_ERROR_CHECK(frame_log_clear());
-        ESP_LOGI(TAG, "frames: cleared");
-        return;
-    }
-#if CONFIG_STATION_RADIO_TX_ENABLE
-    if (strncmp(line, "lp0 ", 4) == 0 && on_lp0_command(line + 4)) {
-        return;
-    }
-    if (strncmp(line, PREFIX, strlen(PREFIX)) == 0 && lp0_station_active()) {
-        ESP_LOGW(TAG, "the station mode is on; \"lp0 stop\" first");
-        return;
-    }
-#endif
-    if (strncmp(line, PREFIX, strlen(PREFIX)) == 0 &&
-        radio_profile_by_name(line + strlen(PREFIX), &profile) == ESP_OK) {
-        ESP_ERROR_CHECK(radio_set_profile(profile));
-        return;
-    }
-    ESP_LOGW(TAG, "unknown command \"%s\"; known: radio lp1, radio lp0, frames, frames clear", line);
+    control_handle_line(line, serial_reply, NULL);
 }
 
 void app_main(void)
@@ -184,7 +115,7 @@ void app_main(void)
     ESP_ERROR_CHECK(radio_init());
     ESP_ERROR_CHECK(frame_log_init());
     ESP_ERROR_CHECK(capture_init());
-    ESP_ERROR_CHECK(transfer_serial_init(on_command));
+    ESP_ERROR_CHECK(transfer_serial_init(on_serial_line));
     ESP_ERROR_CHECK(radio_start(RADIO_PROFILE_LP1_MONITOR));
 #if CONFIG_STATION_RADIO_TX_ENABLE
     ESP_ERROR_CHECK(lp0_station_init(on_stored));

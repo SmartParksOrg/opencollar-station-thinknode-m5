@@ -22,6 +22,7 @@ typedef struct {
     uint32_t records;
     uint32_t next_sequence;
     uint32_t free_bytes; /**< room for one more record, 0 when the log is full */
+    uint32_t first_unacknowledged; /**< the lowest sequence number a host has not confirmed */
 } frame_log_info_t;
 
 /** Called with each stored record, in order. Return false to stop. */
@@ -43,6 +44,16 @@ void frame_log_info(frame_log_info_t *info);
 
 /** Hand every stored record to `visit`. */
 esp_err_t frame_log_read_all(frame_log_visit_t visit, void *arg);
+
+/** Hand the stored records from sequence number `from` on to `visit`. */
+esp_err_t frame_log_read_from(uint32_t from, frame_log_visit_t visit, void *arg);
+
+/**
+ * A host confirms that it safely has every record up to and including `through`. The
+ * station remembers it. When that covers everything stored, the log is erased: only then,
+ * because a log can only be erased as a whole.
+ */
+esp_err_t frame_log_acknowledge(uint32_t through);
 
 /** Erase the log, after a host has taken the records. Sequence numbers go on. */
 esp_err_t frame_log_clear(void);

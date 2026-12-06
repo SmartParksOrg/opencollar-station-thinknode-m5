@@ -9,5 +9,5 @@ idf_component_register(
     SRCS ${sources}
     INCLUDE_DIRS "include"
     REQUIRES lp0_core radio
-    PRIV_REQUIRES capture frame_log nvs_flash esp_timer bootloader_support
+    PRIV_REQUIRES capture frame_log timekeeping nvs_flash esp_timer bootloader_support
 )

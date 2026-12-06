@@ -18,6 +18,7 @@
 #include "capture.h"
 #include "frame_log.h"
 #include "lp0_station_core.h"
+#include "timekeeping.h"
 
 static const char *TAG = "lp0";
 
@@ -100,11 +101,13 @@ static bool port_store(void *context, const lp0_station_frame_t *frame)
         source[2 * i + 1] = HEX[frame->source_eui[i] & 0x0F];
     }
     source[STATION_EUI_CHARS] = '\0';
+    timekeeping_source_t time_source;
+    const int64_t unix_seconds = timekeeping_unix_at(frame->received_ms * 1000, &time_source);
     const station_line_t fields = {
         .station_eui = capture_station_eui(),
-        /* No clock yet: the time counts from start, and says so. */
-        .unix_seconds = frame->received_ms / 1000,
-        .time_source = "none",
+        /* Without a clock the time counts from start, and the line says so. */
+        .unix_seconds = unix_seconds,
+        .time_source = timekeeping_source_name(time_source),
         .mode = "lp0",
         .sequence = frame_log_next_sequence(),
         .frequency_hz = frame->phy.frequency_hz,

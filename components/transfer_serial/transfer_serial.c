@@ -22,25 +22,22 @@
 static const char *TAG = "serial";
 
 #define CONSOLE_UART        ((uart_port_t)CONFIG_ESP_CONSOLE_UART_NUM)
-#define RX_BUFFER_BYTES     256
-#define COMMAND_MAX_CHARS   64
-#define TASK_STACK_BYTES    3072
+#define RX_BUFFER_BYTES     1024
+#define COMMAND_MAX_CHARS   256
+#define TASK_STACK_BYTES    4096
 
 static SemaphoreHandle_t s_write_lock;
 static transfer_serial_command_t s_on_command;
 
 static void command_task(void *arg)
 {
-    char line[COMMAND_MAX_CHARS];
+    static char line[COMMAND_MAX_CHARS];
     for (;;) {
         if (fgets(line, sizeof(line), stdin) == NULL) {
             vTaskDelay(pdMS_TO_TICKS(100));
             continue;
         }
-        line[strcspn(line, "\r\n")] = '\0';
-        if (line[0] != '\0') {
-            s_on_command(line);
-        }
+        s_on_command(line);
     }
 }
 
