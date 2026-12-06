@@ -17,6 +17,7 @@
 
 #include "lp0_crypto.h"
 #include "lp0_port.h"
+#include "lp0_signal.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -138,9 +139,11 @@ enum {
  * firmware's names and meaning.
  */
 struct lp0_settings_snapshot {
+    struct lp0_signal_policy signal; /**< Channel checks before and during a visit. */
     struct lp0_link_key link; /**< Cluster master key and address. */
     uint8_t eui[8];
-    uint8_t node[5];          /**< [2] station count, [3] 1 = bounds from the region. */
+    uint8_t node[5];          /**< [0] role, 2 = station; [1] station id; [2] station count;
+                                   [3] 1 = channel bounds from the region. */
     uint8_t radio[4];         /**< [0] spreading factor, [1] bandwidth code, [2] coding rate. */
     uint8_t lr_region;        /**< SMTC_MODEM_REGION_* */
     uint32_t tx_hz;           /**< Discovery frequency, tracker to station. */
