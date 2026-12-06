@@ -74,6 +74,10 @@ CI runs the same steps and also checks that the transmit option is off in the bu
 - Documents are updated in the same commit as the code: `ARCHITECTURE.md` for mechanisms, `protocol/` for anything a host or Protect sees, `docs/hardware/thinknode-m5.md` for what was verified on a device, `docs/decisions.md` for choices, `CHANGELOG.md` under Unreleased.
 - A hardware fact is used in code only with its row in `docs/hardware/thinknode-m5.md`; note there when it was verified.
 
+## The Smart Parks logo
+
+Never split, recompose, recolour or filter the logo (D21). Use the official files in `assets/brand/` as they are; on a dark ground use the official white variant. No mark without the name.
+
 ## House style
 
 Taken from Smart Parks Protect (D15).

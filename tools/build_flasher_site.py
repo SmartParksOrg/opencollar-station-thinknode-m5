@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "flasher" / "index.html"
 BRAND = ROOT / "assets" / "brand"
-BRAND_FILES = ("logo-mark.svg", "logo-wide.svg")
+BRAND_FILES = ("logo-landscape.webp", "logo-landscape-white.webp")
 
 ESP_WEB_TOOLS_VERSION = "10.5.2"
 ESP_WEB_TOOLS_URL = (
