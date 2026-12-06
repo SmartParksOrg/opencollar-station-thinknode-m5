@@ -1,0 +1,98 @@
+// A station made of JavaScript, answering as the firmware's control.c does. The web app
+// uses it in its demo mode (station.html?demo=1), and the tests use it to lose and damage
+// lines. Its frames are synthetic: no device, no real address.
+
+import { frameLine, LineSplitter, parseLine } from "./station-protocol.js";
+
+const EUI = "012345FFFE6789AB";
+const FRAME =
+  '{"gatewayEui": "012345FFFE6789AB", "rxpk": {"time": "2026-12-02T10:42:16Z", "tmst": 1796208136, ' +
+  '"freq": 863.501000, "chan": 0, "rfch": 0, "stat": 1, "modu": "LORA", "datr": "SF7BW250", "codr": "4/5", ' +
+  '"rssi": -80, "lsnr": 9, "size": 23, "data": "QAQDAgEAAQABAAECAwQFBgcICaq7zN0="}, ' +
+  '"station": {"v": 1, "seq": 0, "time_source": "host", "mode": "lp0"}, ' +
+  '"lp0": {"version": 6, "source_eui": "A0A1A2A3A4A5A6A7", "session": 1, "window": 1, "slot": 0}}';
+
+export class DemoStation {
+  constructor({ frames = 5, perRead = 2, lines = null, build = "lp0_station" } = {}) {
+    this.kind = "demo";
+    this.frames = new Map();
+    for (let i = 0; i < frames; i++) this.frames.set(40 + i, lines ? lines[i % lines.length] : FRAME);
+    this.firstUnacked = frames > 0 ? 40 : 0;
+    this.nextSeq = frames > 0 ? 40 + frames : 0;
+    this.perRead = perRead;
+    this.build = build;
+    this.mode = "lp1_monitor";
+    this.time = 0;
+    this.provisioned = false;
+    // For the tests: lose this many replies, or damage the next one.
+    this.loseReplies = 0;
+    this.damageNext = false;
+    this.requests = [];
+    this.onLine = () => {};
+    this.onClosed = () => {};
+  }
+
+  send(text) {
+    const parsed = parseLine(text);
+    if (parsed === null) throw new Error("the app sent a line the station cannot read");
+    this.requests.push(parsed.text);
+    const replies = this.answer(parsed.text).map((reply) => frameLine(parsed.id, reply));
+    if (this.loseReplies > 0) {
+      this.loseReplies--;
+      return;
+    }
+    if (this.damageNext) {
+      this.damageNext = false;
+      replies[replies.length - 1] = replies[replies.length - 1].replace("ok", "oK");
+    }
+    // Log lines share the channel, and lines arrive in pieces.
+    const splitter = new LineSplitter((line) => this.onLine(line));
+    const stream = "I (1234) radio: listening: lp1_monitor\n" + replies.join("");
+    queueMicrotask(() => {
+      for (let i = 0; i < stream.length; i += 37) splitter.push(stream.slice(i, i + 37));
+    });
+  }
+
+  close() {
+    this.onClosed();
+  }
+
+  answer(text) {
+    const words = text.split(" ");
+    if (text === "info") return [`ok eui=${EUI} fw=0.1.0-dev proto=1 build=${this.build} pcb=1.0`];
+    if (text === "status") {
+      return [
+        `ok mode=${this.mode} stored=${this.frames.size} first_unacked=${this.firstUnacked} next_seq=${this.nextSeq} full=0 ` +
+          `time=${this.time} time_source=${this.time ? "host" : "none"} uptime=321 rx=${this.nextSeq} crc_errors=0 dropped=0 ` +
+          `battery_mv=3987 usb=1 ble=0 gnss=none lat=0.0000000 lon=0.0000000 fix_age=-1`,
+      ];
+    }
+    if (words[0] === "frames" && words[1] === "read") {
+      const start = Number(words[2]);
+      const chosen = [...this.frames.keys()].filter((seq) => seq >= start).sort((a, b) => a - b).slice(0, this.perRead);
+      const next = chosen.length > 0 ? chosen[chosen.length - 1] + 1 : start;
+      const more = [...this.frames.keys()].some((seq) => seq >= next) ? 1 : 0;
+      return [...chosen.map((seq) => `frame ${seq} ${this.frames.get(seq)}`), `ok count=${chosen.length} next=${next} more=${more}`];
+    }
+    if (words[0] === "frames" && words[1] === "ack") {
+      this.firstUnacked = Math.max(this.firstUnacked, Number(words[2]) + 1);
+      if (this.firstUnacked >= this.nextSeq) this.frames.clear();
+      return [`ok stored=${this.frames.size} first_unacked=${this.firstUnacked}`];
+    }
+    if (text.startsWith("time set ")) {
+      if (Number(words[2]) < 1704067200) return ["err refused"];
+      this.time = Number(words[2]);
+      return [`ok time=${words[2]} time_source=host`];
+    }
+    if (text.startsWith("radio set ")) {
+      const modes = { lp1: "lp1_monitor", lp0: "lp0_discovery", station: "lp0_station" };
+      if (!(words[2] in modes)) return ["err usage radio get | radio set lp1|lp0|station"];
+      if (words[2] === "station" && !this.provisioned) return ["err not_provisioned"];
+      this.mode = modes[words[2]];
+      return [`ok mode=${this.mode}`];
+    }
+    if (text.startsWith("lp0 key ")) return [/^[0-9a-fA-F]{32}$/.test(words[2] ?? "") ? ((this.provisioned = true), "ok") : "err usage lp0 key <32 hex digits>"];
+    if (text.startsWith("lp0 place ")) return [Number(words[2]) < Number(words[3]) ? "ok" : "err usage lp0 place <id> <count>, the id below the count"];
+    return ["err unknown_command"];
+  }
+}
