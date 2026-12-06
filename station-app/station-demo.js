@@ -13,7 +13,7 @@ const FRAME =
   '"lp0": {"version": 6, "source_eui": "A0A1A2A3A4A5A6A7", "session": 1, "window": 1, "slot": 0}}';
 
 export class DemoStation {
-  constructor({ frames = 5, perRead = 2, lines = null, build = "lp0_station" } = {}) {
+  constructor({ frames = 5, perRead = 2, lines = null, build = "lp0_station", provisioned = true } = {}) {
     this.kind = "demo";
     this.frames = new Map();
     for (let i = 0; i < frames; i++) this.frames.set(40 + i, lines ? lines[i % lines.length] : FRAME);
@@ -21,9 +21,14 @@ export class DemoStation {
     this.nextSeq = frames > 0 ? 40 + frames : 0;
     this.perRead = perRead;
     this.build = build;
-    this.mode = "lp1_monitor";
+    // A station as it is used: it has its key and place, and is in LP0 station mode.
+    // The key is made up, as everything in the demo is.
+    this.provisioned = build === "lp0_station" && provisioned;
+    this.key = this.provisioned ? "000102030405060708090A0B0C0D0E0F" : null;
+    this.id = 0;
+    this.count = this.provisioned ? 10 : 0;
+    this.mode = this.provisioned ? "lp0_station" : "lp1_monitor";
     this.time = 0;
-    this.provisioned = false;
     // For the tests: lose this many replies, or damage the next one.
     this.loseReplies = 0;
     this.damageNext = false;
@@ -91,8 +96,25 @@ export class DemoStation {
       this.mode = modes[words[2]];
       return [`ok mode=${this.mode}`];
     }
-    if (text.startsWith("lp0 key ")) return [/^[0-9a-fA-F]{32}$/.test(words[2] ?? "") ? ((this.provisioned = true), "ok") : "err usage lp0 key <32 hex digits>"];
-    if (text.startsWith("lp0 place ")) return [Number(words[2]) < Number(words[3]) ? "ok" : "err usage lp0 place <id> <count>, the id below the count"];
+    if (text === "lp0 get") {
+      return [
+        `ok key=${this.key ?? "none"} id=${this.id} count=${this.count} region=EU868 hz=869150000 sf=7 bw=250 power=22 cycled=1 ` +
+          `active=${this.mode === "lp0_station" ? 1 : 0}`,
+      ];
+    }
+    if (text.startsWith("lp0 key ")) {
+      if (!/^[0-9a-fA-F]{32}$/.test(words[2] ?? "")) return ["err usage lp0 key <32 hex digits>"];
+      this.key = words[2].toUpperCase();
+      this.provisioned = this.count > 0;
+      return ["ok"];
+    }
+    if (text.startsWith("lp0 place ")) {
+      if (!(Number(words[2]) < Number(words[3]))) return ["err usage lp0 place <id> <count>, the id below the count"];
+      this.id = Number(words[2]);
+      this.count = Number(words[3]);
+      this.provisioned = this.key !== null;
+      return ["ok"];
+    }
     return ["err unknown_command"];
   }
 }

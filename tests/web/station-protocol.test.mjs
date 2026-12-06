@@ -12,7 +12,7 @@ const EUI = "012345FFFE6789AB";
 const FIXTURE = readFileSync(new URL("../host/fixtures/synthetic.jsonl", import.meta.url), "utf8").trim().split("\n");
 
 const connect = (count, perRead = 2) => {
-  const fake = new DemoStation({ frames: count, perRead, lines: FIXTURE });
+  const fake = new DemoStation({ frames: count, perRead, lines: FIXTURE, provisioned: false });
   return { fake, station: new Station(fake, { timeoutMs: 20 }) };
 };
 
@@ -99,7 +99,20 @@ test("the demo station sets the time, switches modes and takes the LP0 settings"
   assert.equal((await station.ok("status")).time_source, "host");
   assert.equal((await station.ok("radio set lp0")).mode, "lp0_discovery");
   await assert.rejects(station.ok("radio set station"), /not_provisioned/);
-  await station.ok("lp0 key 00112233445566778899AABBCCDDEEFF");
+  assert.equal((await station.ok("lp0 get")).key, "none");
+  await station.ok("lp0 key 00112233445566778899aabbccddeeff");
   await station.ok("lp0 place 1 3");
   assert.equal((await station.ok("radio set station")).mode, "lp0_station");
+  // The station gives its settings back, the key included.
+  const settings = await station.ok("lp0 get");
+  assert.equal(settings.key, "00112233445566778899AABBCCDDEEFF");
+  assert.deepEqual([settings.id, settings.count, settings.active], ["1", "3", "1"]);
+});
+
+test("the demo station starts as a station in use: with key and place, in LP0 station mode", async () => {
+  const station = new Station(new DemoStation(), { timeoutMs: 20 });
+  assert.equal((await station.ok("status")).mode, "lp0_station");
+  const settings = await station.ok("lp0 get");
+  assert.match(settings.key, /^[0-9A-F]{32}$/);
+  assert.deepEqual([settings.count, settings.region, settings.hz, settings.sf, settings.bw, settings.power], ["10", "EU868", "869150000", "7", "250", "22"]);
 });

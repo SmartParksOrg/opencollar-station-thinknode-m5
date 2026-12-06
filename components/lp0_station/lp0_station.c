@@ -258,6 +258,25 @@ esp_err_t lp0_station_set_place(uint8_t id, uint8_t count)
     return ESP_OK;
 }
 
+void lp0_station_get_settings(lp0_station_settings_t *settings)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    *settings = (lp0_station_settings_t){
+        .has_key = s_has_key,
+        .id = s_id,
+        .count = s_count,
+        .discovery_hz = DISCOVERY_HZ,
+        .spreading_factor = DISCOVERY_SF,
+        .bandwidth_khz = 250,
+        .power_dbm = CONFIG_STATION_LP0_TX_POWER_DBM,
+#if CONFIG_STATION_LP0_CYCLED_LISTEN
+        .cycled_listen = true,
+#endif
+    };
+    memcpy(settings->key, s_key, sizeof(s_key));
+    xSemaphoreGive(s_lock);
+}
+
 /* ---- running ---- */
 
 esp_err_t lp0_station_begin(void)

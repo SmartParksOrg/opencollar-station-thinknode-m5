@@ -31,11 +31,30 @@ esp_err_t lp0_station_init(lp0_station_stored_t on_stored);
 /** True when the cluster master key and the station's place in the cluster are set. */
 bool lp0_station_provisioned(void);
 
-/** Keep the cluster master key. It is never printed or logged. */
+/** Keep the cluster master key. It is never written to the log. */
 esp_err_t lp0_station_set_key(const uint8_t key[16]);
 
 /** This station's id and the number of stations in the cluster; the id is below the count. */
 esp_err_t lp0_station_set_place(uint8_t id, uint8_t count);
+
+/** What the station is set to. The radio settings are fixed in this firmware. */
+typedef struct {
+    bool has_key;
+    uint8_t key[16];          /**< the cluster master key, when has_key */
+    uint8_t id;
+    uint8_t count;
+    uint32_t discovery_hz;
+    uint8_t spreading_factor;
+    uint16_t bandwidth_khz;
+    int8_t power_dbm;
+    bool cycled_listen;       /**< the radio sleeps between listens while waiting for a tracker */
+} lp0_station_settings_t;
+
+/**
+ * The station's settings, the key included: a host that holds the cable, or has paired over
+ * Bluetooth with the code on the screen, may read what it may also write (D68).
+ */
+void lp0_station_get_settings(lp0_station_settings_t *settings);
 
 /** Start the station mode: listen on the discovery channel and answer trackers. */
 esp_err_t lp0_station_begin(void);
