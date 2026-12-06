@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenCollar station</title>
+  <meta name="description" content="See, set up and read out an OpenCollar station over USB or Bluetooth.">
+  <link rel="icon" type="image/webp" href="brand/logo-landscape.webp">
+  <style>
+    /* The colour tokens of Smart Parks Protect, day and night. */
+    :root {
+      color-scheme: light dark;
+      --brand-green-light: #90ae9b;
+      --brand-sand: #c6b187;
+      --background: #f6f8f6; --foreground: #1f2a24; --card: #ffffff;
+      --primary: #52735e; --primary-foreground: #ffffff;
+      --muted-foreground: #5b6a62; --accent: #e4ece7; --border: #d9e1dc;
+      --warning: #8a6d2f; --warning-surface: #f8f3e6;
+      --radius: 0.5rem; --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px rgb(31 42 36 / 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #121917; --foreground: #e6ece8; --card: #1a2320;
+        --primary: var(--brand-green-light); --primary-foreground: #10201a;
+        --muted-foreground: #9fb0a6; --accent: #27362f; --border: #2d3d35;
+        --warning: var(--brand-sand); --warning-surface: #2a281f; --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+      }
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.5; color: var(--foreground); background: var(--background);
+    }
+    .wrap { width: 100%; max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
+    header.wrap { padding-top: 2rem; text-align: center; }
+    .logo img { display: block; height: 5rem; width: auto; margin: 0 auto; }
+    .logo .night { display: none; }
+    @media (prefers-color-scheme: dark) { .logo .day { display: none; } .logo .night { display: block; } }
+    h1 { margin: 1.25rem 0 0.25rem; font-size: 1.8rem; letter-spacing: -0.02em; }
+    .lead { margin: 0 0 1.5rem; color: var(--muted-foreground); }
+    main { flex: 1; }
+    .card { margin-bottom: 1rem; padding: 1.25rem; background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) * 2.5); box-shadow: var(--shadow); }
+    h2 { margin: 0 0 0.75rem; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--primary); }
+    .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+    button {
+      font: inherit; font-weight: 600; padding: 0.6rem 1.2rem; border-radius: var(--radius); border: 0; cursor: pointer;
+      color: var(--primary-foreground); background: var(--primary);
+    }
+    button.quiet { color: var(--foreground); background: var(--accent); }
+    button:disabled { opacity: 0.5; cursor: default; }
+    button:focus-visible, input:focus-visible { outline: 3px solid var(--brand-green-light); outline-offset: 2px; }
+    input { font: inherit; padding: 0.55rem 0.7rem; border-radius: var(--radius); border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
+    input.key { flex: 1; min-width: 14rem; font-family: ui-monospace, monospace; }
+    input.small { width: 5rem; }
+    dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.75rem 1rem; margin: 0; }
+    dt { font-size: 0.8rem; color: var(--muted-foreground); }
+    dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+    p { margin: 0.5rem 0 0; color: var(--muted-foreground); }
+    .message { margin-top: 0.75rem; padding: 0.6rem 0.9rem; border-radius: var(--radius); background: var(--warning-surface); color: var(--warning); }
+    footer { padding: 1.5rem 0 2rem; text-align: center; font-size: 0.85rem; color: var(--muted-foreground); }
+    footer a { color: inherit; margin: 0 0.6rem; }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="logo" href="https://www.smartparks.org/" aria-label="Smart Parks">
+      <img class="day" src="brand/logo-landscape.webp" alt="Smart Parks">
+      <img class="night" src="brand/logo-landscape-white.webp" alt="Smart Parks">
+    </a>
+    <h1>OpenCollar station</h1>
+    <p class="lead">See, set up and read out a station, over USB or Bluetooth</p>
+  </header>
+
+  <main class="wrap">
+    <section class="card" id="connect">
+      <h2>Connect</h2>
+      <div class="row">
+        <button id="connect-usb">USB</button>
+        <button id="connect-ble">Bluetooth</button>
+        <button id="disconnect" class="quiet" hidden>Disconnect</button>
+        <span id="connection"></span>
+      </div>
+      <p id="connect-hint">For Bluetooth, hold button A on the station until the screen shows BT. The first time, type the code from its screen.</p>
+      <div class="message" id="message" hidden></div>
+    </section>
+
+    <div id="connected" hidden>
+      <section class="card">
+        <h2>Status</h2>
+        <dl id="status"></dl>
+        <div class="row" style="margin-top: 1rem">
+          <button id="refresh" class="quiet">Refresh</button>
+          <button id="set-time" class="quiet">Set the time</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Mode</h2>
+        <div class="row">
+          <button class="quiet" data-mode="lp1">LP1 monitor</button>
+          <button class="quiet" data-mode="lp0">LP0 listen</button>
+          <button class="quiet" data-mode="station" id="mode-station" hidden>LP0 station</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Stored frames</h2>
+        <div class="row">
+          <button id="download">Download</button>
+          <button id="confirm" class="quiet" disabled>I have the file: clear the station</button>
+        </div>
+        <p id="frames-note">Download saves the frames as a file for Protect. The station keeps them until you confirm.</p>
+      </section>
+
+      <section class="card" id="lp0" hidden>
+        <h2>LP0 station settings</h2>
+        <div class="row">
+          <input class="key" id="key" type="password" autocomplete="off" placeholder="Cluster key, 32 hex digits" maxlength="32">
+          <button id="save-key" class="quiet">Save key</button>
+        </div>
+        <div class="row" style="margin-top: 0.6rem">
+          <input class="small" id="place-id" type="number" min="0" max="254" placeholder="Id">
+          <span>of</span>
+          <input class="small" id="place-count" type="number" min="1" max="255" placeholder="Count">
+          <button id="save-place" class="quiet">Save place</button>
+        </div>
+        <p>The key is stored on the station and never shown again.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    <a href="./">Flash firmware</a>
+    <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5">Source code</a>
+  </footer>
+
+  <script type="module">
+    import { Station } from "./station-protocol.js";
+    import { bluetoothSupported, connectBluetooth, connectSerial, serialSupported } from "./station-transports.js";
+
+    const $ = (id) => document.getElementById(id);
+    let transport = null;
+    let station = null;
+    let pending = null; // frames that were downloaded and wait for the confirmation
+
+    const say = (text) => {
+      $("message").textContent = text;
+      $("message").hidden = !text;
+    };
+    // Every action shows its error instead of failing silently.
+    const guard = (action) => async (event) => {
+      say("");
+      try {
+        await action(event);
+      } catch (error) {
+        say(error.message || String(error));
+      }
+    };
+
+    const LABELS = {
+      mode: "Mode", stored: "Frames stored", time_source: "Time from", battery_mv: "Battery",
+      usb: "USB power", gnss: "GNSS", rx: "Frames heard", fw: "Firmware", build: "Build", eui: "Station EUI",
+    };
+    const show = (values) => {
+      const shown = { ...values };
+      if (shown.battery_mv) shown.battery_mv = shown.battery_mv === "0" ? "not measured" : (shown.battery_mv / 1000).toFixed(2) + " V";
+      if (shown.usb) shown.usb = shown.usb === "1" ? "yes" : "no";
+      if (shown.gnss === "fix") shown.gnss = `${shown.lat}, ${shown.lon}`;
+      if (shown.build) shown.build = shown.build === "lp0_station" ? "LP0 station" : "receive only";
+      const MODES = { lp1_monitor: "LP1 monitor", lp0_discovery: "LP0 listen", lp0_station: "LP0 station" };
+      if (shown.mode) shown.mode = MODES[shown.mode] ?? shown.mode;
+      if (shown.time_source === "none") shown.time_source = "not set";
+      $("status").replaceChildren(
+        ...Object.keys(LABELS).filter((key) => key in shown).map((key) => {
+          // A label and its value stay together as one cell of the grid.
+          const pair = document.createElement("div");
+          const term = document.createElement("dt");
+          term.textContent = LABELS[key];
+          const value = document.createElement("dd");
+          value.textContent = shown[key];
+          pair.append(term, value);
+          return pair;
+        }),
+      );
+    };
+
+    const refresh = async () => {
+      const info = await station.ok("info");
+      const status = await station.ok("status");
+      show({ ...info, ...status });
+      const isStation = info.build === "lp0_station";
+      $("lp0").hidden = !isStation;
+      $("mode-station").hidden = !isStation;
+    };
+
+    const connected = async (made) => {
+      transport = made;
+      station = new Station(transport);
+      transport.onClosed = () => {
+        transport = station = pending = null;
+        $("connected").hidden = true;
+        $("disconnect").hidden = true;
+        $("connection").textContent = "";
+        $("connect-usb").hidden = $("connect-ble").hidden = $("connect-hint").hidden = false;
+      };
+      $("connection").textContent = `Connected over ${transport.kind}`;
+      $("connect-usb").hidden = $("connect-ble").hidden = $("connect-hint").hidden = true;
+      $("disconnect").hidden = false;
+      $("connected").hidden = false;
+      await refresh();
+    };
+
+    // station.html?demo=1 connects to a station made of JavaScript, to try the page without a device.
+    if (new URLSearchParams(location.search).has("demo")) {
+      const { DemoStation } = await import("./station-demo.js");
+      await guard(async () => connected(new DemoStation()))();
+      $("connection").textContent = "Demo: a simulated station, no device";
+    }
+
+    $("connect-usb").disabled = !serialSupported();
+    $("connect-ble").disabled = !bluetoothSupported();
+    if (!serialSupported() && !bluetoothSupported()) say("This browser cannot reach a station. Use Chrome or Edge.");
+
+    $("connect-usb").addEventListener("click", guard(async () => connected(await connectSerial())));
+    $("connect-ble").addEventListener("click", guard(async () => connected(await connectBluetooth())));
+    $("disconnect").addEventListener("click", guard(() => transport.close()));
+    $("refresh").addEventListener("click", guard(refresh));
+    $("set-time").addEventListener("click", guard(async () => {
+      await station.ok(`time set ${Math.floor(Date.now() / 1000)}`);
+      await refresh();
+    }));
+    for (const button of document.querySelectorAll("[data-mode]")) {
+      button.addEventListener("click", guard(async () => {
+        await station.ok(`radio set ${button.dataset.mode}`);
+        await refresh();
+      }));
+    }
+
+    $("download").addEventListener("click", guard(async () => {
+      $("frames-note").textContent = "Reading…";
+      const frames = await station.readFrames((count) => ($("frames-note").textContent = `Reading… ${count} frames`));
+      if (frames === null) {
+        $("frames-note").textContent = "The station holds no new frames.";
+        return;
+      }
+      const file = Station.fileFor(frames, Math.floor(Date.now() / 1000));
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([file.text], { type: "application/x-ndjson" }));
+      link.download = file.name;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      pending = frames;
+      $("confirm").disabled = false;
+      $("frames-note").textContent = `${frames.lines.length} frames saved as ${file.name}. Check that the file is there, then confirm.`;
+    }));
+    $("confirm").addEventListener("click", guard(async () => {
+      await station.acknowledge(pending.last);
+      pending = null;
+      $("confirm").disabled = true;
+      $("frames-note").textContent = "Confirmed. The station has let go of those frames.";
+      await refresh();
+    }));
+
+    $("save-key").addEventListener("click", guard(async () => {
+      const key = $("key").value.trim();
+      if (!/^[0-9a-fA-F]{32}$/.test(key)) throw new Error("The key is 32 hex digits.");
+      await station.ok(`lp0 key ${key}`);
+      $("key").value = "";
+      say("The key is stored on the station.");
+    }));
+    $("save-place").addEventListener("click", guard(async () => {
+      await station.ok(`lp0 place ${Number($("place-id").value)} ${Number($("place-count").value)}`);
+      say("The place is stored on the station.");
+    }));
+  </script>
+</body>
+</html>
