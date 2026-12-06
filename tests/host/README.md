@@ -12,7 +12,7 @@ python3 -m unittest discover -s tests/host -v
 | `test_station_line.py` | Lines in the format of `protocol/station-line.md` are accepted by Protect's own parser, with every field read as meant |
 | `test_firmware_lines.py` | The firmware's own line writer, built for the host from `components/capture/station_line.c` with `station_line_harness.c`, writes lines that Protect's parser accepts and reads as meant |
 | `test_capture_station_file.py` | The capture tool keeps the right lines, names the file as Protect expects, writes the computer's time only where the station had none, and never changes a frame |
-| `test_lp0_core.py` | Builds and runs `third_party/lp0_core/tests/test_lp0_core.c`: the CMAC against RFC 4493, then the ported LP0 crypto and codec |
+| `test_lp0_core.py` | Builds and runs `third_party/lp0_core/tests/test_lp0_core.c`: the CMAC against RFC 4493 and the time on air against known LoRa figures, then the ported LP0 crypto, codec, timing, profile and channel plan |
 | `test_flasher_site.py` | The web flasher's manifest names the build's own parts, in order, and never covers the `nvs` partition |
 | `test_logo_bitmap.py` | The embedded logo has the size and format the firmware expects, and the tool that makes it sets the right bits |
 | `test_image_size.py` | The image size gate reads `partitions.csv` and fails at the limit |

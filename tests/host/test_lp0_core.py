@@ -1,7 +1,7 @@
 """The LP0 core from the collar firmware, built for the host.
 
-`third_party/lp0_core/tests/test_lp0_core.c` checks the CMAC against RFC 4493 and runs the
-ported crypto and codec. This test builds and runs it; the C program reports its own checks.
+`third_party/lp0_core/tests/test_lp0_core.c` checks the port against RFC 4493 and known LoRa
+airtimes, and runs the ported crypto, codec, timing, profile and channel plan. This test builds and runs it; the C program reports its own checks.
 """
 
 import shutil
@@ -11,7 +11,16 @@ import unittest
 from pathlib import Path
 
 CORE = Path(__file__).resolve().parents[2] / "third_party" / "lp0_core"
-SOURCES = ("src/lp0_crypto.c", "src/lp0_codec.c", "tests/lp0_port_host.c", "tests/test_lp0_core.c")
+SOURCES = (
+    "src/lp0_crypto.c",
+    "src/lp0_codec.c",
+    "src/lp0_timing.c",
+    "src/lp0_profile.c",
+    "src/lp0_channel_plan.c",
+    "port/lp0_port_radio.c",
+    "tests/lp0_port_host.c",
+    "tests/test_lp0_core.c",
+)
 
 
 class Lp0CoreTest(unittest.TestCase):

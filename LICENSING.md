@@ -20,7 +20,7 @@ Allowed when a milestone needs them, not used yet:
 | --- | --- | --- |
 | SX1262 driver | Semtech `sx126x_driver` with an own HAL, or RadioLib | Clear BSD / MIT |
 | JSON, base64 | ESP-IDF components or hand-written formatting | Apache-2.0 |
-| LP0 and LoRaWAN framing | OpenCollar Edge firmware sources | See below; LP0 codec and crypto are in `third_party/lp0_core` |
+| LP0 and LoRaWAN framing | OpenCollar Edge firmware sources | See below; in `third_party/lp0_core` |
 
 Any other dependency needs Tim's agreement first and a row in this file.
 
@@ -49,8 +49,20 @@ Rules for every file taken:
 | `third_party/lp0_core/include/lp0_crypto.h` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_crypto.h` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
 | `third_party/lp0_core/src/lp0_codec.c` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_codec.c` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
 | `third_party/lp0_core/src/lp0_crypto.c` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_crypto.c` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/include/lp0_timing.h` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `lib/lp0_communication/lp0_timing.h` | Carries an Irnas notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/src/lp0_timing.c` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `lib/lp0_communication/lp0_timing.c` | Carries an Irnas notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/include/lp0_profile.h` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_profile.h` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/src/lp0_profile.c` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_profile.c` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/include/lp0_channel_plan.h` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_channel_plan.h` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/src/lp0_channel_plan.c` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_channel_plan.c` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
 
-Changes made to these files: the Zephyr, tinycrypt and lorawan_tools includes are replaced by `third_party/lp0_core/port/lp0_port.h`, and the two tinycrypt call sites by `lp0_port_cmac()`. Nothing else. The files under `port/` and `tests/` are this repository's own work.
+Changes made to these files, also noted in each header:
+
+- Their Zephyr, tinycrypt, LR11xx, Semtech modem and firmware library includes are replaced by `third_party/lp0_core/port/lp0_port.h` and `lp0_port_radio.h`.
+- The two tinycrypt call sites in the codec and the crypto call `lp0_port_cmac()`.
+- The LR-FHSS branch of `lp0_airtime_ms()` returns an error: the station's radio has standard LoRa only.
+
+Nothing else. The files under `port/` and `tests/` are this repository's own work: byte order helpers, AES-128 CMAC, the LoRa time on air from the SX1261/2 datasheet, the public parameter and region codes of the Semtech drivers, and a settings structure with only the fields a station has.
 
 ### Not taken, and not to be taken
 

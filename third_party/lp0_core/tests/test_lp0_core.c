@@ -1,6 +1,7 @@
 /*
- * Host tests of the LP0 core: the CMAC of the port against RFC 4493, then the firmware's
- * crypto and codec as ported. This repository's own work (MIT). Every key, address and
+ * Host tests of the LP0 core: the CMAC of the port against RFC 4493, the time on air of the
+ * port against known LoRa figures, then the firmware's crypto, codec, timing, profile and
+ * channel plan as ported. This repository's own work (MIT). Every key, address and
  * frame here is made up.
  */
 
@@ -8,9 +9,12 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "lp0_channel_plan.h"
 #include "lp0_codec.h"
 #include "lp0_crypto.h"
 #include "lp0_port.h"
+#include "lp0_profile.h"
+#include "lp0_timing.h"
 
 static int s_checks;
 static int s_failures;
@@ -172,6 +176,106 @@ static void test_window_ack(void)
     CHECK(lp0_codec_window_ack_encode(0, 5, 0x01, false, body, sizeof(body), &length) != 0);
 }
 
+static struct lp0_communication_params lora(lr11xx_radio_lora_sf_t sf, lr11xx_radio_lora_bw_t bw, uint8_t ldro)
+{
+    return (struct lp0_communication_params){
+        .lr_standard = {
+            .mod_params = {.sf = sf, .bw = bw, .cr = LR11XX_RADIO_LORA_CR_4_5, .ldro = ldro},
+            .pkt_params = {.preamble_len_in_symb = 8, .header_type = LR11XX_RADIO_LORA_PKT_EXPLICIT,
+                           .crc = LR11XX_RADIO_LORA_CRC_ON, .iq = LR11XX_RADIO_LORA_IQ_STANDARD},
+        },
+    };
+}
+
+static void test_timing(void)
+{
+    uint32_t ms = 0;
+    /* A 23-byte frame: 61.696 ms at SF7 and 1482.752 ms at SF12, the well-known LoRaWAN figures. */
+    struct lp0_communication_params params = lora(LR11XX_RADIO_LORA_SF7, LR11XX_RADIO_LORA_BW_125, 0);
+    CHECK(lp0_airtime_ms(&params, false, 23, &ms) == 0 && ms == 62);
+    params = lora(LR11XX_RADIO_LORA_SF12, LR11XX_RADIO_LORA_BW_125, 1);
+    CHECK(lp0_airtime_ms(&params, false, 23, &ms) == 0 && ms == 1483);
+    /* Twice the bandwidth halves the time: 30.848 ms. */
+    params = lora(LR11XX_RADIO_LORA_SF7, LR11XX_RADIO_LORA_BW_250, 0);
+    CHECK(lp0_airtime_ms(&params, false, 23, &ms) == 0 && ms == 31);
+    CHECK(lp0_airtime_ms(&params, true, 23, &ms) == -EINVAL); /* no LR-FHSS on the station */
+    CHECK(lp0_airtime_ms(&params, false, 256, &ms) == -EINVAL);
+
+    /* The discovery channel, SF7 at 250 kHz: the 511-symbol wake preamble a station must expect. */
+    uint16_t symbols = 0;
+    CHECK(lp0_wake_preamble_symbols(&params, &symbols) == 0 && symbols == 511);
+    struct lp0_cad_timing cad;
+    CHECK(lp0_cad_listen_timing(&params, &cad) == 0);
+    CHECK(cad.sleep_steps == 7865); /* 240 ms in 32.768 kHz steps, rounded up */
+
+    uint32_t delay = 0;
+    CHECK(lp0_slot_delay_ms(1000, 1, 2, 100, &delay) == 0 && delay == 520);
+    CHECK(lp0_slot_delay_ms(1000, 1, 2, 480, &delay) == -ERANGE);
+    CHECK(lp0_slot_delay_ms(1000, 2, 2, 100, &delay) == -EINVAL);
+    CHECK(lp0_slot_delay_with_preparation_ms(1000, 0, 2, 100, 200, &delay) == 0 && delay == 220);
+    uint32_t interval = 0;
+    CHECK(lp0_discovery_interval_ms(0, 3, 100, 0, &interval) == 0 && interval == 420);
+    CHECK(lp0_discovery_interval_ms(5000, 3, 100, 0, &interval) == 0 && interval == 5000);
+    CHECK(lp0_discovery_retry_at_ms(1000, 500, 1200, 100, 1, 0) == 1500);
+}
+
+static void test_profile(void)
+{
+    struct lp0_codec_profile profile = {
+        .frequency_hz = 868100000, .preamble_symbols = 8, .bandwidth = 0, .spreading_factor = 9,
+        .coding_rate = 1, .power_dbm = 14, .sync_word = 0x34,
+    };
+    struct lp0_profile_prepared prepared;
+    CHECK(lp0_profile_prepare(&profile, &prepared) == 0);
+    CHECK(prepared.params.lr_standard.mod_params.sf == LR11XX_RADIO_LORA_SF9);
+    CHECK(prepared.params.lr_standard.mod_params.bw == LR11XX_RADIO_LORA_BW_125);
+    CHECK(prepared.params.lr_standard.mod_params.ldro == 0);
+    CHECK(prepared.max_airtime_ms > 0);
+
+    profile.spreading_factor = 12; /* a symbol of 32.768 ms needs low data rate optimisation */
+    CHECK(lp0_profile_prepare(&profile, &prepared) == 0 && prepared.params.lr_standard.mod_params.ldro == 1);
+    profile.spreading_factor = 4;
+    CHECK(lp0_profile_prepare(&profile, &prepared) == -EINVAL);
+    profile.spreading_factor = 9;
+    profile.power_dbm = 30; /* more than the SX1262 gives */
+    CHECK(lp0_profile_prepare(&profile, &prepared) == -ENOTSUP);
+}
+
+static void test_channel_plan(void)
+{
+    /* Three stations in EU868, SF7 at 250 kHz, discovery on 869.15 MHz both ways. */
+    const struct lp0_settings_snapshot settings = {
+        .node = {0, 0, 3, 1, 0},
+        .radio = {7, LR11XX_RADIO_LORA_BW_250, 1, 0},
+        .lr_region = SMTC_MODEM_REGION_EU_868,
+        .tx_hz = 869150000,
+        .rx_hz = 869150000,
+    };
+    struct lp0_channel_plan plan;
+    CHECK(lp0_channel_plan_prepare(&settings, &plan) == 0);
+    CHECK(plan.lower_hz == 863000000 && plan.upper_hz == 870000000);
+    CHECK(plan.spacing_hz == 376000);   /* 250 kHz plus 50 %, up to the next whole kHz */
+    CHECK(plan.first_hz == 863125000);
+    CHECK(plan.grid_count == 18);
+    CHECK(plan.channel_count == 16);    /* the two centres next to the discovery channel are left out */
+    CHECK(plan.station_count == 3);
+
+    struct lp0_codec_profile first, second;
+    CHECK(lp0_channel_plan_select(&plan, 0, &first) == 0 && first.frequency_hz == 863125000);
+    CHECK(lp0_channel_plan_select(&plan, 1, &second) == 0 && second.frequency_hz == 863501000);
+    CHECK(first.spreading_factor == 7 && first.bandwidth == 1 && first.sync_word == 0x34);
+    CHECK(lp0_channel_plan_select(&plan, 3, &first) == -EINVAL); /* only three stations */
+
+    /* A station admits only the exact profile of its own slot. */
+    struct lp0_profile_prepared prepared;
+    CHECK(lp0_channel_plan_admit(&plan, 1, &second, &prepared) == 0);
+    CHECK(lp0_channel_plan_admit(&plan, 0, &second, &prepared) == -EACCES);
+
+    struct lp0_settings_snapshot unknown = settings;
+    unknown.lr_region = SMTC_MODEM_REGION_WW2G4;
+    CHECK(lp0_channel_plan_prepare(&unknown, &plan) == -ENOTSUP);
+}
+
 int main(void)
 {
     test_cmac_rfc4493();
@@ -179,6 +283,9 @@ int main(void)
     test_status();
     test_discover();
     test_window_ack();
+    test_timing();
+    test_profile();
+    test_channel_plan();
     printf("%d checks, %d failures; LP0 codec version %u\n", s_checks, s_failures, (unsigned)LP0_CODEC_VERSION);
     return s_failures == 0 ? 0 : 1;
 }
