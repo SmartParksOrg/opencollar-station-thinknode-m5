@@ -5,6 +5,7 @@
 #include "ui.h"
 
 #include <stdatomic.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "driver/gpio.h"
@@ -27,11 +28,14 @@
 #include "radio.h"
 #include "screen.h"
 #include "timekeeping.h"
+#include "transfer_ble.h"
 
 static const char *TAG = "ui";
 
 #define POLL_MS              20
 #define DEBOUNCE_POLLS       3       /* a button counts after 60 ms */
+#define LONG_PRESS_POLLS     75      /* held for a second and a half */
+#define BLUETOOTH_MINUTES    10
 #define SPLASH_MS            8000    /* the logo stays this long after start */
 /* An e-paper refresh takes seconds and flashes. The screen follows changes slowly, and a
    button at once. */
@@ -49,6 +53,8 @@ static adc_oneshot_unit_handle_t s_adc;
 static adc_cali_handle_t s_calibration;
 static atomic_uint s_battery_mv;
 static atomic_bool s_usb_power;
+static atomic_uint s_passkey;       /* a pairing code to show, 0 for none */
+static atomic_bool s_passkey_changed;
 
 /* The last frame heard; written by the task that reads the radio. */
 static portMUX_TYPE s_last_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -76,6 +82,12 @@ void ui_note_frame(uint32_t address, int16_t rssi_dbm, int8_t snr_db)
     s_last.rssi_dbm = rssi_dbm;
     s_last.snr_db = snr_db;
     portEXIT_CRITICAL(&s_last_lock);
+}
+
+void ui_show_passkey(uint32_t passkey)
+{
+    atomic_store(&s_passkey, passkey);
+    atomic_store(&s_passkey_changed, true);
 }
 
 uint16_t ui_battery_mv(void)
@@ -145,6 +157,7 @@ static void fill_status(screen_status_t *status)
         .usb_power = ui_usb_power(),
         .unix_seconds = now,
         .time_source = timekeeping_source_name(source),
+        .bluetooth = transfer_ble_is_on(),
         .eui = capture_station_eui(),
         .version = esp_app_get_description()->version,
 #if CONFIG_STATION_RADIO_TX_ENABLE
@@ -169,21 +182,24 @@ static bool differs(const screen_status_t *a, const screen_status_t *b)
 {
     return strcmp(a->mode, b->mode) != 0 || strcmp(a->state, b->state) != 0 || a->stored != b->stored ||
            a->log_full != b->log_full || a->heard != b->heard || a->has_last != b->has_last ||
-           a->last_address != b->last_address || a->usb_power != b->usb_power ||
+           a->last_address != b->last_address || a->usb_power != b->usb_power || a->bluetooth != b->bluetooth ||
            strcmp(a->time_source, b->time_source) != 0;
 }
 
-/* Pressed once, reported once: a button is low while it is held. */
-static bool pressed(gpio_num_t pin, uint8_t *count)
+typedef enum { PRESS_NONE, PRESS_SHORT, PRESS_LONG } press_t;
+
+/* A short press is reported when the button is let go, a long one while it is still held. */
+static press_t button_press(gpio_num_t pin, uint8_t *count)
 {
     if (gpio_get_level(pin) != 0) {
+        const bool was_short = *count >= DEBOUNCE_POLLS && *count < LONG_PRESS_POLLS;
         *count = 0;
-        return false;
+        return was_short ? PRESS_SHORT : PRESS_NONE;
     }
     if (*count < UINT8_MAX) {
         (*count)++;
     }
-    return *count == DEBOUNCE_POLLS;
+    return *count == LONG_PRESS_POLLS ? PRESS_LONG : PRESS_NONE;
 }
 
 static void ui_task(void *arg)
@@ -192,7 +208,7 @@ static void ui_task(void *arg)
     static screen_status_t shown, now;
     const uint8_t *font = font_pbm_start + strlen(FONT_PBM_HEADER);
     uint8_t held_a = 0, held_b = 0;
-    int64_t last_refresh_ms = 0, last_battery_ms = -BATTERY_EVERY_MS;
+    int64_t last_refresh_ms = 0, last_battery_ms = -BATTERY_EVERY_MS, last_second_ms = 0;
     bool display_ok = display_init() == ESP_OK && display_show_logo() == ESP_OK;
     bool first = true;
     if (!display_ok) {
@@ -204,13 +220,40 @@ static void ui_task(void *arg)
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         const int64_t now_ms = esp_timer_get_time() / 1000;
         bool refresh = false;
-        if (pressed(s_pins->button_a, &held_a)) {
+        const press_t press_a = button_press(s_pins->button_a, &held_a);
+        if (press_a == PRESS_SHORT) {
             ESP_LOGI(TAG, "button A: show the status");
             refresh = true;
+        } else if (press_a == PRESS_LONG) {
+            ESP_LOGI(TAG, "button A held: Bluetooth %s", transfer_ble_is_on() ? "off" : "on");
+            if (transfer_ble_is_on()) {
+                transfer_ble_off();
+            } else if (transfer_ble_on(BLUETOOTH_MINUTES) != ESP_OK) {
+                ESP_LOGE(TAG, "Bluetooth did not start");
+            }
+            refresh = true;
         }
-        if (pressed(s_pins->button_b, &held_b)) {
+        if (button_press(s_pins->button_b, &held_b) == PRESS_SHORT) {
             ESP_LOGI(TAG, "button B: next mode");
             next_mode();
+            refresh = true;
+        }
+        if (now_ms - last_second_ms >= 1000) {
+            last_second_ms = now_ms;
+            transfer_ble_tick();
+        }
+        /* A pairing code goes on the screen at once, and comes off when pairing is over. */
+        if (atomic_exchange(&s_passkey_changed, false)) {
+            const unsigned passkey = atomic_load(&s_passkey);
+            if (passkey != 0 && display_ok) {
+                char code[SCREEN_COLUMNS + 1];
+                snprintf(code, sizeof(code), "      %03u %03u", passkey / 1000, passkey % 1000);
+                const char *const message[] = {"Bluetooth pairing", "Type this code:", code};
+                screen_draw_message(message, 3, font, picture);
+                display_show(picture);
+                last_refresh_ms = esp_timer_get_time() / 1000;
+                continue;
+            }
             refresh = true;
         }
         if (now_ms - last_battery_ms >= BATTERY_EVERY_MS) {

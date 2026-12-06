@@ -23,7 +23,10 @@
 #include "frame_log.h"
 #include "lp0_station.h"
 #include "radio.h"
+#include "nvs_flash.h"
+
 #include "timekeeping.h"
+#include "transfer_ble.h"
 #include "transfer_serial.h"
 #include "ui.h"
 
@@ -99,6 +102,29 @@ static void on_serial_line(char *line)
     control_handle_line(line, serial_reply, NULL);
 }
 
+/* The same commands over Bluetooth, for a host that paired with the code on the screen. */
+static void ble_reply(const char *line, void *arg)
+{
+    transfer_ble_write_line(line);
+}
+
+static void on_ble_line(char *line)
+{
+    control_handle_line(line, ble_reply, NULL);
+}
+
+/* The default settings partition: the Bluetooth stack keeps its pairing keys there. */
+static void settings_init(void)
+{
+    esp_err_t err = nvs_flash_init();
+    if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_LOGW(TAG, "the nvs partition holds nothing of this firmware; erasing it");
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        err = nvs_flash_init();
+    }
+    ESP_ERROR_CHECK(err);
+}
+
 void app_main(void)
 {
     const esp_app_desc_t *app = esp_app_get_description();
@@ -111,6 +137,7 @@ void app_main(void)
 
     /* Power and pins first, then the radio, then what consumes its frames. */
     ESP_ERROR_CHECK(board_init());
+    settings_init();
     ESP_ERROR_CHECK(radio_init());
     ESP_ERROR_CHECK(frame_log_init());
     ESP_ERROR_CHECK(capture_init());
@@ -125,6 +152,8 @@ void app_main(void)
         ESP_LOGW(TAG, "no cluster key or place yet: listening only. Set them with \"lp0 key\" and \"lp0 place\"");
     }
 #endif
+    /* Bluetooth is prepared and stays off until it is switched on at the station. */
+    transfer_ble_init(on_ble_line, ui_show_passkey);
     /* The clock chip and GNSS, when they are there. */
     timekeeping_start();
     /* The screen and the buttons last: they show what the others do. */
