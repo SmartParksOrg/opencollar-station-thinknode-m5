@@ -1,8 +1,7 @@
 name: flasher
 
-# Publishes the web flasher on GitHub Pages, with the firmware of the release it runs for.
-# Needs Pages switched on in the repository settings, with "GitHub Actions" as source.
-# Not run yet: see docs/decisions.md, D18.
+# Publishes the web flasher on GitHub Pages, with the firmware of the commit it runs for:
+# a release, or main when started by hand (docs/decisions.md, D19).
 on:
   release:
     types: [published]
