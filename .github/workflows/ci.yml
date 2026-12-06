@@ -1,0 +1,53 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "30 5 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    name: firmware build
+    runs-on: ubuntu-latest
+    # The pinned ESP-IDF version (docs/decisions.md, D11). Change it by hand, together with
+    # README.md, CLAUDE.md and LICENSING.md.
+    container: espressif/idf:v5.5.6
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py build
+
+      - name: The radio must not transmit
+        shell: bash
+        run: grep -qx '# CONFIG_STATION_RADIO_TX_ENABLE is not set' sdkconfig
+
+      - name: Image size gate (90 % of ota_0)
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          python tools/check_image_size.py build/opencollar-station-thinknode-m5.bin partitions.csv
+
+  host:
+    name: host tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Fetch Protect's parser at the pinned commit
+        run: tools/fetch_protect_parser.sh
+
+      - name: Host tests and line-format test
+        run: python -m unittest discover -s tests/host -v
