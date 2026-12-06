@@ -22,14 +22,15 @@ In M1 to M3 the radio does not transmit.
 
 ## Web flasher
 
-Beside the milestones: a web page that installs the firmware from the browser (`flasher/`, D16 to D18).
+Beside the milestones: a web page that installs the firmware from the browser (`flasher/`, D16 to D19).
 
 | Step | State |
 | --- | --- |
 | The page and its build, assembled in CI | Done |
 | One install on unit B through the page, after the backup and restore of M1 are proven: the port is found, the board enters its bootloader by itself, the firmware boots | Open |
 | An update without erase keeps `nvs`, `cfg` and `frames` | Open, needs M5 to mean something |
-| Published on GitHub Pages with the first release | Open, Tim decides when |
+| Published on GitHub Pages | Done, with a development build of `main` and a warning (D19) |
+| Carries a release | Open, with the first release |
 
 ## Comparative tests with the two units
 

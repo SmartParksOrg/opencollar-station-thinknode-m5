@@ -2,6 +2,10 @@
 
 This repository is MIT licensed, see `LICENSE`. This file lists what comes from elsewhere.
 
+## The Smart Parks logo
+
+The files in `assets/brand/`, and the bitmaps made from them, are the logo of Smart Parks. They are not covered by the MIT licence. A fork that is not Smart Parks' own should replace them.
+
 ## Third-party components
 
 | Component | Use | Licence | In this repository |

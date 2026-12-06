@@ -62,7 +62,7 @@ A station file can also be uploaded to Protect by hand, without Protect Go.
 | Station firmware (`main/`, `components/`) | Runs on the ThinkNode M5: board support, the SX1262 radio, turning a received frame into a station line, sending lines to the host | M1 bring-up. Passive reception comes in M2, LP0 offload in M4 |
 | Station line format (`protocol/station-line.md`) | The contract with Protect: one JSON line per frame, parsed by Protect's own parser without change | Defined, tested in CI against Protect's parser |
 | Serial protocol (`protocol/serial.md`) | How Protect Go reads a station over USB | Plain lines defined for M2; the command set comes later |
-| Web flasher (`flasher/`) | Puts the firmware on a ThinkNode M5 from the browser | Built, not published yet |
+| Web flasher (`flasher/`) | Puts the firmware on a ThinkNode M5 from the browser | Public, with a development build; not yet tried on a device |
 
 The station is a carrier and nothing more. It holds no tracker keys and cannot read what it carries, so a lost station gives away no animal's data. `ARCHITECTURE.md` describes the inside of the firmware.
 
@@ -135,7 +135,7 @@ The console is UART0 through the board's USB-UART bridge. Keep backups out of th
 
 ## Web flasher
 
-`flasher/` holds a small web page that installs the firmware from Chrome or Edge over the USB cable, for people who do not want a toolchain. It is built on [ESP Web Tools](https://esphome.github.io/esp-web-tools/). It is not published yet: that waits for a test on a device and the first release (D18 in `docs/decisions.md`).
+`flasher/` holds a small web page that installs the firmware from Chrome or Edge over the USB cable, for people who do not want a toolchain. It is built on [ESP Web Tools](https://esphome.github.io/esp-web-tools/). It is public at **https://smartparksorg.github.io/opencollar-station-thinknode-m5/**. Until the first release it carries a development build of `main` that has not been validated on a device, and says so (D19 in `docs/decisions.md`).
 
 To try it with your own build:
 

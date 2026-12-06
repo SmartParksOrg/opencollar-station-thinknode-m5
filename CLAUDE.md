@@ -29,7 +29,7 @@ Out of scope until told otherwise: LP0 discovery replies and sessions on the air
 - Record every design decision in `docs/decisions.md` with date and reason.
 - The two devices: unit A stays on original firmware until the backup and restore procedure is proven on unit B.
 - Dependencies: ESP-IDF, for the SX1262 Semtech `sx126x_driver` with an own HAL or RadioLib, and ESP Web Tools for the web flasher. Anything else: ask first and add it to `LICENSING.md`.
-- The web flasher is not published before Tim says so (D18).
+- The web flasher is public (D19). Before the first release it is published by hand from `main` with the `flasher` workflow; never publish a build whose CI is not green.
 
 ## Git
 
