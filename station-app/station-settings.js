@@ -1,0 +1,83 @@
+// What the Manage page offers for an LP0 station's settings: the band of each region, the
+// grid a frequency is tuned on, and a power in words. No browser API is used here, so the
+// tests run this file in Node.
+
+/** The band of each region in MHz, by the firmware's region number (lp0_channel_plan.c). */
+export const BANDS = {
+  1: [863, 870], // EU868
+  2: [915, 928], // AS923-1
+  3: [902, 928], // US915
+  4: [915, 928], // AU915
+  5: [470, 510], // CN470
+  7: [920, 923], // AS923-2
+  8: [915, 921], // AS923-3
+  9: [865, 867], // IN865
+  10: [920.9, 923.3], // KR920
+  11: [864, 870], // RU864
+  12: [470, 510], // CN470 RP 1.0
+  13: [917, 920], // AS923-4
+};
+
+/** A frequency is tuned in steps of 25 kHz: every LoRaWAN channel lies on that grid. */
+export const FREQUENCY_STEP_MHZ = 0.025;
+/** The transmit power the SX1262 can be set to, in dBm. */
+export const POWER_DBM = { min: -9, max: 22 };
+/** The most reply slots the page offers; a station that has more keeps its own number. */
+export const SLOTS_OFFERED = 16;
+
+const thousandths = (mhz) => Math.round(mhz * 1000) / 1000;
+
+/**
+ * The range a frequency is tuned in: the region's band, made wider when the station is set
+ * to a frequency outside it, so that what the station has is always shown as it is.
+ */
+export function bandFor(region, mhz = null) {
+  const [low, high] = BANDS[region] ?? [150, 960];
+  if (mhz === null || !Number.isFinite(mhz)) return { min: low, max: high };
+  return { min: Math.min(low, Math.floor(mhz)), max: Math.max(high, Math.ceil(mhz)) };
+}
+
+/** The frequency on the grid that is nearest, inside the band. */
+export function snap(mhz, band) {
+  const onGrid = thousandths(Math.round(mhz / FREQUENCY_STEP_MHZ) * FREQUENCY_STEP_MHZ);
+  return Math.min(band.max, Math.max(band.min, onGrid));
+}
+
+/** One step up (`direction` 1) or down (-1): the next frequency on the grid, inside the band. */
+export function stepFrequency(mhz, direction, band) {
+  const steps = mhz / FREQUENCY_STEP_MHZ;
+  // From a frequency between two grid points, a step goes to the nearest one in its direction.
+  const whole = Math.abs(steps - Math.round(steps)) < 1e-6;
+  const next = whole ? Math.round(steps) + direction : direction > 0 ? Math.ceil(steps) : Math.floor(steps);
+  return Math.min(band.max, Math.max(band.min, thousandths(next * FREQUENCY_STEP_MHZ)));
+}
+
+/** A power in dBm as milliwatts, for people who do not think in decibels. */
+export function milliwatts(dbm) {
+  const mw = 10 ** (dbm / 10);
+  return `${mw >= 10 ? Math.round(mw) : mw >= 1 ? mw.toFixed(1) : mw.toFixed(2)} mW`;
+}
+
+/** The numbers of reply slots to choose from; the station's own number is always among them. */
+export function slotChoices(current = 0) {
+  const choices = Array.from({ length: SLOTS_OFFERED }, (_, i) => i + 1);
+  if (current > SLOTS_OFFERED) choices.push(current);
+  return choices;
+}
+
+/** The ids a station can have with this many reply slots: one per slot, counted from 0. */
+export function idChoices(slots) {
+  return Array.from({ length: Math.max(0, slots) }, (_, i) => i);
+}
+
+/** How well a frame came in, as one to four bars. */
+export function signalBars(rssiDbm) {
+  return rssiDbm >= -90 ? 4 : rssiDbm >= -105 ? 3 : rssiDbm >= -118 ? 2 : 1;
+}
+
+/** A time span in a few characters: "12 s", "5 min", "3 h". */
+export function span(seconds) {
+  if (seconds < 90) return `${Math.max(0, Math.round(seconds))} s`;
+  if (seconds < 5400) return `${Math.round(seconds / 60)} min`;
+  return `${Math.round(seconds / 3600)} h`;
+}

@@ -36,3 +36,6 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - The Smart Parks logo on the e-paper at start: a display component for the GDEY0154D67 panel (SSD1681), written from the datasheet and not yet run on a device. The logo is a 200 x 200 one-bit image made by `tools/make_logo_bitmap.py`.
 - CI: the firmware build in the pinned ESP-IDF container, the transmit option check, the image size gate at 90 % of the application partition, and the host tests.
 - The Flash page leads through its three steps: Connect asks for the USB device, the firmware choice appears once a device is picked, and only then can Flash be pressed. The installer's dialogs are readable in night mode, and both pages of the station app have more depth.
+- Who was heard: the station keeps a list of the last 16 senders with their frame count, last time and signal, the `heard` command gives it, and the Manage page shows it in its own block.
+- `status` gives the GNSS accuracy in metres, `accuracy_m`, in place of `hdop`.
+- The Manage page sets frequencies and power on a scale with a slider, and offers reply slots and station id as choices.

@@ -168,6 +168,21 @@ export class Station {
     return last === null ? null : { eui: info.eui, lines, last };
   }
 
+  /**
+   * Who the station heard since it started, the last one first: `kind`, `id`, `frames`,
+   * `age` in seconds, `rssi` and `snr`. Null from a firmware that keeps no such list.
+   */
+  async heard() {
+    const reply = await this.request("heard");
+    const final = reply[reply.length - 1];
+    if (final === "err unknown_command") return null;
+    if (!final.startsWith("ok")) throw new Error(`The station refused: ${final}`);
+    return reply.slice(0, -1).map((line) => {
+      const sender = fields(line);
+      return { kind: sender.kind, id: sender.id, frames: Number(sender.frames), age: Number(sender.age), rssi: Number(sender.rssi), snr: Number(sender.snr) };
+    });
+  }
+
   /** Tell the station that every frame up to `last` is safely kept. It may then erase them. */
   acknowledge(last) {
     return this.ok(`frames ack ${last}`);
