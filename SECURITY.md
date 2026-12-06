@@ -16,7 +16,7 @@ There is no release yet. After the first release, only the latest tagged release
 | --- | --- | --- |
 | Received frames | Not stored; printed over USB serial | Stored in flash, each inner frame still encrypted under the tracker's own keys |
 | DevAddr of trackers in range | In clear text in every frame | The same |
-| Cluster master key | Not present in the default firmware | In the LP0 station variant: in the `cfg` partition, in the clear until flash encryption (M7). It is set over the serial cable, also in the clear |
+| Cluster master key | Not present in the default firmware | In the LP0 station variant: in the `cfg` partition, in the clear. It is set over the cable in the clear, or over a paired Bluetooth link |
 | The station's own GNSS track | Not present | Stored with the frames from M5 |
 | Device keys of trackers, LP1 session keys | Never | Never; they do not leave the server |
 
@@ -32,13 +32,15 @@ A person who holds the station can switch Bluetooth on and read the code: holdin
 
 From M4 a station holds the cluster master key. When a station is lost, rotate the cluster key on the trackers and on the other stations of that cluster. Frames already on the lost station stay encrypted under the trackers' own keys.
 
-Until Secure Boot and flash encryption are in place, treat the flash of a station as readable by anyone who holds it.
+Treat the flash of a station as readable by anyone who holds it.
 
-## Planned hardening
+## Hardening
 
-Firmware update over the cable exists, with a size and SHA-256 check and rollback to the previous firmware. The image is not signed: whoever holds the cable can install any firmware of this project.
+Firmware update over the cable and over Bluetooth exists, with a size and SHA-256 check and rollback to the previous firmware. The image is not signed: whoever holds the station can install any firmware of this project.
 
-Signed images, Secure Boot and flash encryption are not active. They need a signing key kept outside this repository and burn eFuses that cannot be undone (D52 in `docs/decisions.md`). The partition table already reserves `nvs_keys` for it.
+Signed images, Secure Boot and flash encryption are not used and are not planned (D60 in `docs/decisions.md`). The cluster master key is set per deployment by the user; a lost station may expose it, and that risk is accepted. The frames a station carries stay encrypted under the trackers' own keys.
+
+A PIN for connecting to a station may come later (D61).
 
 ## Secrets
 

@@ -29,7 +29,11 @@ jobs:
           idf.py build
           grep -qx '# CONFIG_STATION_RADIO_TX_ENABLE is not set' sdkconfig
           python tools/check_image_size.py build/opencollar-station-thinknode-m5.bin partitions.csv
-          python tools/build_flasher_site.py build flasher-site
+          idf.py -B build-lp0 -D SDKCONFIG=build-lp0/sdkconfig \
+            -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.lp0" build
+          grep -qx 'CONFIG_STATION_RADIO_TX_ENABLE=y' build-lp0/sdkconfig
+          python tools/check_image_size.py build-lp0/opencollar-station-thinknode-m5.bin partitions.csv
+          python tools/build_flasher_site.py build flasher-site --station-build build-lp0
 
       - uses: actions/upload-pages-artifact@v5
         with:

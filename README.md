@@ -77,7 +77,7 @@ The station is a carrier and nothing more. It holds no tracker keys and cannot r
 
 ## Transmitting
 
-The firmware you build by default, and the one on the web flasher, only receives. The option `CONFIG_STATION_RADIO_TX_ENABLE` is off, and without it the firmware holds no transmit command at all. CI checks that the option is off in the published image.
+There are two firmwares. The one you build by default only receives: the option `CONFIG_STATION_RADIO_TX_ENABLE` is off, and without it the firmware holds no transmit command at all. CI checks that. The web flasher offers it as its default.
 
 A station that takes an offload must answer the tracker. That is the LP0 station variant, built with the option on:
 
@@ -85,7 +85,9 @@ A station that takes an offload must answer the tracker. That is the LP0 station
 idf.py -B build-lp0 -D SDKCONFIG=build-lp0/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.lp0" build
 ```
 
-It transmits inside the LP0 protocol only, never on LP1, at 14 dBm unless set otherwise. It has not run on a device and has not been tried against a real tracker: do not use it in the field yet.
+It transmits inside the LP0 protocol only, never on LP1. The web flasher offers it as a second choice, marked experimental: it has not run on a device and has not been tried against a real tracker.
+
+It sends at 22 dBm, as the collar firmware does. That is above the 25 mW most sub-bands between 863 and 870 MHz allow in Europe. `CONFIG_STATION_LP0_TX_POWER_DBM` sets another value; whoever deploys a station is responsible for the rules of the place.
 
 ## Supported hardware
 
@@ -178,12 +180,12 @@ Upload the file from `captures/` to Protect. Captured files hold real device add
 
 ## Web flasher
 
-`flasher/` holds a small web page that installs the firmware from Chrome or Edge over the USB cable, for people who do not want a toolchain. It is built on [ESP Web Tools](https://esphome.github.io/esp-web-tools/). It is public at **https://smartparksorg.github.io/opencollar-station-thinknode-m5/**. Until the first release it carries a development build of `main` that has not been validated on a device, and says so (D19 in `docs/decisions.md`).
+`flasher/` holds a small web page that installs the firmware from Chrome or Edge over the USB cable, for people who do not want a toolchain. It is built on [ESP Web Tools](https://esphome.github.io/esp-web-tools/). It is public at **https://smartparksorg.github.io/opencollar-station-thinknode-m5/**. Until the first release it carries development builds of `main` that have not been validated on a device. Step 2 offers the receive-only firmware, the default, and the LP0 station, marked experimental (D57 in `docs/decisions.md`).
 
 To try it with your own build:
 
 ```bash
-python3 tools/build_flasher_site.py build flasher-site
+python3 tools/build_flasher_site.py build flasher-site --station-build build-lp0
 python3 -m http.server 8000 --bind 127.0.0.1 --directory flasher-site
 ```
 

@@ -10,17 +10,18 @@ menu "OpenCollar station radio"
             mode, which answers trackers inside the LP0 protocol. The station never
             transmits on LP1, with or without this option.
 
-            Not validated on a device yet. Do not turn it on for a station in the field.
+            Not validated on a device yet.
 
     config STATION_LP0_TX_POWER_DBM
         int "Transmit power of the LP0 station in dBm"
         depends on STATION_RADIO_TX_ENABLE
         range -9 22
-        default 14
+        default 22
         help
-            Power at the radio's output. 14 dBm is 25 mW, the limit of most sub-bands
-            between 863 and 870 MHz in Europe. The collar firmware asks for 22 dBm; a
-            higher value here must fit the rules of the place and the band the station
-            is used in, and the gain of its antenna.
+            Power at the radio's output. 22 dBm is what the collar firmware and its
+            stations use. It is above the 14 dBm (25 mW) that most sub-bands between
+            863 and 870 MHz allow in Europe: whoever deploys a station is responsible
+            for the rules of the place and the band it is used in, and for the gain of
+            its antenna. Lower the value where that is needed.
 
 endmenu

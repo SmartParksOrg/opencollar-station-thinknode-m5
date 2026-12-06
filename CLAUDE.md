@@ -2,6 +2,8 @@
 
 Firmware that turns an Elecrow ThinkNode M5 (ESP32-S3, SX1262) into a handheld OpenCollar station. Read `README.md` and `ARCHITECTURE.md` first. This file holds the scope and the rules. They hold for people and for coding assistants.
 
+**Ask Tim for decisions as questions, at the moment they come up (D56).** Give the options and a recommendation; do not settle his choices by a default in a summary.
+
 **Ask before widening scope.** When a task needs something outside the current scope, a new dependency, or a change to a fixed decision (D1 to D9 in `docs/decisions.md`), stop and ask Tim.
 
 ## Scope
@@ -29,7 +31,7 @@ Out of scope until told otherwise: LP0 discovery replies and sessions on the air
 - Never take `AES-128_V10.c` or `Encrypt_V20.c` from the firmware's `lorawan_tools`: they are Ideetron's, under LGPL-3.0. Use the mbedTLS of ESP-IDF.
 - Never copy the firmware's `settings.json` defaults for keys or addresses, and never commit keys, real device addresses, EUIs of deployed devices, or captured field data. Test data is synthetic.
 - Never touch production systems. The Protect dev server is read-only for you.
-- Transmit is guarded by `CONFIG_STATION_RADIO_TX_ENABLE`, which is off by default and stays off in `sdkconfig.defaults` and in the published firmware. All transmit code sits inside that guard and is reached only through `radio_transmit()`, called only by the LP0 station. Never transmit on LP1 (D41).
+- Transmit is guarded by `CONFIG_STATION_RADIO_TX_ENABLE`, which is off by default and stays off in `sdkconfig.defaults`. The web flasher offers the receive-only firmware as its default and the LP0 station as an experimental choice (D57). All transmit code sits inside that guard and is reached only through `radio_transmit()`, called only by the LP0 station. Never transmit on LP1 (D41).
 - All code, comments, docs and issues in English.
 - Record every design decision in `docs/decisions.md` with date and reason.
 - The two devices: unit A stays on original firmware until the backup and restore procedure is proven on unit B.
