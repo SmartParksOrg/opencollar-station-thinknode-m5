@@ -16,6 +16,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import shutil
 import sys
 import tarfile
@@ -61,6 +62,8 @@ def manifest(build_dir: Path, chip: str, parts: list[dict[str, object]]) -> dict
     return {
         "name": "OpenCollar station (ThinkNode M5)",
         "version": str(project["project_version"]),
+        # Which commit the page was built from, shown in its footer. Set by CI.
+        "commit": os.environ.get("GITHUB_SHA", "")[:7],
         # The user chooses: erase on a first install, keep settings and frames on an update.
         "new_install_prompt_erase": True,
         # The firmware does not speak Improv; do not wait for it after flashing.
