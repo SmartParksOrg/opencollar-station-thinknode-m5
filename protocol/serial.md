@@ -18,7 +18,12 @@ The host may send a line of text, ended by CR, LF or both.
 | `radio lp1` | Listen in the `lp1_monitor` profile: 868.1 MHz, SF9, 125 kHz. The profile at start |
 | `radio lp0` | Listen in the `lp0_discovery` profile: 869.15 MHz, SF7, 250 kHz |
 
-The station answers in the log with a `listening:` line. An unknown line gives a warning in the log. No command makes the station transmit.
+| `frames` | Print every frame stored in flash, as station lines, between the log lines `frames: N stored` and `frames: end` |
+| `frames clear` | Erase the stored frames, after the host has kept them. Sequence numbers go on |
+
+The station answers `radio` in the log with a `listening:` line. An unknown line gives a warning in the log. No command makes the station transmit.
+
+Frames received passively are printed live and not stored. Stored frames are those of an LP0 offload (M4): they are in flash before the station confirms them to the tracker, and stay there until `frames clear`.
 
 Once a minute the station logs its counters: frames, CRC errors, header errors and frames dropped because the host did not keep up.
 
