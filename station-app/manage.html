@@ -19,6 +19,7 @@
       --blue: #2f6f8f; --blue-foreground: #ffffff; --red: #a13d2d; --red-foreground: #ffffff;
       --sand: #c6b187; --sand-foreground: #2b2415;
       --radius: 0.5rem; --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 8px 24px rgb(31 42 36 / 0.06);
+      --control: 2.6rem; /* the height of every button, field and choice */
     }
     @media (prefers-color-scheme: dark) {
       :root {
@@ -51,55 +52,74 @@
     .tabs a { padding: 0.4rem 1.2rem; border-radius: 999px; font-weight: 600; text-decoration: none; color: var(--muted-foreground); }
     .tabs a[aria-current="page"] { color: var(--primary-foreground); background: var(--primary); }
     main { flex: 1; }
-    .card { margin-bottom: 1rem; padding: 1.25rem; background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) * 2.5); box-shadow: var(--shadow); }
-    h2 { margin: 0 0 0.75rem; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--primary); }
-    .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+
+    .card { margin-bottom: 1rem; padding: 1.25rem; background: var(--card); border: 1px solid var(--border); border-radius: 1rem; box-shadow: var(--shadow); }
+    .card > header { display: flex; align-items: center; justify-content: space-between; min-height: 2rem; margin-bottom: 0.9rem; }
+    h2 { margin: 0; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--primary); }
+    .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
+    .row + .row, .row + .progress, .field + .row, dl + .row { margin-top: 0.9rem; }
+    .hint { margin: 0.6rem 0 0; font-size: 0.9rem; color: var(--muted-foreground); }
+    hr.split { height: 1px; margin: 1.1rem 0; border: 0; background: var(--border); }
+
+    /* One shape for every control: the same height, the same corners, an icon and a word. */
+    .icon { width: 1.15rem; height: 1.15rem; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
     button {
-      font: inherit; font-weight: 600; padding: 0.6rem 1.2rem; border-radius: var(--radius); border: 0; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+      height: var(--control); padding: 0 1.1rem; border: 1px solid transparent; border-radius: 0.65rem;
+      font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer;
       color: var(--primary-foreground); background: var(--primary);
+      transition: filter 0.15s, transform 0.1s, background-color 0.15s;
     }
-    button.quiet { color: var(--foreground); background: var(--accent); }
+    button.quiet { color: var(--foreground); background: transparent; border-color: var(--border); }
+    button.quiet:hover:not(:disabled) { background: var(--accent); filter: none; }
     /* Colour says what a button does: blue connects, red ends or erases, green saves and sends, sand is the demo. */
     button.connect { color: var(--blue-foreground); background: var(--blue); }
     button.danger { color: var(--red-foreground); background: var(--red); }
     button.demo { color: var(--sand-foreground); background: var(--sand); }
+    button.square { width: var(--control); padding: 0; }
     button:hover:not(:disabled) { filter: brightness(1.08); }
-    button.icon { display: inline-grid; place-items: center; width: 2.6rem; height: 2.6rem; padding: 0; color: var(--foreground); background: var(--accent); }
-    button.icon svg { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    button:disabled { opacity: 0.45; cursor: default; }
+    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--brand-green-light); outline-offset: 2px; }
+
+    input, select {
+      height: var(--control); padding: 0 0.75rem; border-radius: 0.65rem; border: 1px solid var(--border);
+      font: inherit; color: var(--foreground); background: var(--background);
+    }
+    input.key { flex: 1; min-width: 12rem; font-family: ui-monospace, monospace; }
+    input.small { width: 5rem; }
+    input.medium { width: 8.5rem; }
     .field { display: flex; flex-direction: column; gap: 0.25rem; }
     .field label { font-size: 0.8rem; color: var(--muted-foreground); }
-    .facts { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-    button:disabled { opacity: 0.5; cursor: default; }
-    button:focus-visible, input:focus-visible { outline: 3px solid var(--brand-green-light); outline-offset: 2px; }
-    input { font: inherit; padding: 0.55rem 0.7rem; border-radius: var(--radius); border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
-    input.key { flex: 1; min-width: 14rem; font-family: ui-monospace, monospace; }
-    input.small { width: 5rem; }
-    input.medium { width: 9rem; }
-    select { font: inherit; min-height: 2.6rem; padding: 0.45rem 0.6rem; border-radius: var(--radius); border: 1px solid var(--border); color: var(--foreground); background: var(--background); }
+
+    /* A choice of one out of a few, as one control. */
+    .segments { display: inline-flex; padding: 0.2rem; border-radius: 0.75rem; background: var(--accent); }
+    .segments button { height: calc(var(--control) - 0.4rem); border-radius: 0.55rem; color: var(--muted-foreground); background: transparent; }
+    .segments button[aria-pressed="true"] { color: var(--primary-foreground); background: var(--primary); }
+
     dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.75rem 1rem; margin: 0; }
     dt { font-size: 0.8rem; color: var(--muted-foreground); }
     dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
-    p { margin: 0.5rem 0 0; color: var(--muted-foreground); }
-    .message { margin-top: 0.75rem; padding: 0.6rem 0.9rem; border-radius: var(--radius); background: var(--warning-surface); color: var(--warning); }
-    /* On a phone: less room around things, buttons a thumb can hit, and values two to a row. */
-    @media (max-width: 34rem) {
-      .wrap { padding: 0 0.9rem; }
-      header.wrap { padding-top: 1.5rem; }
-      .logo img { height: 5rem; }
-      h1 { margin-top: 1.25rem; }
-      .rule { margin: 1.5rem auto; }
-      .card { padding: 1rem; border-radius: 1rem; }
-      dl { grid-template-columns: 1fr 1fr; gap: 0.7rem 0.9rem; }
-      .row > button:not(.icon) { flex: 1 1 8rem; min-height: 2.9rem; }
-      .row > .field { flex: 1 1 6rem; }
-      input { min-height: 2.9rem; }
-      input.small, input.medium, select { width: 100%; }
-      select { min-height: 2.9rem; }
-      input.key { flex: 1 1 100%; min-width: 0; }
-      button.icon { width: 2.9rem; height: 2.9rem; flex: none; }
-      #connection { flex: 1 1 100%; }
-      #download, #confirm { flex-basis: 100%; }
+    .message { margin-bottom: 1rem; padding: 0.6rem 0.9rem; border-radius: 0.65rem; background: var(--warning-surface); color: var(--warning); }
+
+    /* The connected station: a bar that stays at the top while the page scrolls. */
+    .device {
+      position: sticky; top: 0.5rem; z-index: 10;
+      display: flex; align-items: center; gap: 0.85rem; margin-bottom: 1rem; padding: 0.65rem 0.75rem 0.65rem 0.9rem;
+      background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 1rem; box-shadow: var(--shadow);
     }
+    .device .picture { height: 2.6rem; width: auto; flex: none; }
+    .device .picture .case { fill: #23282b; }
+    .device .picture .part { fill: #3a4145; }
+    .device .picture .screen { fill: #e9ebe6; }
+    @media (prefers-color-scheme: dark) { .device .picture .case { fill: #2f373b; stroke: #56615f; stroke-width: 3; } .device .picture .part { fill: #56615f; } }
+    .device .who { flex: 1; min-width: 0; }
+    .device .name { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .device .sub { display: flex; align-items: center; gap: 0.4rem; font-size: 0.85rem; color: var(--muted-foreground); white-space: nowrap; }
+    .chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 600; background: var(--accent); white-space: nowrap; }
+    .chip .icon { width: 0.95rem; height: 0.95rem; }
+
     /* Motion that explains: every animation says that something is waiting, arriving or done.
        Nothing lasts longer than a third of a second, except a pulse that means "still busy". */
     @keyframes rise { from { opacity: 0; transform: translateY(0.5rem); } }
@@ -114,16 +134,10 @@
     .tabs { view-transition-name: tabs; }
     .tabs a[aria-current="page"] { view-transition-name: tab-marker; }
     ::view-transition-group(tab-marker) { animation-duration: 0.25s; }
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-      @view-transition { navigation: none; }
-    }
-    .card { animation: rise 0.3s ease-out backwards; }
-    main > .card:nth-child(2), #connected > .card:nth-child(2) { animation-delay: 0.05s; }
-    #connected > .card:nth-child(3) { animation-delay: 0.1s; }
-    #connected > .card:nth-child(4) { animation-delay: 0.15s; }
-    button { transition: filter 0.15s, transform 0.1s; }
-    button:active:not(:disabled) { transform: translateY(1px); }
+    .card, .device { animation: rise 0.3s ease-out backwards; }
+    #connected > .card:nth-of-type(2) { animation-delay: 0.05s; }
+    #connected > .card:nth-of-type(3) { animation-delay: 0.1s; }
+    #connected > .card:nth-of-type(4) { animation-delay: 0.15s; }
     /* A button that waits for the browser or the station. */
     button.busy { animation: pulse-ring 1.1s ease-out infinite; }
     /* The next thing to press. */
@@ -131,24 +145,67 @@
     /* A value that just changed. */
     dd.changed { animation: flash 0.9s ease-out; border-radius: 0.3rem; }
     /* What the station is doing: a dot that breathes slowly while it waits and fast while it works. */
-    .dot { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.45rem; border-radius: 50%; background: var(--primary); vertical-align: 0.05em; }
+    .dot { display: inline-block; width: 0.6rem; height: 0.6rem; flex: none; border-radius: 50%; background: var(--primary); }
     .dot.listening { animation: breathe 2.4s ease-in-out infinite; }
     .dot.discovered, .dot.linking { background: var(--blue); animation: breathe 0.9s ease-in-out infinite; }
     .dot.receiving, .dot.finishing { background: var(--blue); animation: breathe 0.45s ease-in-out infinite; }
     /* Frames coming in. */
-    .progress { height: 0.5rem; margin-top: 0.75rem; border-radius: 999px; background: var(--accent); overflow: hidden; }
+    .progress { height: 0.5rem; border-radius: 999px; background: var(--accent); overflow: hidden; }
     .progress > div { height: 100%; width: 0; border-radius: inherit; background: var(--primary); transition: width 0.25s ease-out; }
     /* A tick that draws itself where something was saved or copied. */
-    .tick { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.2em; }
-    .tick path { stroke-dasharray: 1; animation: draw 0.3s ease-out; }
+    .tick { stroke-dasharray: 30; animation: draw-tick 0.3s ease-out; }
+    @keyframes draw-tick { from { stroke-dashoffset: 30; } }
     /* The eye's slash draws and undraws. */
     #key-slash { stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 0.2s ease-out; }
     #key-show[aria-pressed="true"] #key-slash { stroke-dashoffset: 1; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+      @view-transition { navigation: none; }
+    }
+
+    /* On a phone: less room around things, controls a thumb can hit, and buttons that fill the row. */
+    @media (max-width: 34rem) {
+      :root { --control: 2.9rem; }
+      .wrap { padding: 0 0.9rem; }
+      header.wrap { padding-top: 1.5rem; }
+      .logo img { height: 5rem; }
+      h1 { margin-top: 1.25rem; }
+      .rule { margin: 1.5rem auto; }
+      .card { padding: 1rem; }
+      dl { grid-template-columns: 1fr 1fr; gap: 0.7rem 0.9rem; }
+      .row > button:not(.square) { flex: 1 1 8rem; }
+      .row > .field { flex: 1 1 40%; min-width: 0; } /* two to a row */
+      input.small, input.medium, select { width: 100%; }
+      input.key { flex: 1 1 100%; min-width: 0; }
+      .segments { display: flex; }
+      .segments button { flex: 1; min-width: 0; padding: 0 0.25rem; font-size: 0.9rem; }
+      .device { top: 0.4rem; gap: 0.6rem; padding: 0.5rem 0.55rem 0.5rem 0.7rem; }
+      .device .chip span { display: none; } /* the icon alone says how it is connected */
+      .device .chip { padding: 0.4rem; }
+      #device-battery { display: none; }
+    }
     footer { padding: 1.5rem 0 2rem; text-align: center; font-size: 0.85rem; color: var(--muted-foreground); }
-    footer a { color: inherit; margin: 0 0.6rem; }
+    footer a { display: inline-flex; align-items: center; gap: 0.4rem; color: inherit; text-decoration: none; }
+    footer a:hover { color: var(--foreground); }
+    footer svg { width: 1rem; height: 1rem; fill: currentColor; }
   </style>
 </head>
 <body>
+  <!-- The icons, drawn for this page: simple strokes on a 24 by 24 grid. -->
+  <svg hidden>
+    <symbol id="i-usb" viewBox="0 0 24 24"><path d="M12 3v14"/><path d="M9.5 5.5 12 3l2.5 2.5"/><path d="M12 13 7 10V8"/><path d="M12 15l5-3V9.5"/><rect x="5.9" y="5.8" width="2.2" height="2.2"/><circle cx="17" cy="8.3" r="1.2"/><circle cx="12" cy="19" r="2"/></symbol>
+    <symbol id="i-bluetooth" viewBox="0 0 24 24"><path d="M7 7.5l10 9-5 4.5V3l5 4.5-10 9"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+    <symbol id="i-unplug" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 11 12 15.5 16.5 11"/><path d="M5 19.5h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><path d="M10 10.5v6M14 10.5v6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 24 24"><rect x="3" y="8" width="16" height="8" rx="2"/><path d="M21.5 11v2"/><path d="M6.5 11v2M9.5 11v2"/></symbol>
+  </svg>
+
   <header class="wrap">
     <a class="logo" href="https://www.smartparks.org/" aria-label="Smart Parks">
       <img class="day" src="brand/logo-landscape.webp" alt="Smart Parks">
@@ -164,145 +221,165 @@
   </header>
 
   <main class="wrap">
-    <section class="card" id="connect">
-      <h2>Connect</h2>
-      <div class="row">
-        <button id="connect-usb" class="connect">USB</button>
-        <button id="connect-ble" class="connect">Bluetooth</button>
-        <button id="disconnect" class="danger" hidden>Disconnect</button>
-        <span id="connection"></span>
-      </div>
-      <p id="connect-hint">For Bluetooth, hold button A on the station until the screen shows BT. The first time, type the code from its screen.</p>
-      <div class="message" id="message" hidden></div>
-    </section>
+    <div class="message" id="message" role="status" hidden></div>
 
-    <section class="card" id="demo">
-      <h2>Demo</h2>
-      <div class="row">
-        <button id="connect-demo" class="demo">Connect the demo station</button>
-      </div>
-      <p>A simulated LP0 station with made-up settings and frames, to try this page without a device.</p>
-    </section>
+    <div id="disconnected">
+      <section class="card">
+        <header><h2>Connect</h2></header>
+        <div class="row">
+          <button id="connect-usb" class="connect"><svg class="icon" aria-hidden="true"><use href="#i-usb"/></svg>USB</button>
+          <button id="connect-ble" class="connect"><svg class="icon" aria-hidden="true"><use href="#i-bluetooth"/></svg>Bluetooth</button>
+        </div>
+        <p class="hint">Bluetooth: hold button A on the station until its screen shows BT.</p>
+      </section>
+
+      <section class="card">
+        <header><h2>Demo</h2></header>
+        <div class="row">
+          <button id="connect-demo" class="demo"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Demo station</button>
+        </div>
+      </section>
+    </div>
 
     <div id="connected" hidden>
+      <!-- Stays in view while the page scrolls: which station this is, how it is reached, what it is doing. -->
+      <div class="device" role="region" aria-label="Connected station">
+        <svg class="picture" viewBox="0 0 150 220" aria-hidden="true">
+          <rect class="part" x="30" y="6" width="16" height="64" rx="6"/>
+          <rect class="part" x="96" y="44" width="26" height="26" rx="6"/>
+          <rect class="case" x="10" y="64" width="128" height="150" rx="18"/>
+          <rect class="screen" x="32" y="86" width="84" height="84" rx="4"/>
+        </svg>
+        <div class="who">
+          <span class="name" id="device-name">Station</span>
+          <span class="sub"><span class="dot" id="device-dot" aria-hidden="true"></span><span id="device-state"></span></span>
+        </div>
+        <span class="chip" id="device-battery" hidden><svg class="icon" aria-hidden="true"><use href="#i-battery"/></svg><span id="device-battery-text"></span></span>
+        <span class="chip" id="device-link"><svg class="icon" aria-hidden="true"><use id="device-link-icon" href="#i-usb"/></svg><span id="device-link-text"></span></span>
+        <button id="disconnect" class="danger square" aria-label="Disconnect" title="Disconnect"><svg class="icon" aria-hidden="true"><use href="#i-unplug"/></svg></button>
+      </div>
+
       <section class="card">
-        <h2>Status</h2>
+        <header>
+          <h2>Status</h2>
+          <button id="refresh" class="quiet square" aria-label="Refresh" title="Refresh"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
+        </header>
         <dl id="status"></dl>
-        <div class="row" style="margin-top: 1rem">
-          <button id="refresh" class="quiet">Refresh</button>
-          <button id="set-time">Set the time</button>
+        <div class="row">
+          <button id="set-time" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Set time</button>
         </div>
       </section>
 
       <section class="card">
-        <h2>Mode</h2>
-        <div class="row">
-          <button class="quiet" data-mode="lp1">LP1 monitor</button>
-          <button class="quiet" data-mode="lp0">LP0 listen</button>
-          <button class="quiet" data-mode="station" id="mode-station" hidden>LP0 station</button>
+        <header><h2>Mode</h2></header>
+        <div class="segments" role="group" aria-label="Mode">
+          <button data-mode="lp1" data-name="lp1_monitor" aria-pressed="false">LP1 monitor</button>
+          <button data-mode="lp0" data-name="lp0_discovery" aria-pressed="false">LP0 listen</button>
+          <button data-mode="station" data-name="lp0_station" aria-pressed="false" id="mode-station" hidden>LP0 station</button>
         </div>
       </section>
 
       <section class="card">
-        <h2>Stored frames</h2>
+        <header><h2>Stored frames</h2></header>
         <div class="row">
-          <button id="download">Download</button>
-          <button id="confirm" class="danger" disabled>I have the file: clear the station</button>
+          <button id="download"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download</button>
+          <button id="confirm" class="danger" disabled><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Clear station</button>
         </div>
         <div class="progress" id="progress" hidden><div></div></div>
-        <p id="frames-note" aria-live="polite">Download saves the frames as a file for Protect. The station keeps them until you confirm.</p>
+        <p class="hint" id="frames-note" aria-live="polite">Clear the station only when you have the file.</p>
       </section>
 
       <section class="card" id="lp0" hidden>
-        <h2>LP0 station settings</h2>
+        <header><h2>LP0 station</h2></header>
         <div class="field">
           <label for="key">Cluster master key</label>
           <div class="row">
             <input class="key" id="key" type="password" autocomplete="off" spellcheck="false" placeholder="32 hex digits" maxlength="32">
-            <button class="icon" id="key-show" type="button" aria-label="Show the key" aria-pressed="false" title="Show or hide the key">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
+            <button class="quiet square" id="key-show" type="button" aria-label="Show the key" aria-pressed="false" title="Show or hide">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
                 <path id="key-slash" pathLength="1" d="M4 4l16 16"/>
               </svg>
             </button>
-            <button class="icon" id="key-copy" type="button" aria-label="Copy the key" title="Copy the key">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
-            </button>
-            <button id="save-key">Save key</button>
+            <button class="quiet square" id="key-copy" type="button" aria-label="Copy the key" title="Copy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+            <button id="save-key"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
           </div>
         </div>
-        <div class="row" style="margin-top: 0.9rem; align-items: flex-end">
+        <div class="row">
           <div class="field">
-            <label for="place-id">Station id (reply slot)</label>
+            <label for="place-id">Station id</label>
             <input class="small" id="place-id" type="number" min="0" max="254">
           </div>
           <div class="field">
             <label for="place-count">Reply slots</label>
             <input class="small" id="place-count" type="number" min="1" max="255">
           </div>
-          <button id="save-place">Save place</button>
+          <button id="save-place"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
         </div>
-        <p>The station id is not given out by the protocol: you set it. It is the slot in which this station answers a tracker, so stations near each other need different ids, starting at 0. Keep the number of slots at 10, as on the trackers and the other stations.</p>
-        <div class="facts">
-          <div class="row" style="align-items: flex-end">
-            <div class="field">
-              <label for="radio-region">Region</label>
-              <select id="radio-region">
-                <option value="1">EU868</option><option value="3">US915</option><option value="4">AU915</option>
-                <option value="2">AS923-1</option><option value="7">AS923-2</option><option value="8">AS923-3</option>
-                <option value="13">AS923-4</option><option value="9">IN865</option><option value="10">KR920</option>
-                <option value="11">RU864</option><option value="5">CN470</option><option value="12">CN470 RP 1.0</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="radio-bounds">Offload channels</label>
-              <select id="radio-bounds">
-                <option value="1">Inside the region's band</option>
-                <option value="0">863 to 923 MHz</option>
-              </select>
-            </div>
+        <p class="hint">Stations near each other need different ids.</p>
+
+        <hr class="split">
+        <div class="row">
+          <div class="field">
+            <label for="radio-region">Region</label>
+            <select id="radio-region">
+              <option value="1">EU868</option><option value="3">US915</option><option value="4">AU915</option>
+              <option value="2">AS923-1</option><option value="7">AS923-2</option><option value="8">AS923-3</option>
+              <option value="13">AS923-4</option><option value="9">IN865</option><option value="10">KR920</option>
+              <option value="11">RU864</option><option value="5">CN470</option><option value="12">CN470 RP 1.0</option>
+            </select>
           </div>
-          <div class="row" style="margin-top: 0.9rem; align-items: flex-end">
-            <div class="field">
-              <label for="radio-listen">Station listens on (MHz)</label>
-              <input class="medium" id="radio-listen" type="number" step="0.001" min="150" max="960">
-            </div>
-            <div class="field">
-              <label for="radio-answer">Station answers on (MHz)</label>
-              <input class="medium" id="radio-answer" type="number" step="0.001" min="150" max="960">
-            </div>
+          <div class="field">
+            <label for="radio-bounds">Offload channels</label>
+            <select id="radio-bounds">
+              <option value="1">In the region's band</option>
+              <option value="0">863 to 923 MHz</option>
+            </select>
           </div>
-          <div class="row" style="margin-top: 0.9rem; align-items: flex-end">
-            <div class="field">
-              <label for="radio-sf">Spreading factor</label>
-              <select id="radio-sf">
-                <option value="5">SF5</option><option value="6">SF6</option><option value="7">SF7</option><option value="8">SF8</option>
-                <option value="9">SF9</option><option value="10">SF10</option><option value="11">SF11</option><option value="12">SF12</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="radio-bw">Bandwidth</label>
-              <select id="radio-bw"><option value="125">125 kHz</option><option value="250">250 kHz</option><option value="500">500 kHz</option></select>
-            </div>
-            <div class="field">
-              <label for="radio-cr">Coding rate</label>
-              <select id="radio-cr"><option value="1">4/5</option><option value="2">4/6</option><option value="3">4/7</option><option value="4">4/8</option></select>
-            </div>
-            <div class="field">
-              <label for="radio-power">Transmit power (dBm)</label>
-              <input class="small" id="radio-power" type="number" min="-9" max="22">
-            </div>
-            <button id="save-radio">Save radio settings</button>
-          </div>
-          <p>Every tracker and station of a cluster must hold the same region, channels and frequencies, spreading factor, bandwidth and coding rate, or they do not hear each other. The station listens where the trackers transmit, and answers where they listen. The power is this station's own: keep it within the rules of the place it is used in.</p>
         </div>
-        <dl class="facts" id="lp0-facts"></dl>
+        <div class="row">
+          <div class="field">
+            <label for="radio-listen">Listens on (MHz)</label>
+            <input class="medium" id="radio-listen" type="number" step="0.001" min="150" max="960">
+          </div>
+          <div class="field">
+            <label for="radio-answer">Answers on (MHz)</label>
+            <input class="medium" id="radio-answer" type="number" step="0.001" min="150" max="960">
+          </div>
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="radio-sf">Spreading factor</label>
+            <select id="radio-sf">
+              <option value="5">SF5</option><option value="6">SF6</option><option value="7">SF7</option><option value="8">SF8</option>
+              <option value="9">SF9</option><option value="10">SF10</option><option value="11">SF11</option><option value="12">SF12</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="radio-bw">Bandwidth</label>
+            <select id="radio-bw"><option value="125">125 kHz</option><option value="250">250 kHz</option><option value="500">500 kHz</option></select>
+          </div>
+          <div class="field">
+            <label for="radio-cr">Coding rate</label>
+            <select id="radio-cr"><option value="1">4/5</option><option value="2">4/6</option><option value="3">4/7</option><option value="4">4/8</option></select>
+          </div>
+          <div class="field">
+            <label for="radio-power">Power (dBm)</label>
+            <input class="small" id="radio-power" type="number" min="-9" max="22">
+          </div>
+          <button id="save-radio"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
+        </div>
+        <p class="hint">Must match the trackers, except the power.</p>
       </section>
     </div>
   </main>
 
   <footer>
-    <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5">Source code</a>
+    <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5">
+      <!-- The GitHub mark, from GitHub's Octicons (MIT). -->
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+      Source code
+    </a>
   </footer>
 
   <script type="module">
@@ -316,13 +393,14 @@
     let follow = null;  // the timer that keeps the status fresh
     let reading = false;
     const FOLLOW_MS = 4000;
+    const FRAMES_HINT = "Clear the station only when you have the file.";
 
     const say = (text) => {
       $("message").textContent = text;
       $("message").hidden = !text;
     };
-    // Every action shows its error instead of failing silently.
-    // The button that was pressed pulses while its action runs.
+    // Every action shows its error instead of failing silently. The button that was pressed
+    // pulses while its action runs.
     const guard = (action) => async (event) => {
       say("");
       const button = event?.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null;
@@ -336,40 +414,51 @@
       }
     };
 
-    // A tick that draws itself in a button for a moment: saved, copied.
-    const TICK = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    // A tick that draws itself in a button's icon for a moment: saved, copied, done.
     const tick = (button) => {
-      if (button.dataset.restore !== undefined) return;
-      button.dataset.restore = button.innerHTML;
-      button.innerHTML = TICK;
+      const use = button.querySelector("use");
+      if (use === null || use.dataset.restore !== undefined) return;
+      const icon = use.parentElement;
+      use.dataset.restore = use.getAttribute("href");
+      use.setAttribute("href", "#i-check");
+      icon.classList.remove("tick");
+      void icon.getBoundingClientRect(); // start the drawing again
+      icon.classList.add("tick");
       setTimeout(() => {
-        button.innerHTML = button.dataset.restore;
-        delete button.dataset.restore;
+        use.setAttribute("href", use.dataset.restore);
+        delete use.dataset.restore;
+        icon.classList.remove("tick");
       }, 1200);
     };
 
+    const MODES = { lp1_monitor: "LP1 monitor", lp0_discovery: "LP0 listen", lp0_station: "LP0 station" };
+    const LINKS = { USB: "#i-usb", Bluetooth: "#i-bluetooth", demo: "#i-play" };
     const LABELS = {
-      mode: "Mode", state: "State", stored: "Frames stored", time_source: "Time from", battery_mv: "Battery",
-      usb: "USB power", gnss: "GNSS", rx: "Frames heard", fw: "Firmware", build: "Build", eui: "Station EUI",
+      stored: "Frames stored", rx: "Frames heard", time_source: "Time from", gnss: "GNSS",
+      usb: "USB power", fw: "Firmware", build: "Build", eui: "Station EUI",
     };
+
+    // The bar at the top: which station, how it is reached, what it is doing.
+    const showDevice = (values) => {
+      $("device-name").textContent = `OpenCollar ${values.eui.slice(-4)}`;
+      $("device-dot").className = `dot ${values.state}`;
+      $("device-state").textContent = `${MODES[values.mode] ?? values.mode} · ${values.state}`;
+      const battery = Number(values.battery_mv);
+      $("device-battery").hidden = !(battery > 0);
+      $("device-battery-text").textContent = (battery / 1000).toFixed(2) + " V";
+      for (const button of document.querySelectorAll("[data-mode]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.name === values.mode));
+      }
+    };
+
     const show = (values) => {
+      showDevice(values);
       const shown = { ...values };
-      if (shown.battery_mv) shown.battery_mv = shown.battery_mv === "0" ? "not measured" : (shown.battery_mv / 1000).toFixed(2) + " V";
       if (shown.usb) shown.usb = shown.usb === "1" ? "yes" : "no";
       if (shown.gnss === "fix") shown.gnss = `${shown.lat}, ${shown.lon}`;
       if (shown.build) shown.build = shown.build === "lp0_station" ? "LP0 station" : "receive only";
-      const MODES = { lp1_monitor: "LP1 monitor", lp0_discovery: "LP0 listen", lp0_station: "LP0 station" };
-      if (shown.mode) shown.mode = MODES[shown.mode] ?? shown.mode;
       if (shown.time_source === "none") shown.time_source = "not set";
       pairs($("status"), Object.fromEntries(Object.keys(LABELS).filter((key) => key in shown).map((key) => [LABELS[key], shown[key]])));
-      // What the station is doing: the word, and a dot before it that breathes at the pace of the work.
-      const state = $("status").children[1]?.lastChild;
-      if (state && values.state) {
-        const dot = document.createElement("span");
-        dot.className = `dot ${values.state}`;
-        dot.setAttribute("aria-hidden", "true");
-        state.prepend(dot);
-      }
     };
 
     function pairs(list, values) {
@@ -406,7 +495,7 @@
       });
     }
 
-    // What an LP0 station is set to: the key and the place can be changed, the rest is shown.
+    // What an LP0 station is set to.
     const showLp0 = async () => {
       const settings = await station.ok("lp0 get");
       $("key").value = settings.key === "none" ? "" : settings.key;
@@ -420,10 +509,6 @@
       $("radio-bw").value = settings.bw;
       $("radio-cr").value = settings.cr;
       $("radio-power").value = settings.power;
-      pairs($("lp0-facts"), {
-        "Waiting for a tracker": settings.cycled === "1" ? "radio sleeps between listens" : "radio listens without end",
-        "Station mode": settings.active === "1" ? "on" : "off",
-      });
     };
 
     // `settings: false` leaves the LP0 fields alone: someone may be typing in them.
@@ -450,7 +535,7 @@
       tick($("key-copy"));
     }));
 
-    const connected = async (made) => {
+    const connected = async (made, label = made.kind) => {
       transport = made;
       station = new Station(transport);
       transport.onClosed = () => {
@@ -458,18 +543,14 @@
         transport = station = pending = null;
         showKey(false);
         $("key").value = "";
-        $("demo").hidden = false;
         $("connected").hidden = true;
-        $("disconnect").hidden = true;
-        $("connection").textContent = "";
-        $("connect-usb").hidden = $("connect-ble").hidden = $("connect-hint").hidden = false;
+        $("disconnected").hidden = false;
       };
-      $("connection").textContent = `Connected over ${transport.kind}`;
-      $("connect-usb").hidden = $("connect-ble").hidden = $("connect-hint").hidden = true;
-      $("demo").hidden = true;
-      $("disconnect").hidden = false;
-      $("connected").hidden = false;
+      $("device-link-text").textContent = label;
+      $("device-link-icon").setAttribute("href", LINKS[made.kind] ?? "#i-usb");
       await refresh();
+      $("disconnected").hidden = true;
+      $("connected").hidden = false;
       // Follow the station: its state and its numbers, every few seconds, when nothing else is going on.
       follow = setInterval(() => {
         if (station !== null && !reading && document.visibilityState === "visible") refresh({ settings: false }).catch(() => {});
@@ -480,8 +561,7 @@
     // The button connects to it, and so does manage.html?demo=1.
     const connectDemo = guard(async () => {
       const { DemoStation } = await import("./station-demo.js");
-      await connected(new DemoStation({ live: true }));
-      $("connection").textContent = "Demo: a simulated station, no device";
+      await connected(new DemoStation({ live: true }), "Demo");
     });
     $("connect-demo").addEventListener("click", connectDemo);
     if (new URLSearchParams(location.search).has("demo")) await connectDemo();
@@ -497,6 +577,7 @@
     $("set-time").addEventListener("click", guard(async () => {
       await station.ok(`time set ${Math.floor(Date.now() / 1000)}`);
       await refresh();
+      tick($("set-time"));
     }));
     for (const button of document.querySelectorAll("[data-mode]")) {
       button.addEventListener("click", guard(async () => {
@@ -517,14 +598,14 @@
       try {
         frames = await station.readFrames((count) => {
           bar.style.width = total > 0 ? `${Math.min(100, (100 * count) / total)}%` : "100%";
-          $("frames-note").textContent = `Reading… ${count} of ${Math.max(total, count)} frames`;
+          $("frames-note").textContent = `${count} of ${Math.max(total, count)}`;
         });
       } finally {
         reading = false;
       }
       if (frames === null) {
         $("progress").hidden = true;
-        $("frames-note").textContent = "The station holds no new frames.";
+        $("frames-note").textContent = "No new frames.";
         return;
       }
       bar.style.width = "100%";
@@ -537,7 +618,7 @@
       pending = frames;
       $("confirm").disabled = false;
       $("confirm").classList.add("next"); // the next thing to press
-      $("frames-note").textContent = `${frames.lines.length} frames saved as ${file.name}. Check that the file is there, then confirm.`;
+      $("frames-note").textContent = `${frames.lines.length} frames in ${file.name}. Check the file, then clear.`;
     }));
     $("confirm").addEventListener("click", guard(async () => {
       await station.acknowledge(pending.last);
@@ -545,7 +626,7 @@
       $("confirm").disabled = true;
       $("confirm").classList.remove("next");
       $("progress").hidden = true;
-      $("frames-note").textContent = "Confirmed. The station has let go of those frames.";
+      $("frames-note").textContent = FRAMES_HINT;
       await refresh();
     }));
 
