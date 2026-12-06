@@ -1,0 +1,13 @@
+# Changelog
+
+All notable changes to this firmware are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [semantic versioning](https://semver.org/).
+
+## Unreleased
+
+### Added
+
+- The project skeleton: an ESP-IDF v5.5.6 project for the ESP32-S3 with the partition table of the first release, a main application that boots to a log line, and the components `board`, `radio`, `capture` and `transfer_serial` as stubs.
+- The compile-time option `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. A build with the option on stops with an error, because the tree has no transmit code.
+- The documents: architecture, roadmap, decisions, licensing with a provenance table, the security policy, the hardware facts of the ThinkNode M5, the station line format and the serial protocol.
+- Host tests that parse synthetic station lines with the parser of Smart Parks Protect, pinned by commit.
+- CI: the firmware build in the pinned ESP-IDF container, the transmit option check, the image size gate at 90 % of the application partition, and the host tests.

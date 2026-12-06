@@ -1,0 +1,84 @@
+# Architecture
+
+This document says how the station is built and why. Decisions are in `docs/decisions.md`; the plan is in `ROADMAP.md`. Parts that do not exist yet are marked with their milestone.
+
+## Two modes
+
+| | LP0 offload station (primary) | Passive LP1 monitor (secondary) |
+| --- | --- | --- |
+| Purpose | A tracker in range offloads its flash log to the station | Proximity: which DevAddr is near, with RSSI and SNR |
+| Radio | Receives and, inside the LP0 protocol, transmits (M4) | Receives only. No join, no ACK, no downlink |
+| Channel | LP0 discovery channel 869.150 MHz, SF7, 250 kHz, then the session's channel | One channel and one spreading factor, default 868.100 MHz, SF9, 125 kHz |
+| Keys on the station | The cluster master key (M4) | None |
+| Output | Station lines with the inner LoRaWAN frame, unchanged | Station lines with the frame as received |
+
+The station transmits only inside the LP0 protocol and never on LP1. Until M4 it does not transmit at all, see "No transmit" below.
+
+## Data flow
+
+```text
+tracker --LoRa--> station --USB serial, later BLE--> Protect Go --upload--> Protect
+                  (stores the frame,                 (reads it like        (verifies, decrypts,
+                   never decodes it)                  an SD card)           decodes, attributes)
+```
+
+1. The tracker sends frames encrypted under its own keys. In LP0 they travel inside a transport that the station ends; the inner frame is an ordinary LoRaWAN uplink.
+2. The station keeps each inner frame as received, with the reception metadata, as one station line.
+3. Protect Go reads the lines from the station and holds them as a station file.
+4. Protect receives the file and does everything that needs keys: the MIC, decryption, decoding and attribution.
+
+## One file contract
+
+Every frame leaves the station as one Semtech `rxpk` JSON line, defined in `protocol/station-line.md`. A file of such lines is named `STATIONEUI_unixseconds.jsonl`. Protect parses it with `shared/shared/station_files.py`, the same parser it uses for the SD card of a RangerEdge station, without change. CI runs that parser, pinned by commit, on lines this repository produces.
+
+The station EUI is derived from the ESP32-S3 base MAC: `FF FE` is inserted in the middle of the EUI-48, and the result is printed as sixteen uppercase hex digits.
+
+## Components
+
+| Component | Responsibility | State |
+| --- | --- | --- |
+| `main` | Start order, nothing else | Skeleton |
+| `components/board` | ThinkNode M5 pins, I/O expander, power rails, PCB revision detection | Stub, M1 |
+| `components/radio` | SX1262 HAL, radio profiles, the RX task | Stub, M1 and M2 |
+| `components/capture` | A frame and its metadata to a station line | Stub, M2 |
+| `components/transfer_serial` | Line output over USB serial; later the framed command set of `protocol/serial.md` | Stub, M2 |
+
+Added later, as milestones need them: `lp0_station`, `frame_log`, `gnss`, `timekeeping`, `display`, `input`, `battery`, `transfer_ble`, `ota`, and `third_party/lp0_core` (the portable LP0 library taken from the collar firmware).
+
+Dependencies go one way: `radio` and `board` know nothing of `capture` or the transports, and `capture` knows nothing of the transports.
+
+## Task model
+
+This is the design for M2 and later; the skeleton has only the main task.
+
+- **The radio task has the highest application priority and is the sole owner of the radio's SPI host.** No other task talks to the SX1262. LP0 timing depends on it.
+- **The display has its own SPI host** on its own pins, so a slow e-paper refresh never delays the radio.
+- **Storage comes before any receipt.** In an LP0 session the station writes a frame to flash, and only then confirms it to the tracker. A tracker may delete what the station confirmed, so a frame that is confirmed and not stored is lost for good.
+- The radio task hands frames to the other tasks through a queue and never waits for a transport, a display or a host.
+
+## No transmit
+
+The radio component has one option, `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. In M1 to M3 there is no transmit code, and `components/radio/radio.c` stops the build when the option is on. CI checks the option in the built configuration. From M4, all transmit code is compiled only with the option on and lives in the LP0 station protocol; the LP1 monitor has no transmit path.
+
+## Partition table
+
+For a 4 MB flash, in `partitions.csv`, used from the start so that a later OTA needs no repartitioning.
+
+| Name | Type | Offset | Size | Use |
+| --- | --- | --- | --- | --- |
+| nvs | data, nvs | 0x9000 | 16 KB | ESP-IDF defaults |
+| otadata | data, ota | 0xD000 | 8 KB | Which application slot boots |
+| phy_init | data, phy | 0xF000 | 4 KB | RF calibration data |
+| ota_0 | app | 0x10000 | 1536 KB | Application |
+| ota_1 | app | 0x190000 | 1536 KB | Application, second slot (M7) |
+| nvs_keys | data, nvs_keys | 0x310000 | 4 KB | Keys for encrypted NVS (M7) |
+| cfg | data, nvs | 0x311000 | 60 KB | Station configuration, later the cluster master key |
+| frames | data, undefined | 0x320000 | 896 KB | Frame log (M5) |
+
+CI fails when the application image is larger than 90 % of 1536 KB.
+
+## Deliberately not on the station
+
+- **Device keys and LP1 session keys.** They stay on the server. A lost station gives away no tracker.
+- **Decoding.** The station never interprets a payload. Protect decodes, so a new firmware message needs no station update.
+- **A web app or a WiFi access point.** Not in the first release. The transports are USB serial first, then BLE.
