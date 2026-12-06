@@ -12,7 +12,7 @@ Milestones M1 to M3. The LP0 station protocol (M4) waits for the released protoc
 - **M2 Passive reception:** continuous RX with two switchable profiles, frames printed as station lines over USB serial.
 - **M3 End to end:** a captured file is accepted by Protect on the dev server. This step is done by Tim, not by the firmware.
 
-State today: the skeleton. The four components are stubs; M1 has not started.
+State today: the M1 code is written and builds, and has not run on a device. `capture` and `transfer_serial` are stubs.
 
 Allowed in parallel, only if Tim asks for it: preparing the portable LP0 core (`lp0_codec`, `lp0_crypto`, `lp0_security`, `lp0_channel_plan`, frame timing, `lorawan_tools`) as a library without Zephyr or LR11xx dependencies, with the firmware's own fixtures as tests. Take it from the branch and commit Tim names, and expect to re-sync when the release version lands.
 

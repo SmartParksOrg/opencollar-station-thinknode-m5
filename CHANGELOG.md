@@ -6,9 +6,10 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 
 ### Added
 
-- The project skeleton: an ESP-IDF v5.5.6 project for the ESP32-S3 with the partition table of the first release, a main application that boots to a log line, and the components `board`, `radio`, `capture` and `transfer_serial` as stubs.
+- The project skeleton: an ESP-IDF v5.5.6 project for the ESP32-S3 with the partition table of the first release, a main application that boots to a log line, and the components `board`, `radio`, `capture` and `transfer_serial`.
 - The compile-time option `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. A build with the option on stops with an error, because the tree has no transmit code.
 - The documents: architecture, roadmap, decisions, licensing with a provenance table, the security policy, the hardware facts of the ThinkNode M5, the station line format and the serial protocol.
 - Host tests that parse synthetic station lines with the parser of Smart Parks Protect, pinned by commit.
+- M1 bring-up, not yet run on a device: the board component finds the PCA9557 I/O expander, switches the peripheral power and the radio power on and reads the PCB revision; the radio component resets the SX1262 and reads its status and version string over SPI. The radio is not configured and does not receive.
 - A web flasher in `flasher/`: a page that installs the firmware on a ThinkNode M5 from Chrome or Edge over USB, built on ESP Web Tools. `tools/build_flasher_site.py` assembles it from a build; CI keeps it as an artifact. Not published yet.
 - CI: the firmware build in the pinned ESP-IDF container, the transmit option check, the image size gate at 90 % of the application partition, and the host tests.
