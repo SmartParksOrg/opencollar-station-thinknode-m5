@@ -74,6 +74,15 @@ static radio_profile_t radio_setting(const lp0_station_phy_t *phy)
 static void port_listen(void *context, const lp0_station_phy_t *phy)
 {
     const radio_profile_t setting = radio_setting(phy);
+#if CONFIG_STATION_LP0_CYCLED_LISTEN
+    /* While it waits for a tracker the radio may sleep between listens: a DISCOVER comes
+       with a preamble longer than one cycle. In a visit it listens without end. */
+    uint16_t listen_ms, sleep_ms;
+    if (s_station.phase == LP0_STATION_LISTENING && lp0_station_listen_cycle(&s_station, &listen_ms, &sleep_ms)) {
+        ESP_ERROR_CHECK(radio_listen_cycled(&setting, listen_ms, sleep_ms));
+        return;
+    }
+#endif
     ESP_ERROR_CHECK(radio_listen(&setting));
 }
 

@@ -25,6 +25,8 @@ static const char *TAG = "time";
 #define GNSS_TRY_MS          4000   /* how long to listen at one speed for a good sentence */
 #define GNSS_TIME_EVERY_S    600    /* the clock is corrected from GNSS this often */
 #define GNSS_TASK_STACK      4096
+#define GNSS_SLEEP_S          1800   /* after a fix the receiver sleeps this long */
+#define GNSS_SEARCH_S         300    /* and then looks for a new fix for at most this long */
 
 static i2c_master_dev_handle_t s_rtc;
 static struct {
@@ -150,12 +152,34 @@ static void gnss_task(void *arg)
     ESP_LOGI(TAG, "GNSS receiver heard at %d baud", speed);
 
     int64_t last_time_set_s = -GNSS_TIME_EVERY_S;
+    int64_t search_since_s = esp_timer_get_time() / 1000000;
+    bool had_fix = false;
     for (;;) {
         gnss_fix_t fix;
-        if (!gnss_read_line(line, pdMS_TO_TICKS(5000)) || !nmea_parse_rmc(line, &fix) || !fix.valid) {
+        const bool fixed = gnss_read_line(line, pdMS_TO_TICKS(5000)) && nmea_parse_rmc(line, &fix) && fix.valid;
+        const int64_t uptime_s = esp_timer_get_time() / 1000000;
+        /* The receiver is the hungriest part after the processor. Once the station knows
+           the time and where it is, the receiver sleeps, and wakes now and then to check. */
+        if (had_fix && (fixed || uptime_s - search_since_s >= GNSS_SEARCH_S)) {
+            if (fixed) {
+                portENTER_CRITICAL(&s_lock);
+                s_position.latitude_e7 = fix.latitude_e7;
+                s_position.longitude_e7 = fix.longitude_e7;
+                s_position.at_uptime_s = uptime_s;
+                portEXIT_CRITICAL(&s_lock);
+                timekeeping_set(fix.unix_seconds, TIMEKEEPING_GNSS);
+            }
+            board_gnss_sleep(true);
+            vTaskDelay(pdMS_TO_TICKS(GNSS_SLEEP_S * 1000));
+            board_gnss_sleep(false);
+            uart_flush_input(GNSS_UART);
+            search_since_s = esp_timer_get_time() / 1000000;
             continue;
         }
-        const int64_t uptime_s = esp_timer_get_time() / 1000000;
+        if (!fixed) {
+            continue;
+        }
+        had_fix = true;
         portENTER_CRITICAL(&s_lock);
         s_position.known = true;
         s_position.latitude_e7 = fix.latitude_e7;

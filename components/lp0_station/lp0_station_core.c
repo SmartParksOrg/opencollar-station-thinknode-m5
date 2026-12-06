@@ -65,6 +65,35 @@ static int airtime_ms(const lp0_station_t *station, size_t frame_bytes, uint32_t
     return lp0_airtime_ms(&station->params, false, frame_bytes, ms);
 }
 
+bool lp0_station_listen_cycle(const lp0_station_t *station, uint16_t *listen_ms, uint16_t *sleep_ms)
+{
+    /* What the radio needs to wake, start its oscillator and see a preamble, in milliseconds
+       and in symbols. Assumed, until measured on a device. */
+    enum { WAKE_UP_MS = 15, DETECT_SYMBOLS = 8, SLEEP_SHORTER_BY_MS = 40 };
+    uint16_t symbols = 0;
+    if (lp0_wake_preamble_symbols(&station->params, &symbols) != 0) {
+        return false;
+    }
+    const uint32_t bandwidth_hz = (uint32_t)bandwidth_khz_of_code(station->settings.radio[1]) * 1000u;
+    const uint32_t symbol_us = (uint32_t)(((uint64_t)1000000 << station->settings.radio[0]) / bandwidth_hz);
+    const uint32_t preamble_ms = (uint32_t)symbols * symbol_us / 1000u;
+    const uint32_t detect_ms = DETECT_SYMBOLS * symbol_us / 1000u + 1u;
+    if (CONFIG_LP0_CAD_SLEEP_MS <= SLEEP_SHORTER_BY_MS || preamble_ms <= CONFIG_LP0_CAD_SLEEP_MS) {
+        return false;
+    }
+    /* Sleep a little less than the tracker allows for, and listen long enough that the
+       radio's own stay-awake time reaches the end of the longest preamble. */
+    const uint32_t sleep = CONFIG_LP0_CAD_SLEEP_MS - SLEEP_SHORTER_BY_MS;
+    const uint32_t listen = (preamble_ms - sleep + 1u) / 2u + 1u;
+    if (listen < detect_ms || 2u * listen + sleep < preamble_ms ||
+        listen + sleep + WAKE_UP_MS + detect_ms > preamble_ms) {
+        return false;
+    }
+    *listen_ms = (uint16_t)listen;
+    *sleep_ms = (uint16_t)sleep;
+    return true;
+}
+
 /* ---- going back to the discovery channel ---- */
 
 static void listen_for_discover(lp0_station_t *station)

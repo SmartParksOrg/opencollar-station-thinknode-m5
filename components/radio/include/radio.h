@@ -91,6 +91,14 @@ esp_err_t radio_set_profile(radio_profile_id_t profile);
  */
 esp_err_t radio_listen(const radio_profile_t *setting);
 
+/**
+ * Listen as radio_listen() does, but with the radio asleep most of the time: it listens for
+ * `listen_ms`, sleeps for `sleep_ms`, and stays awake when it hears a preamble. Only a frame
+ * whose preamble is longer than one such cycle is sure to be heard, as the wake preamble of
+ * an LP0 DISCOVER is. The two times together are at most four seconds.
+ */
+esp_err_t radio_listen_cycled(const radio_profile_t *setting, uint16_t listen_ms, uint16_t sleep_ms);
+
 #if CONFIG_STATION_RADIO_TX_ENABLE
 /**
  * Send one frame at `at_uptime_us` on the clock of esp_timer_get_time(), with the power of

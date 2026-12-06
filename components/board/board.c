@@ -198,6 +198,16 @@ esp_err_t board_gnss_power_on(board_gnss_uart_t *uart)
     return ESP_OK;
 }
 
+esp_err_t board_gnss_sleep(bool sleep)
+{
+    if (s_revision == BOARD_PCB_V2_0) {
+        /* AG3352: its core rail off and on again. */
+        return gpio_set_level(BOARD_GNSS_PIN_CORE_EN, sleep ? 0 : 1);
+    }
+    /* L76K: a low level on standby lets it sleep and keeps its memory. */
+    return gpio_set_level(BOARD_GNSS_PIN_STANDBY, sleep ? 0 : 1);
+}
+
 board_pcb_revision_t board_pcb_revision(void)
 {
     return s_revision;

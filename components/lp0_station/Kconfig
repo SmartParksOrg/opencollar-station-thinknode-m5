@@ -1,0 +1,15 @@
+menu "OpenCollar LP0 station"
+    depends on STATION_RADIO_TX_ENABLE
+
+    config STATION_LP0_CYCLED_LISTEN
+        bool "Let the radio sleep between listens while waiting for a tracker"
+        default y
+        help
+            While the station waits for a DISCOVER, the radio listens for a short time and
+            sleeps for a longer one, timed to the wake preamble a tracker sends. This saves
+            a few milliamperes; the processor stays awake.
+
+            Turn it off to listen without end, for example when a station misses trackers
+            on the bench.
+
+endmenu
