@@ -185,7 +185,7 @@ The station app is a web app for Chrome or Edge, public at **https://smartparkso
 
 **1 · Flash** installs the firmware over the USB cable, for people who do not want a toolchain. It is built on [ESP Web Tools](https://esphome.github.io/esp-web-tools/). Until the first release it carries development builds of `main` that have not been validated on a device. Step 2 offers the receive-only firmware, the default, and the LP0 station, marked as a test firmware (D57 in `docs/decisions.md`).
 
-**2 · Manage** talks to a station over the USB cable or over Bluetooth: status, the time, the mode, the LP0 settings with the cluster key (hidden until you ask for it), and the stored frames as a file for Protect. Its Demo card connects to a simulated LP0 station with made-up settings and frames, to try the page without a device; adding `?demo=1` to the address does the same. For Bluetooth, hold button A on the station until the screen shows `BT`; the first time, type the code from its screen.
+**2 · Manage** talks to a station over the USB cable or over Bluetooth: status, the time, the mode, the LP0 settings with the cluster key (hidden until you ask for it), and the stored frames as a file for Protect. It follows a connected station by itself and shows what the station is doing. Its Demo card connects to a simulated LP0 station with made-up settings and frames, to try the page without a device; adding `?demo=1` to the address does the same. For Bluetooth, hold button A on the station until the screen shows `BT`; the first time, type the code from its screen.
 
 To try the app with your own builds:
 
