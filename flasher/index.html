@@ -65,35 +65,35 @@
       -webkit-font-smoothing: antialiased;
     }
     a { color: var(--primary); text-underline-offset: 0.15em; }
-    .wrap { width: 100%; max-width: 60rem; margin: 0 auto; padding: 0 1.25rem; }
+    .wrap { width: 100%; max-width: 62rem; margin: 0 auto; padding: 0 1.25rem; }
 
-    header .wrap { display: flex; align-items: center; justify-content: space-between; padding-block: 1.25rem; }
-    .logo img { display: block; height: 4rem; width: auto; }
+    header.wrap { padding-top: 2.5rem; text-align: center; }
+    .logo { display: inline-block; }
+    .logo img { display: block; height: 6.5rem; width: auto; }
     .logo .night { display: none; }
     @media (prefers-color-scheme: dark) {
       .logo .day { display: none; }
       .logo .night { display: block; }
     }
-    header a.source { font-size: 0.9rem; color: var(--muted-foreground); text-decoration: none; }
-    header a.source:hover { color: var(--foreground); }
+    h1 { margin: 1.75rem 0 0; font-size: clamp(1.6rem, 4vw, 2.3rem); line-height: 1.15; letter-spacing: -0.02em; }
+    .lead { margin: 0.6rem 0 0; color: var(--muted-foreground); }
+    .rule { width: min(32rem, 70%); height: 1px; margin: 2rem auto; border: 0; background: linear-gradient(90deg, transparent, var(--brand-green-light), transparent); }
 
     main { flex: 1; }
-    h1 { margin: 2rem 0 2rem; font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.15; letter-spacing: -0.02em; text-align: center; }
-
-    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; padding: 0; margin: 0; list-style: none; }
-    .step {
-      display: flex; flex-direction: column; align-items: center; text-align: center;
-      min-height: 19rem; padding: 1.25rem;
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; padding: 0; margin: 0; list-style: none; }
+    .card {
+      position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem;
+      height: 17rem; padding: 1.5rem;
       background: var(--card); border: 1px solid var(--border);
       border-radius: calc(var(--radius) * 2.5); box-shadow: var(--shadow);
     }
-    .step .label { align-self: stretch; display: flex; align-items: center; gap: 0.6rem; font-weight: 600; text-align: left; }
-    .step .number { display: grid; place-items: center; flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); }
-    .step .body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; width: 100%; }
-    .step .name { font-size: 1.15rem; font-weight: 600; }
-    .step small { color: var(--muted-foreground); font-size: 0.85rem; }
-
-    .device { height: 10.5rem; width: auto; }
+    .number {
+      position: absolute; top: 0.9rem; left: 0.9rem; display: grid; place-items: center;
+      width: 1.9rem; height: 1.9rem; border-radius: 50%; font-size: 0.9rem; font-weight: 600;
+      background: var(--accent); color: var(--primary); border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .art { height: 8rem; width: auto; }
+    .art.icon { height: 6.5rem; fill: none; stroke: var(--primary); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
     .device .case { fill: #23282b; }
     .device .part { fill: #3a4145; }
     .device .screen { fill: #e9ebe6; }
@@ -103,54 +103,50 @@
       .device .part { fill: #56615f; }
     }
 
-    .version { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }
-    .badge { padding: 0.15rem 0.7rem; border-radius: 999px; font-size: 0.8rem; font-weight: 500; background: var(--warning-surface); color: var(--warning); border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent); }
-
-    button[slot="activate"] {
-      font: inherit; font-weight: 600; font-size: 1.15rem;
+    .pill, button[slot="activate"] {
+      display: inline-block; font: inherit; font-weight: 600; line-height: 1.2;
+      padding: 0.65rem 1.4rem; border-radius: var(--radius); border: 0;
       color: var(--primary-foreground); background: var(--primary);
-      border: 0; border-radius: var(--radius); padding: 0.95rem 2.6rem; cursor: pointer;
-      transition: filter 0.15s, transform 0.15s;
     }
+    button[slot="activate"] { cursor: pointer; transition: filter 0.15s, transform 0.15s; }
     button[slot="activate"]:hover { filter: brightness(1.08); }
     button[slot="activate"]:active { transform: translateY(1px); }
     button[slot="activate"]:focus-visible { outline: 3px solid var(--brand-green-light); outline-offset: 2px; }
-    .unsupported { display: block; padding: 0.7rem 0.9rem; border-radius: var(--radius); background: var(--warning-surface); color: var(--warning); font-size: 0.9rem; }
+    .unsupported { display: block; max-width: 14rem; text-align: center; font-size: 0.9rem; color: var(--warning); }
 
-    .note { max-width: 38rem; margin: 1.75rem auto 0; text-align: center; font-size: 0.9rem; color: var(--muted-foreground); }
-    .note strong { color: var(--warning); font-weight: 600; }
+    .step h2 { margin: 1.1rem 0 0.25rem; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--primary); }
+    .step p { margin: 0; color: var(--muted-foreground); }
 
-    footer { padding: 2rem 0; text-align: center; font-size: 0.85rem; color: var(--muted-foreground); }
-    footer a { color: inherit; margin: 0 0.6rem; }
+    footer { display: flex; align-items: center; justify-content: center; gap: 1.25rem; padding: 2.5rem 0 2rem; font-size: 0.85rem; color: var(--muted-foreground); }
+    footer a { display: inline-flex; align-items: center; gap: 0.4rem; color: inherit; text-decoration: none; }
+    footer a:hover { color: var(--foreground); }
+    footer svg { width: 1rem; height: 1rem; fill: currentColor; }
 
-    @media (max-width: 44rem) {
-      .steps { grid-template-columns: 1fr; }
-      .step { min-height: 0; }
-      .step .body { padding: 1.25rem 0 0.5rem; }
+    @media (max-width: 46rem) {
+      .steps { grid-template-columns: 1fr; gap: 2rem; }
+      .card { height: 14rem; }
     }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
 <body>
-  <header>
-    <div class="wrap">
-      <a class="logo" href="https://www.smartparks.org/" aria-label="Smart Parks">
-        <img class="day" src="brand/logo-landscape.webp" alt="Smart Parks">
-        <img class="night" src="brand/logo-landscape-white.webp" alt="Smart Parks">
-      </a>
-      <a class="source" href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5">Source code</a>
-    </div>
+  <header class="wrap">
+    <a class="logo" href="https://www.smartparks.org/" aria-label="Smart Parks">
+      <img class="day" src="brand/logo-landscape.webp" alt="Smart Parks">
+      <img class="night" src="brand/logo-landscape-white.webp" alt="Smart Parks">
+    </a>
+    <h1>OpenCollar station flasher</h1>
+    <p class="lead">Put the station firmware on a ThinkNode M5, straight from your browser</p>
+    <hr class="rule">
   </header>
 
   <main class="wrap">
-    <h1>OpenCollar station flasher</h1>
-
     <ol class="steps">
       <li class="step">
-        <div class="label"><span class="number">1</span>Device</div>
-        <div class="body">
+        <div class="card">
+          <span class="number">1</span>
           <!-- Our own drawing of the ThinkNode M5, not a product photo. -->
-          <svg class="device" viewBox="0 0 150 220" role="img" aria-label="Elecrow ThinkNode M5">
+          <svg class="art device" viewBox="0 0 150 220" role="img" aria-label="Elecrow ThinkNode M5">
             <rect class="part" x="30" y="6" width="16" height="64" rx="6"/>
             <rect class="part" x="26" y="56" width="24" height="14" rx="3"/>
             <rect class="part" x="96" y="44" width="26" height="26" rx="6"/>
@@ -162,55 +158,60 @@
             <circle class="part" cx="74" cy="190" r="2.5"/>
             <circle class="part" cx="82" cy="190" r="2.5"/>
           </svg>
-          <span class="name">ThinkNode M5</span>
+          <span class="pill">ThinkNode M5</span>
         </div>
+        <h2>Step 1 · Device</h2>
+        <p>Connect the M5 with a USB data cable, so the app can find it.</p>
       </li>
 
       <li class="step">
-        <div class="label"><span class="number">2</span>Firmware</div>
-        <div class="body">
-          <span class="version" id="version">…</span>
-          <span class="badge" id="development" hidden>Development build</span>
-          <small>OpenCollar station</small>
+        <div class="card">
+          <span class="number">2</span>
+          <svg class="art icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            <path d="M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5"/>
+          </svg>
+          <span class="pill" id="version">…</span>
         </div>
+        <h2>Step 2 · Firmware</h2>
+        <p>The newest OpenCollar station firmware is selected.</p>
       </li>
 
       <li class="step">
-        <div class="label"><span class="number">3</span>Flash</div>
-        <div class="body">
+        <div class="card">
+          <span class="number">3</span>
+          <svg class="art icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z"/>
+          </svg>
           <esp-web-install-button manifest="manifest.json">
             <button slot="activate">Flash</button>
             <span slot="unsupported" class="unsupported">Open this page in Chrome or Edge on a computer.</span>
             <span slot="not-allowed" class="unsupported">Open this page over HTTPS or from localhost.</span>
           </esp-web-install-button>
-          <small>USB cable · Chrome or Edge</small>
         </div>
+        <h2>Step 3 · Flash</h2>
+        <p>Press Flash, pick the serial port of the M5 and wait until it is done.</p>
       </li>
     </ol>
-
-    <p class="note">
-      <strong>Replaces Meshtastic on the device.</strong>
-      <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5#flash-and-recovery">Back up first</a>.
-      <span id="development-note" hidden>This build is not yet validated on a ThinkNode M5.</span>
-    </p>
   </main>
 
   <footer>
-    <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5#flash-and-recovery">Help</a>
-    <a href="https://github.com/SmartParksOrg/smartparks-protect">Protect</a>
-    <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>
+    <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5">
+      <!-- The GitHub mark, from GitHub's Octicons (MIT). -->
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+      Source code
+    </a>
+    <span id="build">…</span>
   </footer>
 
   <script type="module">
-    // Show the version of the firmware this page installs.
+    // Show the version of the firmware this page installs, and which build the page is.
     const response = await fetch("manifest.json");
     if (!response.ok) throw new Error(`manifest.json: ${response.status}`);
-    const version = (await response.json()).version;
-    document.getElementById("version").textContent = version;
-    // A version with a suffix, such as 0.1.0-dev, is not a release.
-    const development = version.includes("-");
-    document.getElementById("development").hidden = !development;
-    document.getElementById("development-note").hidden = !development;
+    const manifest = await response.json();
+    document.getElementById("version").textContent = manifest.version;
+    document.getElementById("build").textContent =
+      "v" + manifest.version + (manifest.commit ? " · " + manifest.commit : "");
   </script>
 </body>
 </html>

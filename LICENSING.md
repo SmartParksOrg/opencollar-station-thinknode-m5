@@ -13,6 +13,7 @@ The files in `assets/brand/`, and the bitmaps made from them, are the logo of Sm
 | [ESP-IDF](https://github.com/espressif/esp-idf) v5.5.6 | SDK, FreeRTOS, drivers | Apache-2.0 | No, used at build time |
 | [Smart Parks Protect](https://github.com/SmartParksOrg/smartparks-protect) `shared/shared/station_files.py` | Parser for the line-format test | MIT | No, fetched by `tools/fetch_protect_parser.sh` at a pinned commit |
 | [ESP Web Tools](https://github.com/esphome/esp-web-tools) 10.5.2, with `esptool-js` and its other bundled dependencies | The installer in the web flasher | Apache-2.0 | No, fetched by `tools/build_flasher_site.py` at a pinned version and served with the flasher, with its licence file |
+| The GitHub mark, one SVG path from [Octicons](https://github.com/primer/octicons) | The source code link in the web flasher | MIT; the mark is GitHub's trademark | Yes, inline in `flasher/index.html` |
 
 Allowed when a milestone needs them, not used yet:
 
