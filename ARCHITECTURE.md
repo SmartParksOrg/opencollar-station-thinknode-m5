@@ -42,12 +42,13 @@ The station EUI is derived from the ESP32-S3 base MAC: `FF FE` is inserted in th
 | `components/radio` | SX1262 with a receive-only command set, the two profiles, the radio task | M2: continuous reception. Not run on a device yet |
 | `components/display` | E-paper (SSD1681). Shows the Smart Parks logo at start, from a low-priority task; a display error is logged and does not stop the station | Logo only. Status screen in M5. Not run on a device yet |
 | `components/frame_log` | Received frames kept in the `frames` partition until a host has taken them: an append-only log of checksummed records. The log itself is plain C and runs in the host tests on a simulated flash, power cuts included | Built; filled by the LP0 station (M4). Not run on a device yet |
+| `components/lp0_station` | What a station does in an LP0 visit: OFFER in its slot, ACCEPT with its channel, the switch, LINK_READY, DATA windows with reassembly, storage, receipts, FINISH. Plain C behind a small port; tested on the host against a simulated tracker | Logic built and tested; not yet joined to the radio |
 | `components/capture` | A frame and its metadata to a station line; the station EUI. The line writer is plain C and also runs in the host tests | M2 |
 | `components/transfer_serial` | Station lines out over USB serial and text commands in; later the framed command set of `protocol/serial.md` | M2 |
 
-`third_party/lp0_core` holds the portable LP0 library taken from the collar firmware: the codec, the crypto, the frame timing, the profile and the channel plan. It is compiled into the firmware and called by nothing; it has no access to the radio.
+`third_party/lp0_core` holds the portable LP0 library taken from the collar firmware: the codec, the crypto, the frame timing, the profile, the channel plan and the handover timing. It is compiled into the firmware and called by nothing; it has no access to the radio.
 
-Added later, as milestones need them: `lp0_station`, `gnss`, `timekeeping`, `input`, `battery`, `transfer_ble` and `ota`.
+Added later, as milestones need them: `gnss`, `timekeeping`, `input`, `battery`, `transfer_ble` and `ota`.
 
 Dependencies go one way: `radio` and `board` know nothing of `capture` or the transports, and `capture` knows nothing of the transports. `radio` gets its SPI host and pins from `board`; pin numbers are in `components/board/board_pins.h` only.
 

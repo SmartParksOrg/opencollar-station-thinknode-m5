@@ -25,7 +25,10 @@ Preparation that needs no device:
 | A tool that turns the station's serial output into a station file for Protect (for M3) | Done: `tools/capture_station_file.py` |
 | The LP0 core as a portable library: codec and crypto, without Zephyr, with host tests | Done, in `third_party/lp0_core`, from development version 6 (D28, D31) |
 | The LP0 core: frame timing, profile and channel plan | Done, in `third_party/lp0_core` (D33) |
-| The LP0 core: security and counters, which need the station's own storage | Open, part of M4 (D34) |
+| The LP0 core: handover timing and signal policy | Done (D37) |
+| The LP0 station's protocol logic, tested through whole visits against a simulated tracker | Done, in `components/lp0_station` (D38 to D40) |
+| The station joined to the radio: transmit in the radio driver, the cluster key and the transmit counter in flash, stored frames with their `lp0` object | Open |
+| The LP0 core: the command window on port 34 (`lp0_security`) | Open (D34, D39) |
 | The LP0 core synced to the released protocol version | Open, waits for the release |
 
 In M1 to M3 the radio does not transmit.
