@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Makes the 1-bit logo for the e-paper from a PNG.
+"""Makes a 1-bit picture for the e-paper from a PNG: the logo, or the screen font.
 
-Usage: make_logo_bitmap.py LOGO_PNG OUT_PBM
+Usage: make_logo_bitmap.py PNG OUT_PBM [--width 200] [--height 200]
 
 The PNG is a rendering of `assets/brand/logo-stacked.svg` at exactly 200 x 200 pixels, dark
 on white, 8 bits per channel and not interlaced. Any SVG renderer will do; see
@@ -89,9 +89,11 @@ def is_black(pixel: bytes, channels: int) -> bool:
     return on_white < 128
 
 
-def to_pbm(width: int, height: int, channels: int, rows: bytes) -> bytes:
-    if (width, height) != (WIDTH, HEIGHT):
-        raise ValueError(f"the PNG is {width} x {height}, not {WIDTH} x {HEIGHT}")
+def to_pbm(
+    width: int, height: int, channels: int, rows: bytes, *, expected: tuple[int, int] = (WIDTH, HEIGHT)
+) -> bytes:
+    if (width, height) != expected:
+        raise ValueError(f"the PNG is {width} x {height}, not {expected[0]} x {expected[1]}")
     bits = bytearray()
     for y in range(height):
         for x0 in range(0, width, 8):
@@ -108,8 +110,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("png", type=Path)
     parser.add_argument("pbm", type=Path)
+    parser.add_argument("--width", type=int, default=WIDTH)
+    parser.add_argument("--height", type=int, default=HEIGHT)
     args = parser.parse_args()
-    args.pbm.write_bytes(to_pbm(*read_png(args.png.read_bytes())))
+    args.pbm.write_bytes(to_pbm(*read_png(args.png.read_bytes()), expected=(args.width, args.height)))
     print(f"{args.pbm}: {args.pbm.stat().st_size} bytes")
     return 0
 
