@@ -47,6 +47,7 @@ The station EUI is derived from the ESP32-S3 base MAC: `FF FE` is inserted in th
 | `components/capture` | A frame and its metadata to a station line; the station EUI. The line writer is plain C and also runs in the host tests | M2 |
 | `components/control` | The station's commands: a line in, reply lines out, for any transport. The line format with its checksum is plain C and runs in the host tests | Built; USB serial uses it |
 | `components/timekeeping` | What time it is and where the station has it from: a host, the PCF8563 clock chip, GNSS. Also the station's position. Decoding the chip's registers and the GNSS sentences is plain C and runs in the host tests | Not run on a device yet |
+| `components/transfer_ble` | The same commands over Bluetooth LE: a serial-like service, started only on request, with pairing by a code on the screen | Not run on a device yet |
 | `components/transfer_serial` | Station lines out over USB serial and text commands in; later the framed command set of `protocol/serial.md` | M2 |
 
 `third_party/lp0_core` holds the portable LP0 library taken from the collar firmware: the codec, the crypto, the frame timing, the profile, the channel plan and the handover timing. It is compiled into the firmware and called by nothing; it has no access to the radio.
@@ -95,4 +96,4 @@ CI fails when the application image is larger than 90 % of 1536 KB.
 
 - **Device keys and LP1 session keys.** They stay on the server. A lost station gives away no tracker.
 - **Decoding.** The station never interprets a payload. Protect decodes, so a new firmware message needs no station update.
-- **A web app or a WiFi access point.** Not in the first release. The transports are USB serial first, then BLE.
+- **A web app or a WiFi access point.** Not in the first release. The transports are USB serial and Bluetooth LE.

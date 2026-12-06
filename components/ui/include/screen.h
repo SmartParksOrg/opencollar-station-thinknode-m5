@@ -46,6 +46,7 @@ typedef struct {
     const char *eui;          /**< sixteen hex digits */
     const char *version;
     bool may_transmit;        /**< the LP0 station variant */
+    bool bluetooth;           /**< Bluetooth is switched on */
 } screen_status_t;
 
 /**
@@ -53,6 +54,12 @@ typedef struct {
  * `picture` gets SCREEN_BYTES, rows from the top, 1 for black.
  */
 void screen_draw_status(const screen_status_t *status, const uint8_t *font, uint8_t *picture);
+
+/**
+ * Draw a screen of a few lines of text under the title, for a moment that needs a person:
+ * the pairing code. `lines` holds `count` texts of at most SCREEN_COLUMNS characters.
+ */
+void screen_draw_message(const char *const *lines, int count, const uint8_t *font, uint8_t *picture);
 
 #ifdef __cplusplus
 }

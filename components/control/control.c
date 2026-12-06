@@ -14,6 +14,8 @@
 #include "esp_heap_caps.h"
 #include "esp_system.h"
 #include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "sdkconfig.h"
 
 #include "board.h"
@@ -24,6 +26,7 @@
 #include "lp0_station.h"
 #include "radio.h"
 #include "timekeeping.h"
+#include "transfer_ble.h"
 #include "ui.h"
 
 #define PROTOCOL_VERSION    1
@@ -99,11 +102,11 @@ static void on_status(const context_t *context)
     respond(context,
             "ok mode=%s stored=%" PRIu32 " first_unacked=%" PRIu32 " next_seq=%" PRIu32
             " full=%d time=%lld time_source=%s uptime=%lld rx=%" PRIu32 " crc_errors=%" PRIu32 " dropped=%" PRIu32
-            " battery_mv=%u usb=%d gnss=%s lat=%s%ld.%07ld lon=%s%ld.%07ld fix_age=%lld",
+            " battery_mv=%u usb=%d ble=%d gnss=%s lat=%s%ld.%07ld lon=%s%ld.%07ld fix_age=%lld",
             lp0_active() ? "lp0_station" : radio_profile()->name, log.records, log.first_unacknowledged,
             log.next_sequence, log.free_bytes == 0, (long long)now, timekeeping_source_name(source),
             (long long)(esp_timer_get_time() / 1000000), radio.frames, radio.crc_errors, radio.dropped,
-            (unsigned)ui_battery_mv(), (int)ui_usb_power(), has_fix ? "fix" : "none", latitude < 0 ? "-" : "",
+            (unsigned)ui_battery_mv(), (int)ui_usb_power(), (int)transfer_ble_is_on(), has_fix ? "fix" : "none", latitude < 0 ? "-" : "",
             labs(latitude) / 10000000, labs(latitude) % 10000000, longitude < 0 ? "-" : "", labs(longitude) / 10000000,
             labs(longitude) % 10000000,
             (long long)(has_fix ? fix_age : -1));
@@ -229,13 +232,50 @@ static void on_lp0(const context_t *context, const char *arguments)
 }
 #endif
 
+static void on_ble(const context_t *context, const char *arguments)
+{
+    unsigned minutes = 10;
+    if (strcmp(arguments, "off") == 0) {
+        transfer_ble_off();
+        respond(context, "ok ble=0");
+    } else if (strcmp(arguments, "on") == 0 || (sscanf(arguments, "on %u", &minutes) == 1 && minutes > 0 && minutes <= 1440)) {
+        respond(context, transfer_ble_on(minutes) == ESP_OK ? "ok ble=1" : "err bluetooth");
+    } else {
+        respond(context, "err usage ble on [minutes] | ble off");
+    }
+}
+
 static void on_diag(const context_t *context)
 {
     respond(context, "ok heap_free=%u heap_min=%u reset_reason=%d", (unsigned)esp_get_free_heap_size(),
             (unsigned)esp_get_minimum_free_heap_size(), (int)esp_reset_reason());
 }
 
+static void handle_line(char *line, control_reply_t reply, void *arg);
+
 void control_handle_line(char *line, control_reply_t reply, void *arg)
+{
+    /* The cable and Bluetooth may both bring a line; one is carried out at a time. */
+    static SemaphoreHandle_t lock;
+    static portMUX_TYPE create = portMUX_INITIALIZER_UNLOCKED;
+    if (lock == NULL) {
+        SemaphoreHandle_t made = xSemaphoreCreateMutex();
+        portENTER_CRITICAL(&create);
+        if (lock == NULL) {
+            lock = made;
+            made = NULL;
+        }
+        portEXIT_CRITICAL(&create);
+        if (made != NULL) {
+            vSemaphoreDelete(made);
+        }
+    }
+    xSemaphoreTake(lock, portMAX_DELAY);
+    handle_line(line, reply, arg);
+    xSemaphoreGive(lock);
+}
+
+static void handle_line(char *line, control_reply_t reply, void *arg)
 {
     context_t context = {.reply = reply, .arg = arg};
     const int parsed = control_line_parse(line, &context.request);
@@ -266,6 +306,8 @@ void control_handle_line(char *line, control_reply_t reply, void *arg)
     } else if (strncmp(text, "ota ", 4) == 0) {
         static char reply_text[64];
         respond(&context, "%s", control_ota_command(text + 4, reply_text, sizeof(reply_text)));
+    } else if (strncmp(text, "ble ", 4) == 0) {
+        on_ble(&context, text + 4);
     } else if (strcmp(text, "diag") == 0) {
         on_diag(&context);
     } else {

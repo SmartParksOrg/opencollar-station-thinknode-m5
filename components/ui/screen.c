@@ -74,9 +74,22 @@ void screen_draw_status(const screen_status_t *status, const uint8_t *font, uint
         snprintf(text[8], sizeof(text[8]), "Time  not set");
     }
     snprintf(text[9], sizeof(text[9]), "%s", status->eui);
-    snprintf(text[10], sizeof(text[10]), "%-14.14s %s", status->version, status->may_transmit ? "RX+TX" : "RX");
+    snprintf(text[10], sizeof(text[10]), "%-11.11s%-3s%5s", status->version, status->bluetooth ? "BT" : "",
+             status->may_transmit ? "RX+TX" : "RX");
 
     for (int row = 0; row < SCREEN_ROWS; row++) {
         draw_text(picture, font, row, text[row], row == 0);
+    }
+}
+
+void screen_draw_message(const char *const *lines, int count, const uint8_t *font, uint8_t *picture)
+{
+    memset(picture, 0, SCREEN_BYTES);
+    draw_text(picture, font, 0, " OpenCollar station", true);
+    for (int row = 1; row < SCREEN_ROWS; row++) {
+        /* The lines start on the third row, with a row between them. */
+        const int index = (row - 2) / 2;
+        const bool used = row >= 2 && (row - 2) % 2 == 0 && index < count;
+        draw_text(picture, font, row, used ? lines[index] : "", false);
     }
 }

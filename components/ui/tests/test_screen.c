@@ -92,6 +92,23 @@ int main(int argc, char **argv)
     screen_draw_status(&status, font, other);
     CHECK(black_pixels(other, 8) > 20);
 
+    /* The pairing screen: the title, three lines with a row between them, nothing else. */
+    const char *const message[] = {"Bluetooth pairing", "Type this code:", "      123 456"};
+    screen_draw_message(message, 3, font, other);
+    CHECK(black_pixels(other, 0) > SCREEN_WIDTH * SCREEN_FONT_HEIGHT / 2);
+    CHECK(black_pixels(other, 2) > 20 && black_pixels(other, 4) > 20 && black_pixels(other, 6) > 20);
+    CHECK(black_pixels(other, 1) == 0 && black_pixels(other, 3) == 0 && black_pixels(other, 8) == 0);
+    /* Bluetooth switched on shows on the last row of the status and nowhere else. */
+    status = (screen_status_t){.mode = "LP1 monitor", .state = "listening", .time_source = "none",
+                               .eui = "012345FFFE6789AB", .version = "0.1.0-dev"};
+    screen_draw_status(&status, font, picture);
+    status.bluetooth = true;
+    screen_draw_status(&status, font, other);
+    for (int row = 0; row < SCREEN_ROWS; row++) {
+        const size_t offset = (size_t)row * SCREEN_FONT_HEIGHT * SCREEN_ROW_BYTES;
+        CHECK((memcmp(picture + offset, other + offset, SCREEN_FONT_HEIGHT * SCREEN_ROW_BYTES) == 0) == (row != 10));
+    }
+
     printf("%d checks, %d failures\n", s_checks, s_failures);
     return s_failures == 0 ? 0 : 1;
 }

@@ -19,14 +19,15 @@ Nothing in this firmware has run on a ThinkNode M5. Work through this list in or
 7. **Talk to it:** `python3 tools/station.py PORT info`, then `time`, then `status`. The status shows the battery voltage and, outdoors after a while, a GNSS fix.
 8. **Restart it** and ask `status` again: the time must still be there, from the clock chip.
 9. **Hear a tracker:** with a tracker nearby, station lines appear in the log. `radio set lp0` shows the tracker's DISCOVER frames on the discovery channel.
-10. **Update over the cable:** `python3 tools/station.py PORT update build/opencollar-station-thinknode-m5.bin`. The station restarts into the same version.
+10. **Bluetooth:** hold button A until the screen shows `BT`. Connect from a phone or computer to `OpenCollar xxxx`, type the code from the screen, and send `status` to the serial-like service.
+11. **Update over the cable:** `python3 tools/station.py PORT update build/opencollar-station-thinknode-m5.bin`. The station restarts into the same version.
 
 Only when all of this works, on a bench, with an antenna on the radio:
 
-11. **Build and flash the LP0 station variant** (the README has the command), or update to it with `tools/station.py PORT update build-lp0/opencollar-station-thinknode-m5.bin`. This firmware transmits.
-12. **Give it its key and place:** `python3 tools/station.py PORT send lp0 key <32 hex digits>` and `send lp0 place <id> <count>`, with the cluster key and station count of the test tracker. The station then starts in station mode.
-13. **Let a tracker offload.** The log shows the station's phases; the screen shows the frames saved.
-14. **Pull the frames:** `python3 tools/station.py PORT pull captures`, and upload the file to Protect on the dev server.
+12. **Build and flash the LP0 station variant** (the README has the command), or update to it with `tools/station.py PORT update build-lp0/opencollar-station-thinknode-m5.bin`. This firmware transmits.
+13. **Give it its key and place:** `python3 tools/station.py PORT send lp0 key <32 hex digits>` and `send lp0 place <id> <count>`, with the cluster key and station count of the test tracker. The station then starts in station mode.
+14. **Let a tracker offload.** Do it once with Bluetooth off and once with it on: the station's answers must stay in their slots. The log shows the station's phases; the screen shows the frames saved.
+15. **Pull the frames:** `python3 tools/station.py PORT pull captures`, and upload the file to Protect on the dev server.
 
 ## Facts
 
@@ -111,6 +112,7 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 | E-paper: the logo shows, upright and not mirrored, after one refresh | | | |
 | Clock chip answers; a time set by `time set` is still there after a restart | | | |
 | GNSS: receiver heard, at which speed; a fix outdoors; GPIO19 and 20 usable as a serial port | | | |
+| Bluetooth: visible after a long press, pairing with the code, `status` answered; an LP0 offload still works while it is on | | | |
 | Buttons: which is A (GPIO21) and which is B (GPIO14); pressed reads low | | | |
 | Battery voltage against a multimeter (divider 2); USB power sense | | | |
 | Status screen readable, 20 columns by 11 rows | | | |
