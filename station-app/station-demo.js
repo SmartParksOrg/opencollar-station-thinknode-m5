@@ -32,6 +32,8 @@ export class DemoStation {
     this.id = 0;
     this.count = this.provisioned ? 10 : 0;
     this.mode = this.provisioned ? "lp0_station" : "lp1_monitor";
+    // The collar firmware's default radio settings.
+    this.radio = { region: 1, bounds: 1, listen_hz: 869150000, answer_hz: 869150000, sf: 7, bw: 250, cr: 1, power: 22 };
     this.time = 0;
     // For the tests: lose this many replies, or damage the next one.
     this.loseReplies = 0;
@@ -112,9 +114,27 @@ export class DemoStation {
     }
     if (text === "lp0 get") {
       return [
-        `ok key=${this.key ?? "none"} id=${this.id} count=${this.count} region=EU868 hz=869150000 sf=7 bw=250 power=22 cycled=1 ` +
-          `active=${this.mode === "lp0_station" ? 1 : 0}`,
+        `ok key=${this.key ?? "none"} id=${this.id} count=${this.count} ` +
+          Object.entries(this.radio).map(([name, value]) => `${name}=${value}`).join(" ") +
+          ` cycled=1 active=${this.mode === "lp0_station" ? 1 : 0}`,
       ];
+    }
+    if (text.startsWith("lp0 set ")) {
+      // Checked as a whole, as the station does: a combination it cannot use changes nothing.
+      const wanted = { ...this.radio };
+      for (const pair of words.slice(2)) {
+        const [name, value] = pair.split("=");
+        if (!(name in wanted) || !/^-?\d+$/.test(value ?? "")) return ["err usage lp0 set region= bounds= listen_hz= answer_hz= sf= bw= cr= power="];
+        wanted[name] = Number(value);
+      }
+      const frequency = (hz) => hz >= 150000000 && hz <= 960000000;
+      const usable =
+        wanted.region >= 1 && wanted.region <= 13 && wanted.region !== 6 && frequency(wanted.listen_hz) && frequency(wanted.answer_hz) &&
+        wanted.sf >= 5 && wanted.sf <= 12 && [125, 250, 500].includes(wanted.bw) && wanted.cr >= 1 && wanted.cr <= 4 &&
+        wanted.power >= -9 && wanted.power <= 22;
+      if (!usable) return ["err refused"];
+      this.radio = wanted;
+      return ["ok"];
     }
     if (text.startsWith("lp0 key ")) {
       if (!/^[0-9a-fA-F]{32}$/.test(words[2] ?? "")) return ["err usage lp0 key <32 hex digits>"];
