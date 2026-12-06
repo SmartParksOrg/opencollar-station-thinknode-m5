@@ -10,6 +10,9 @@ dependencies.lock
 *.elf
 *.map
 
+# Captured station files hold real device data
+captures/
+
 # The assembled web flasher
 flasher-site/
 

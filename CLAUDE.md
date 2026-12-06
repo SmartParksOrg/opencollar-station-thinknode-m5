@@ -26,6 +26,7 @@ Out of scope until told otherwise: LP0 discovery replies and sessions on the air
 
 - Do not copy code from Meshtastic or GxEPD2 (GPL-3.0). Pin numbers are facts and may be used; write the board file yourself.
 - Code from `smartparks-opencollar-edge-fw` may be reused. For every file taken, record the source repository, branch, commit and path in `LICENSING.md`, and keep the file's origin in its header. Ask Tim which licence text the reused files carry once IRNAS has removed its notices; until then mark them "Smart Parks / IRNAS, notice removal agreed 2026-12-02".
+- Never take `AES-128_V10.c` or `Encrypt_V20.c` from the firmware's `lorawan_tools`: they are Ideetron's, under LGPL-3.0. Use the mbedTLS of ESP-IDF.
 - Never copy the firmware's `settings.json` defaults for keys or addresses, and never commit keys, real device addresses, EUIs of deployed devices, or captured field data. Test data is synthetic.
 - Never touch production systems. The Protect dev server is read-only for you.
 - The radio must not transmit in M1 to M3. Transmit is guarded by `CONFIG_STATION_RADIO_TX_ENABLE`, which is off. Do not turn it on, and do not add a transmit code path outside that guard.
@@ -40,6 +41,7 @@ Out of scope until told otherwise: LP0 discovery replies and sessions on the air
 - Commits, tags, pull requests and issues carry the human author only, from the local git configuration. An assistant is never author, committer or co-author. No `Co-Authored-By` trailers, no "generated with" lines, no session links (D10).
 - Install the hooks once per clone: `git config core.hooksPath .githooks`. Never bypass them with `--no-verify`.
 - Commit messages: a short imperative first line, a blank line, then why the change is needed.
+- A branch whose name ends in `-local` is never pushed; the `pre-push` hook refuses it. The LP0 core from the collar firmware lives on such a branch until Tim confirms its notice and licence (D29). Do not copy that code into a pull request, an issue or a public page.
 - Small logical commits. Ask Tim before pushing to `main`, opening a branch or opening a GitHub issue.
 
 ## Build and test

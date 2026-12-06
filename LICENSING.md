@@ -38,6 +38,8 @@ Rules for every file taken:
 - Keep the origin in the header of the file.
 - Until Tim has named the licence text these files carry, mark them "Smart Parks / IRNAS, notice removal agreed 2026-12-02".
 - Never copy the firmware's `settings.json` defaults for keys or addresses.
+- Do not take `lib/lorawan_tools/AES-128_V10.c` and `Encrypt_V20.c`. They are by Ideetron B.V. under LGPL-3.0, third-party code that the agreement does not cover. The station uses the mbedTLS of ESP-IDF for AES and CMAC.
+- Nothing from the firmware is published here before Tim has confirmed the notice and licence text of the files concerned (D29 in `docs/decisions.md`).
 
 ### Provenance of reused files
 

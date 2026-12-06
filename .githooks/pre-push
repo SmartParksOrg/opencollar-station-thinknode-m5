@@ -1,0 +1,14 @@
+#!/bin/sh
+# Refuses to push a branch whose name ends in "-local". Such a branch holds work that must
+# not be published yet, for example code whose licence is not settled (docs/decisions.md, D29).
+# Install once per clone: git config core.hooksPath .githooks
+status=0
+while read -r local_ref _ _ _; do
+    case "$local_ref" in
+    refs/heads/*-local)
+        echo "pre-push: refusing to push ${local_ref#refs/heads/}: branches ending in -local stay on this machine" >&2
+        status=1
+        ;;
+    esac
+done
+exit "$status"
