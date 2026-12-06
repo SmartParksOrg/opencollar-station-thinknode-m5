@@ -45,6 +45,21 @@ jobs:
           grep -qx 'CONFIG_STATION_RADIO_TX_ENABLE=y' build-lp0/sdkconfig
           python tools/check_image_size.py build-lp0/opencollar-station-thinknode-m5.bin partitions.csv
 
+      - name: Collect the firmware of both variants
+        shell: bash
+        run: |
+          mkdir -p firmware/receive-only firmware/lp0-station
+          cp build/opencollar-station-thinknode-m5.bin build/bootloader/bootloader.bin \
+            build/partition_table/partition-table.bin build/ota_data_initial.bin firmware/receive-only/
+          cp build-lp0/opencollar-station-thinknode-m5.bin build-lp0/bootloader/bootloader.bin \
+            build-lp0/partition_table/partition-table.bin build-lp0/ota_data_initial.bin firmware/lp0-station/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: firmware
+          if-no-files-found: error
+
       - name: Assemble the web flasher
         shell: bash
         run: |

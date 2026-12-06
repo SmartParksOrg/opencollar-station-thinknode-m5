@@ -30,7 +30,9 @@ Until Secure Boot and flash encryption are in place, treat the flash of a statio
 
 ## Planned hardening
 
-Secure Boot, flash encryption and signed OTA with rollback are planned for M7 and are not active now. The partition table already reserves `nvs_keys` for it.
+Firmware update over the cable exists, with a size and SHA-256 check and rollback to the previous firmware. The image is not signed: whoever holds the cable can install any firmware of this project.
+
+Signed images, Secure Boot and flash encryption are not active. They need a signing key kept outside this repository and burn eFuses that cannot be undone (D52 in `docs/decisions.md`). The partition table already reserves `nvs_keys` for it.
 
 ## Secrets
 

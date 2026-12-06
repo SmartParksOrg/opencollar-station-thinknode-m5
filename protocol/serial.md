@@ -77,9 +77,21 @@ Frames received passively are printed live and not stored. Stored frames are tho
 
 Once a minute the station logs its counters: frames, CRC errors, header errors and frames dropped because the host did not keep up.
 
+### Firmware update
+
+| Command | Reply | Meaning |
+| --- | --- | --- |
+| `ota begin <bytes> <sha256>` | `ok written=0 chunk=384` | Start an update with the size of the application image and its SHA-256 as 64 hex digits. Erases the unused application slot, which takes some seconds |
+| `ota data <offset> <base64>` | `ok written=` | The next piece, at most `chunk` bytes, at the offset the station has reached. A piece sent again after a lost reply is answered `ok` and not written twice |
+| `ota end` | `ok restarting` | The station checks the size, the SHA-256, that the image is a whole application of this project, then restarts into it |
+| `ota abort` | `ok` | Drop an update that was started |
+
+The running firmware is never overwritten: the image goes into the other slot. A new firmware that does not get through its start is replaced by the previous one at the next start. The image is the application of a build, `build/opencollar-station-thinknode-m5.bin`; `tools/station.py update` sends it.
+
+The image is not signed yet. Whoever holds the cable can install any firmware of this project, as they could with the flasher. Signed images come with Secure Boot.
+
 ## Still to come
 
 | Command | Purpose |
 | --- | --- |
 | `live on`, `live off` | Switch the live printing of passive frames |
-| `ota` | Firmware update over the same protocol (M7) |
