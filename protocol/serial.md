@@ -55,7 +55,8 @@ Only in the LP0 station variant (see the README):
 
 | Command | Reply | Meaning |
 | --- | --- | --- |
-| `lp0 get` | `ok key= id= count= region= hz= sf= bw= power= cycled= active=` | What the station is set to: the cluster master key as 32 hex digits or `none`, its id and the number of stations, the discovery channel and its PHY, the transmit power in dBm, whether the radio sleeps between listens, and whether the station mode is on |
+| `lp0 get` | `ok key= id= count= region= bounds= listen_hz= answer_hz= sf= bw= cr= power= cycled= active=` | What the station is set to: the cluster master key as 32 hex digits or `none`; its id and the number of reply slots; the radio settings of `lp0 set`; whether the radio sleeps between listens; and whether the station mode is on |
+| `lp0 set name=value ...` | `ok`, or `err refused` | Change radio settings; those not named stay. `region` is the Semtech modem's region number (1 is EU868); `bounds` is 1 for offload channels inside the region's band, 0 for 863 to 923 MHz; `listen_hz` is where the station hears a DISCOVER and `answer_hz` where it answers; `sf` 5 to 12; `bw` 125, 250 or 500; `cr` 1 to 4 for 4/5 to 4/8; `power` -9 to 22 dBm. The station checks the settings as a whole with the LP0 channel plan and timing; a combination the protocol cannot use is refused and nothing changes. A station in station mode starts again with the new settings |
 | `lp0 key <32 hex digits>` | `ok` | Store the cluster master key. It never goes to the station's log |
 | `lp0 place <id> <count>` | `ok` | This station's id and the number of reply slots, by default 0 and 10 as in the collar firmware. The id is the slot in which the station answers a tracker: stations near each other need different ids, below the count. The count must be the same on every tracker and station |
 | `lp0 start`, `radio set station` | `ok mode=lp0_station` | Start the station mode. A station that has its key and place starts in it by itself |

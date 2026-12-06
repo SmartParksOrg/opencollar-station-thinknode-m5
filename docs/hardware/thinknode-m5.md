@@ -112,6 +112,7 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 | E-paper: the logo shows, upright and not mirrored, after one refresh | | | |
 | Clock chip answers; a time set by `time set` is still there after a restart | | | |
 | GNSS: receiver heard, at which speed; a fix outdoors; GPIO19 and 20 usable as a serial port | | | |
+| Radio settings changed with `lp0 set` survive a restart; a station on another setting than the tracker hears nothing, back on the same it does | | | |
 | LP0 station hears every DISCOVER of a tracker with the radio sleeping between listens (count against the tracker's own log); if not, build with `CONFIG_STATION_LP0_CYCLED_LISTEN` off and note the difference | | | |
 | Current of the station: waiting for a tracker, in a visit, with GNSS asleep | | | |
 | Bluetooth: visible after a long press, pairing with the code, `status` answered; an LP0 offload still works while it is on | | | |

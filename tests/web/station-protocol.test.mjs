@@ -114,5 +114,20 @@ test("the demo station starts as a station in use: with key and place, in LP0 st
   assert.equal((await station.ok("status")).mode, "lp0_station");
   const settings = await station.ok("lp0 get");
   assert.match(settings.key, /^[0-9A-F]{32}$/);
-  assert.deepEqual([settings.count, settings.region, settings.hz, settings.sf, settings.bw, settings.power], ["10", "EU868", "869150000", "7", "250", "22"]);
+  assert.deepEqual(
+    [settings.count, settings.region, settings.listen_hz, settings.answer_hz, settings.sf, settings.bw, settings.cr, settings.power],
+    ["10", "1", "869150000", "869150000", "7", "250", "1", "22"],
+  );
+});
+
+test("radio settings are changed together, and a combination that cannot work changes nothing", async () => {
+  const station = new Station(new DemoStation(), { timeoutMs: 20 });
+  await station.ok("lp0 set sf=9 bw=125 power=14");
+  let settings = await station.ok("lp0 get");
+  assert.deepEqual([settings.sf, settings.bw, settings.power, settings.listen_hz], ["9", "125", "14", "869150000"]);
+  await assert.rejects(station.ok("lp0 set sf=10 bw=300"), /refused/);
+  await assert.rejects(station.ok("lp0 set power=30"), /refused/);
+  await assert.rejects(station.ok("lp0 set colour=3"), /usage/);
+  settings = await station.ok("lp0 get");
+  assert.deepEqual([settings.sf, settings.bw, settings.power], ["9", "125", "14"]);
 });

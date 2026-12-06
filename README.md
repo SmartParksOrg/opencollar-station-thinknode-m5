@@ -87,7 +87,7 @@ idf.py -B build-lp0 -D SDKCONFIG=build-lp0/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkc
 
 It transmits inside the LP0 protocol only, never on LP1. The station app offers it as a second choice, marked as a test firmware: it has not run on a device and has not been tried against a real tracker.
 
-It sends at 22 dBm, as the collar firmware does. That is above the 25 mW most sub-bands between 863 and 870 MHz allow in Europe. `CONFIG_STATION_LP0_TX_POWER_DBM` sets another value; whoever deploys a station is responsible for the rules of the place.
+Its radio settings are those of the collar firmware by default (EU868, 869.15 MHz, SF7 at 250 kHz) and can be changed on the station, with the Manage page or `lp0 set`; they must match the trackers. By default it sends at 22 dBm, as the collar firmware does. That is above the 25 mW most sub-bands between 863 and 870 MHz allow in Europe: whoever deploys a station sets the power the place allows.
 
 ## Supported hardware
 

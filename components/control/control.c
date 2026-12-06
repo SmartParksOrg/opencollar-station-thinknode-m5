@@ -235,9 +235,54 @@ static void on_lp0(const context_t *context, const char *arguments)
         for (int i = 0; settings.has_key && i < 16; i++) {
             snprintf(key + 2 * i, 3, "%02X", settings.key[i]);
         }
-        respond(context, "ok key=%s id=%u count=%u region=EU868 hz=%" PRIu32 " sf=%u bw=%u power=%d cycled=%d active=%d", key,
-                settings.id, settings.count, settings.discovery_hz, settings.spreading_factor, settings.bandwidth_khz,
-                (int)settings.power_dbm, (int)settings.cycled_listen, (int)lp0_station_active());
+        respond(context,
+                "ok key=%s id=%u count=%u region=%u bounds=%d listen_hz=%" PRIu32 " answer_hz=%" PRIu32
+                " sf=%u bw=%u cr=%u power=%d cycled=%d active=%d",
+                key, settings.id, settings.count, settings.radio.region, (int)settings.radio.region_bounds,
+                settings.radio.listen_hz, settings.radio.answer_hz, settings.radio.spreading_factor,
+                settings.radio.bandwidth_khz, settings.radio.coding_rate, (int)settings.radio.power_dbm,
+                (int)settings.cycled_listen, (int)lp0_station_active());
+    } else if (strncmp(arguments, "set ", 4) == 0) {
+        /* "lp0 set name=value ...": the radio settings named are changed, the others stay. */
+        lp0_station_settings_t settings;
+        lp0_station_get_settings(&settings);
+        lp0_station_radio_t radio = settings.radio;
+        char copy[160];
+        snprintf(copy, sizeof(copy), "%s", arguments + 4);
+        bool understood = true;
+        for (char *token = strtok(copy, " "); token != NULL && understood; token = strtok(NULL, " ")) {
+            char *equals = strchr(token, '=');
+            if (equals == NULL) {
+                understood = false;
+                break;
+            }
+            *equals = '\0';
+            const long value = strtol(equals + 1, NULL, 10);
+            if (strcmp(token, "region") == 0) {
+                radio.region = (uint8_t)value;
+            } else if (strcmp(token, "bounds") == 0) {
+                radio.region_bounds = value != 0;
+            } else if (strcmp(token, "listen_hz") == 0) {
+                radio.listen_hz = (uint32_t)value;
+            } else if (strcmp(token, "answer_hz") == 0) {
+                radio.answer_hz = (uint32_t)value;
+            } else if (strcmp(token, "sf") == 0) {
+                radio.spreading_factor = (uint8_t)value;
+            } else if (strcmp(token, "bw") == 0) {
+                radio.bandwidth_khz = (uint16_t)value;
+            } else if (strcmp(token, "cr") == 0) {
+                radio.coding_rate = (uint8_t)value;
+            } else if (strcmp(token, "power") == 0) {
+                radio.power_dbm = (int8_t)value;
+            } else {
+                understood = false;
+            }
+        }
+        if (!understood) {
+            respond(context, "err usage lp0 set region= bounds= listen_hz= answer_hz= sf= bw= cr= power=");
+        } else {
+            respond(context, lp0_station_set_radio(&radio) == ESP_OK ? "ok" : "err refused");
+        }
     } else if (sscanf(arguments, "place %u %u", &id, &count) == 2) {
         respond(context, count > 0 && count <= 255 && id < count && lp0_station_set_place((uint8_t)id, (uint8_t)count) == ESP_OK
                              ? "ok"
@@ -248,7 +293,7 @@ static void on_lp0(const context_t *context, const char *arguments)
         lp0_station_end();
         respond(context, radio_set_profile(RADIO_PROFILE_LP1_MONITOR) == ESP_OK ? "ok mode=lp1_monitor" : "err radio");
     } else {
-        respond(context, "err usage lp0 get | lp0 key <32 hex digits> | lp0 place <id> <count> | lp0 start | lp0 stop");
+        respond(context, "err usage lp0 get | lp0 key <32 hex digits> | lp0 place <id> <count> | lp0 set name=value ... | lp0 start | lp0 stop");
     }
 }
 #endif

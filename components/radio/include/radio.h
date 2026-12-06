@@ -100,9 +100,12 @@ esp_err_t radio_listen(const radio_profile_t *setting);
 esp_err_t radio_listen_cycled(const radio_profile_t *setting, uint16_t listen_ms, uint16_t sleep_ms);
 
 #if CONFIG_STATION_RADIO_TX_ENABLE
+/** The power of the next transmissions, in dBm, from -9 to 22. Starts at CONFIG_STATION_LP0_TX_POWER_DBM. */
+esp_err_t radio_set_tx_power(int8_t power_dbm);
+
 /**
  * Send one frame at `at_uptime_us` on the clock of esp_timer_get_time(), with the power of
- * CONFIG_STATION_LP0_TX_POWER_DBM. Reception stops for it. The result comes through
+ * radio_set_tx_power(). Reception stops for it. The result comes through
  * radio_receive() as RADIO_EVENT_TX_DONE or RADIO_EVENT_TX_FAILED; after it the radio is in
  * standby until the next radio_listen().
  *
