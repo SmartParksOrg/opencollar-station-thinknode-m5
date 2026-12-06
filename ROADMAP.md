@@ -20,6 +20,17 @@ M4 waits for the released LP0 protocol version (decision D5), not for a licence.
 
 In M1 to M3 the radio does not transmit.
 
+## Web flasher
+
+Beside the milestones: a web page that installs the firmware from the browser (`flasher/`, D16 to D18).
+
+| Step | State |
+| --- | --- |
+| The page and its build, assembled in CI | Done |
+| One install on unit B through the page, after the backup and restore of M1 are proven: the port is found, the board enters its bootloader by itself, the firmware boots | Open |
+| An update without erase keeps `nvs`, `cfg` and `frames` | Open, needs M5 to mean something |
+| Published on GitHub Pages with the first release | Open, Tim decides when |
+
 ## Comparative tests with the two units
 
 After M2: fixed channel against CAD scanning; SF9 against the fleet's actual settings; BLE against USB transfer; reception during transfer against reception alone; a range walk with one unit as reference. Each produces a number, not an impression.

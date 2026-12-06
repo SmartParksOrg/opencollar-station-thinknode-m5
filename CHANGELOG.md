@@ -10,4 +10,5 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - The compile-time option `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. A build with the option on stops with an error, because the tree has no transmit code.
 - The documents: architecture, roadmap, decisions, licensing with a provenance table, the security policy, the hardware facts of the ThinkNode M5, the station line format and the serial protocol.
 - Host tests that parse synthetic station lines with the parser of Smart Parks Protect, pinned by commit.
+- A web flasher in `flasher/`: a page that installs the firmware on a ThinkNode M5 from Chrome or Edge over USB, built on ESP Web Tools. `tools/build_flasher_site.py` assembles it from a build; CI keeps it as an artifact. Not published yet.
 - CI: the firmware build in the pinned ESP-IDF container, the transmit option check, the image size gate at 90 % of the application partition, and the host tests.

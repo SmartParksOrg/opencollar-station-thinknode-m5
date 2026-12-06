@@ -28,7 +28,8 @@ Out of scope until told otherwise: LP0 discovery replies and sessions on the air
 - All code, comments, docs and issues in English.
 - Record every design decision in `docs/decisions.md` with date and reason.
 - The two devices: unit A stays on original firmware until the backup and restore procedure is proven on unit B.
-- Dependencies: ESP-IDF, and for the SX1262 Semtech `sx126x_driver` with an own HAL or RadioLib. Anything else: ask first and add it to `LICENSING.md`.
+- Dependencies: ESP-IDF, for the SX1262 Semtech `sx126x_driver` with an own HAL or RadioLib, and ESP Web Tools for the web flasher. Anything else: ask first and add it to `LICENSING.md`.
+- The web flasher is not published before Tim says so (D18).
 
 ## Git
 
@@ -51,6 +52,10 @@ python3 tools/check_image_size.py build/opencollar-station-thinknode-m5.bin part
 # Host tests, Python 3.11 or newer, no packages
 tools/fetch_protect_parser.sh
 python3 -m unittest discover -s tests/host -v
+
+# Web flasher, served on localhost for Chrome or Edge
+python3 tools/build_flasher_site.py build flasher-site
+python3 -m http.server 8000 --bind 127.0.0.1 --directory flasher-site
 
 # Flash and monitor, unit B only until the restore is proven
 idf.py -p /dev/ttyUSB0 flash monitor
