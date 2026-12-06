@@ -10,6 +10,62 @@ Open-source firmware that turns an [Elecrow ThinkNode M5](https://www.elecrow.co
 - **Passive LP1 monitor (secondary mode).** Receive-only LoRaWAN listening on one channel and one spreading factor, for proximity: DevAddr, RSSI and SNR. No join, no ACK, no downlink, ever.
 - **One file contract.** Every received frame is exported as a Semtech `rxpk` JSON line that [Smart Parks Protect](https://github.com/SmartParksOrg/smartparks-protect) parses without change. [Protect Go](https://github.com/SmartParksOrg/smartparks-protect-go) and Protect then work as they do for the SD card of an offload station. The format is in `protocol/station-line.md`.
 
+## Where the station fits
+
+An OpenCollar tracker has two ways to get its data out. **LP1** is ordinary LoRaWAN: the tracker sends uplinks to a gateway when one is in range. **LP0** is the offload protocol: the tracker keeps everything in its flash log, and when it finds a station nearby it hands the log over. Both ways end in Smart Parks Protect, which holds the keys and does all decoding.
+
+The ThinkNode M5 with this firmware is a station you carry in your hand. It does the same work as a fixed RangerEdge station, without an SD card: Protect Go reads it over the USB cable.
+
+```mermaid
+flowchart LR
+    T["OpenCollar tracker<br/>(collar, ear tag)"]
+
+    subgraph fixed["Fixed infrastructure"]
+        GW["LoRaWAN gateway"]
+        NS["LoRaWAN network server"]
+        RE["RangerEdge station<br/>(SD card)"]
+    end
+
+    subgraph repo["This repository"]
+        M5["ThinkNode M5 station<br/>handheld"]
+    end
+
+    GO["Protect Go<br/>laptop in the field,<br/>works offline"]
+    P["Smart Parks Protect<br/>server: keys, decoding,<br/>map, rules"]
+
+    T -- "LP1: LoRaWAN uplinks" --> GW
+    GW --> NS
+    NS --> P
+    T -- "LP0: flash log offload" --> RE
+    T -- "LP0: flash log offload" --> M5
+    T -. "LP1: heard passively,<br/>receive only" .-> M5
+    RE -- "station files<br/>on the SD card" --> GO
+    M5 -- "station lines over<br/>USB serial, later BLE" --> GO
+    GO -- "upload of<br/>station files" --> P
+```
+
+| Part | What it does | Where it lives |
+| --- | --- | --- |
+| OpenCollar tracker | Collects positions and sensor data, encrypts every frame with its own keys, sends over LP1 and offloads over LP0 | OpenCollar Edge firmware, not here |
+| LoRaWAN gateway and network server | The live path for LP1 uplinks | Existing infrastructure, not here |
+| RangerEdge station | Fixed LP0 offload station that writes station files to an SD card | Not here |
+| **ThinkNode M5 station** | Handheld LP0 offload station, and a passive listener for LP1 uplinks nearby. Keeps every frame encrypted and unchanged | **This repository** |
+| Protect Go | Reads a station or an SD card in the field, shows the result on an offline map, uploads to Protect later | [smartparks-protect-go](https://github.com/SmartParksOrg/smartparks-protect-go) |
+| Smart Parks Protect | Verifies, decrypts and decodes the frames, links them to animals, shows maps, runs rules | [smartparks-protect](https://github.com/SmartParksOrg/smartparks-protect) |
+
+A station file can also be uploaded to Protect by hand, without Protect Go.
+
+### What this repository builds
+
+| Piece | Purpose | State |
+| --- | --- | --- |
+| Station firmware (`main/`, `components/`) | Runs on the ThinkNode M5: board support, the SX1262 radio, turning a received frame into a station line, sending lines to the host | M1 bring-up. Passive reception comes in M2, LP0 offload in M4 |
+| Station line format (`protocol/station-line.md`) | The contract with Protect: one JSON line per frame, parsed by Protect's own parser without change | Defined, tested in CI against Protect's parser |
+| Serial protocol (`protocol/serial.md`) | How Protect Go reads a station over USB | Plain lines defined for M2; the command set comes later |
+| Web flasher (`flasher/`) | Puts the firmware on a ThinkNode M5 from the browser | Built, not published yet |
+
+The station is a carrier and nothing more. It holds no tracker keys and cannot read what it carries, so a lost station gives away no animal's data. `ARCHITECTURE.md` describes the inside of the firmware.
+
 ## The radio does not transmit
 
 In milestones M1 to M3 the station only receives. This is enforced at build time: the option `CONFIG_STATION_RADIO_TX_ENABLE` is off by default, there is no transmit code in the tree, and a build with the option on stops with an error. CI checks that the option is off in the built image.
