@@ -80,15 +80,28 @@
     button:hover:not(:disabled) { filter: brightness(1.08); }
     button:active:not(:disabled) { transform: translateY(1px); }
     button:disabled { opacity: 0.45; cursor: default; }
-    button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--brand-green-light); outline-offset: 2px; }
+    button:focus-visible { outline: 3px solid var(--brand-green-light); outline-offset: 2px; }
 
     input, select {
-      height: var(--control); padding: 0 0.75rem; border-radius: 0.65rem; border: 1px solid var(--border);
-      font: inherit; color: var(--foreground); background: var(--background);
+      width: 100%; height: var(--control); padding: 0 0.75rem; border-radius: 0.65rem; border: 1px solid var(--border);
+      font: inherit; color: var(--foreground); background-color: var(--background);
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
-    input.key { flex: 1; min-width: 12rem; font-family: ui-monospace, monospace; }
-    input.small { width: 5rem; }
-    input.medium { width: 8.5rem; }
+    /* A field in use gets a quiet edge, and loses it as soon as it is left. */
+    input:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
+    /* A choice looks like the other fields, with one arrow of our own. */
+    select {
+      appearance: none; padding-right: 2.2rem; text-overflow: ellipsis; cursor: pointer;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%237c8a82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 0.8rem center; background-size: 0.7rem;
+    }
+    /* Settings that belong together: an even grid of fields, with their button under them. */
+    .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.8rem 0.9rem; }
+    .fields + .row, .field + .fields, .fields + .fields { margin-top: 0.9rem; }
+    .with-unit { position: relative; }
+    .with-unit input { padding-right: 3.2rem; }
+    .with-unit span { position: absolute; right: 0.8rem; top: 50%; translate: 0 -50%; font-size: 0.85rem; color: var(--muted-foreground); pointer-events: none; }
+    input.key { flex: 1; width: auto; min-width: 12rem; font-family: ui-monospace, monospace; letter-spacing: 0.02em; }
     .field { display: flex; flex-direction: column; gap: 0.25rem; }
     .field label { font-size: 0.8rem; color: var(--muted-foreground); }
 
@@ -101,6 +114,7 @@
     dt { font-size: 0.8rem; color: var(--muted-foreground); }
     dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
     dd a { color: var(--blue); text-underline-offset: 0.15em; }
+    dd .icon { width: 1rem; height: 1rem; margin-right: 0.3rem; vertical-align: -0.15em; color: var(--primary); stroke-width: 2.4; }
     .message { margin-bottom: 1rem; padding: 0.6rem 0.9rem; border-radius: 0.65rem; background: var(--warning-surface); color: var(--warning); }
 
     /* The connected station: a bar that stays at the top while the page scrolls. */
@@ -175,8 +189,7 @@
       .card { padding: 1rem; }
       dl { grid-template-columns: 1fr 1fr; gap: 0.7rem 0.9rem; }
       .row > button:not(.square) { flex: 1 1 8rem; }
-      .row > .field { flex: 1 1 40%; min-width: 0; } /* two to a row */
-      input.small, input.medium, select { width: 100%; }
+      .fields { grid-template-columns: 1fr 1fr; } /* two to a row */
       input.key { flex: 1 1 100%; min-width: 0; }
       .segments { display: flex; }
       .segments button { flex: 1; min-width: 0; padding: 0 0.25rem; font-size: 0.9rem; }
@@ -184,6 +197,19 @@
       .device .chip span { display: none; } /* the icon alone says how it is connected */
       .device .chip { padding: 0.4rem; }
       #device-battery { display: none; }
+    }
+    /* A phone on its side: wide, with little height. The header shrinks and the bar stays thin. */
+    @media (max-height: 30rem) and (orientation: landscape) {
+      header.wrap { padding-top: 0.75rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem 1rem; }
+      .logo img { height: 2.75rem; }
+      h1 { margin: 0; font-size: 1.3rem; }
+      .tabs { margin-top: 0; }
+      .lead { display: none; }
+      header.wrap::after { content: ""; flex-basis: 100%; height: 0; order: 1; }
+      .rule { order: 2; margin: 0.1rem auto 0.9rem; }
+      .device { top: 0.3rem; padding: 0.35rem 0.5rem 0.35rem 0.7rem; }
+      .device .picture { height: 2rem; }
+      .device button.square { width: 2.3rem; height: 2.3rem; }
     }
     footer { padding: 1.5rem 0 2rem; text-align: center; font-size: 0.85rem; color: var(--muted-foreground); }
     footer a { display: inline-flex; align-items: center; gap: 0.4rem; color: inherit; text-decoration: none; }
@@ -266,9 +292,6 @@
           <button id="refresh" class="quiet square" aria-label="Refresh" title="Refresh"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg></button>
         </header>
         <dl id="status"></dl>
-        <div class="row">
-          <button id="set-time" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>Set time</button>
-        </div>
       </section>
 
       <section class="card">
@@ -306,21 +329,23 @@
             <button id="save-key"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
           </div>
         </div>
-        <div class="row">
+        <div class="fields">
           <div class="field">
             <label for="place-id">Station id</label>
-            <input class="small" id="place-id" type="number" min="0" max="254">
+            <input id="place-id" type="number" inputmode="numeric" min="0" max="254">
           </div>
           <div class="field">
             <label for="place-count">Reply slots</label>
-            <input class="small" id="place-count" type="number" min="1" max="255">
+            <input id="place-count" type="number" inputmode="numeric" min="1" max="255">
           </div>
+        </div>
+        <div class="row">
           <button id="save-place"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
         </div>
         <p class="hint">Stations near each other need different ids.</p>
 
         <hr class="split">
-        <div class="row">
+        <div class="fields">
           <div class="field">
             <label for="radio-region">Region</label>
             <select id="radio-region">
@@ -333,22 +358,18 @@
           <div class="field">
             <label for="radio-bounds">Offload channels</label>
             <select id="radio-bounds">
-              <option value="1">In the region's band</option>
-              <option value="0">863 to 923 MHz</option>
+              <option value="1">Region band</option>
+              <option value="0">863–923 MHz</option>
             </select>
           </div>
-        </div>
-        <div class="row">
           <div class="field">
-            <label for="radio-listen">Listens on (MHz)</label>
-            <input class="medium" id="radio-listen" type="number" step="0.001" min="150" max="960">
+            <label for="radio-listen">Listens on</label>
+            <div class="with-unit"><input id="radio-listen" type="number" inputmode="decimal" step="0.001" min="150" max="960"><span>MHz</span></div>
           </div>
           <div class="field">
-            <label for="radio-answer">Answers on (MHz)</label>
-            <input class="medium" id="radio-answer" type="number" step="0.001" min="150" max="960">
+            <label for="radio-answer">Answers on</label>
+            <div class="with-unit"><input id="radio-answer" type="number" inputmode="decimal" step="0.001" min="150" max="960"><span>MHz</span></div>
           </div>
-        </div>
-        <div class="row">
           <div class="field">
             <label for="radio-sf">Spreading factor</label>
             <select id="radio-sf">
@@ -365,9 +386,11 @@
             <select id="radio-cr"><option value="1">4/5</option><option value="2">4/6</option><option value="3">4/7</option><option value="4">4/8</option></select>
           </div>
           <div class="field">
-            <label for="radio-power">Power (dBm)</label>
-            <input class="small" id="radio-power" type="number" min="-9" max="22">
+            <label for="radio-power">Power</label>
+            <div class="with-unit"><input id="radio-power" type="number" inputmode="numeric" min="-9" max="22"><span>dBm</span></div>
           </div>
+        </div>
+        <div class="row">
           <button id="save-radio"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
         </div>
         <p class="hint">Must match the trackers, except the power.</p>
@@ -395,6 +418,7 @@
     let reading = false;
     const FOLLOW_MS = 4000;
     const FRAMES_HINT = "Clear the station only when you have the file.";
+    const TIME_TOLERANCE_S = 3;
 
     const say = (text) => {
       $("message").textContent = text;
@@ -435,7 +459,7 @@
     const MODES = { lp1_monitor: "LP1 monitor", lp0_discovery: "LP0 listen", lp0_station: "LP0 station" };
     const LINKS = { USB: "#i-usb", Bluetooth: "#i-bluetooth", demo: "#i-play" };
     const LABELS = {
-      stored: "Frames stored", rx: "Frames heard", time_source: "Time from", gnss: "GNSS", position: "Position",
+      stored: "Frames stored", rx: "Frames heard", clock: "Time", gnss: "GNSS", position: "Position",
       battery: "Battery", usb: "USB power", fw: "Firmware", build: "Build", eui: "Station EUI",
     };
 
@@ -471,8 +495,17 @@
       const battery = Number(values.battery_mv);
       shown.battery = battery > 0 ? (battery / 1000).toFixed(2) + " V" : "not measured";
       if (shown.build) shown.build = shown.build === "lp0_station" ? "LP0 station" : "receive only";
-      if (shown.time_source === "none") shown.time_source = "not set";
+      // The station's clock against this device's: in step, or how far off, and where it has its time from.
+      const off = Math.abs(Number(values.time) - Date.now() / 1000);
+      const inStep = values.time_source !== "none" && off <= TIME_TOLERANCE_S;
+      const from = { host: "app", rtc: "clock chip", gnss: "GNSS" }[values.time_source];
+      shown.clock = values.time_source === "none" ? "not set" : inStep ? `in step · ${from}` : `${Math.round(off)} s off · ${from}`;
       pairs($("status"), Object.fromEntries(Object.keys(LABELS).filter((key) => key in shown).map((key) => [LABELS[key], shown[key]])));
+      // A clock that is in step gets a check mark.
+      const clock = [...$("status").children].find((cell) => cell.firstChild.textContent === LABELS.clock)?.lastChild;
+      if (clock && inStep) {
+        clock.insertAdjacentHTML("afterbegin", '<svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>');
+      }
       // A known position opens on a map.
       const position = [...$("status").children].find((cell) => cell.firstChild.textContent === LABELS.position)?.lastChild;
       if (position && hasPosition) {
@@ -538,7 +571,18 @@
     // `settings: false` leaves the LP0 fields alone: someone may be typing in them.
     const refresh = async ({ settings = true } = {}) => {
       const info = await station.ok("info");
-      const status = await station.ok("status");
+      let status = await station.ok("status");
+      // The app keeps the station's clock in step by itself. A station that has its time from
+      // GNSS or its clock chip knows better, and refuses.
+      const off = Math.abs(Number(status.time) - Date.now() / 1000);
+      if (["none", "host"].includes(status.time_source) && (status.time_source === "none" || off > TIME_TOLERANCE_S)) {
+        try {
+          await station.ok(`time set ${Math.floor(Date.now() / 1000)}`);
+          status = await station.ok("status");
+        } catch {
+          // not taken: the status says what the clock is
+        }
+      }
       show({ ...info, ...status });
       const isStation = info.build === "lp0_station";
       $("lp0").hidden = !isStation;
@@ -598,11 +642,13 @@
     $("connect-ble").addEventListener("click", guard(async () => connected(await connectBluetooth())));
     $("disconnect").addEventListener("click", guard(() => transport.close()));
     $("refresh").addEventListener("click", guard(() => refresh()));
-    $("set-time").addEventListener("click", guard(async () => {
-      await station.ok(`time set ${Math.floor(Date.now() / 1000)}`);
-      await refresh();
-      tick($("set-time"));
-    }));
+    // A choice that was made lets go of its field, so it does not stay marked.
+    for (const choice of document.querySelectorAll("select")) choice.addEventListener("change", () => choice.blur());
+    for (const field of document.querySelectorAll("input")) {
+      field.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") field.blur();
+      });
+    }
     for (const button of document.querySelectorAll("[data-mode]")) {
       button.addEventListener("click", guard(async () => {
         await station.ok(`radio set ${button.dataset.mode}`);
