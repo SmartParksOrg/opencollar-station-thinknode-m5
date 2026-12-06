@@ -146,6 +146,15 @@ typedef struct {
 int lp0_station_start(lp0_station_t *station, const struct lp0_settings_snapshot *settings,
                       const lp0_station_port_t *port, int64_t now_ms);
 
+/**
+ * How a station may sleep while it waits for a DISCOVER, which a tracker sends with a long
+ * wake preamble. Gives a listening and a sleeping time such that every such preamble is
+ * heard: one cycle is shorter than the preamble, and after hearing it the radio stays awake
+ * (twice the listening time plus the sleeping time) until the frame's header.
+ * Returns false when this PHY leaves no room for it; the station then listens without end.
+ */
+bool lp0_station_listen_cycle(const lp0_station_t *station, uint16_t *listen_ms, uint16_t *sleep_ms);
+
 /** A frame the radio received with a correct CRC, with the time its reception ended. */
 void lp0_station_on_frame(lp0_station_t *station, const uint8_t *raw, size_t length, int64_t received_ms,
                           int16_t rssi_dbm, int8_t snr_db);

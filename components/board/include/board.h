@@ -93,6 +93,12 @@ const board_rtc_bus_t *board_rtc_bus(void);
  */
 esp_err_t board_gnss_power_on(board_gnss_uart_t *uart);
 
+/**
+ * Let the GNSS receiver sleep, or wake it. A sleeping receiver keeps what it knows where
+ * the PCB revision allows it. Call after board_gnss_power_on().
+ */
+esp_err_t board_gnss_sleep(bool sleep);
+
 /** The PCB revision read by board_init(). */
 board_pcb_revision_t board_pcb_revision(void);
 

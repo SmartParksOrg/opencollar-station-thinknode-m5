@@ -42,6 +42,7 @@ static const char *TAG = "radio";
 #define CMD_READ_BUFFER             0x1E
 #define CMD_SET_STANDBY             0x80
 #define CMD_SET_RX                  0x82
+#define CMD_SET_RX_DUTY_CYCLE        0x94
 #define CMD_SET_RF_FREQUENCY        0x86
 #define CMD_CALIBRATE               0x89
 #define CMD_SET_PACKET_TYPE         0x8A
@@ -150,6 +151,8 @@ static int64_t dio1_time_us(void)
 static struct {
     bool listen_pending;
     radio_profile_t listen;
+    uint16_t listen_ms; /* both zero: listen without end */
+    uint16_t sleep_ms;
 #if CONFIG_STATION_RADIO_TX_ENABLE
     bool transmit_pending;
     radio_profile_t transmit;
@@ -159,6 +162,7 @@ static struct {
 #endif
 } s_request;
 static radio_profile_t s_current; /* what the chip is set to; the radio task's own */
+static bool s_cycled;             /* the chip sleeps between listens and must be woken for a command */
 static atomic_uint s_frame_count, s_crc_errors, s_header_errors, s_dropped;
 
 /* SPI with DMA wants buffers it can reach; one command at a time uses them. */
@@ -334,9 +338,26 @@ static esp_err_t configure_chip(void)
     return ESP_OK;
 }
 
+/*
+ * A chip that sleeps between listens holds BUSY high and takes no command. A falling edge
+ * on NSS wakes it; the bytes that come with it are lost, and BUSY falls when it is ready.
+ */
+static esp_err_t wake(void)
+{
+    if (!s_cycled) {
+        return ESP_OK;
+    }
+    s_cycled = false;
+    const uint8_t nothing[1] = {CMD_GET_STATUS};
+    spi_transaction_t transaction = {.length = 8, .tx_buffer = nothing};
+    ESP_RETURN_ON_ERROR(spi_device_polling_transmit(s_spi, &transaction), TAG, "wake");
+    return wait_while_busy();
+}
+
 /* Frequency, modulation and packet shape of a setting; the chip is left in standby. */
 static esp_err_t apply_setting(const radio_profile_t *profile, uint8_t payload_bytes)
 {
+    ESP_RETURN_ON_ERROR(wake(), TAG, "wake");
     const uint8_t bandwidth = bandwidth_code(profile->bandwidth_khz);
     ESP_RETURN_ON_FALSE(bandwidth != 0xFF && profile->spreading_factor >= 5 && profile->spreading_factor <= 12 &&
                             profile->coding_rate >= 1 && profile->coding_rate <= 4 && profile->preamble_symbols > 0,
@@ -368,17 +389,42 @@ static esp_err_t apply_setting(const radio_profile_t *profile, uint8_t payload_b
     return ESP_OK;
 }
 
-/* Set a profile and listen, without end. */
-static esp_err_t listen(const radio_profile_t *profile)
+/* Start receiving on the setting the chip has: without end, or asleep between listens. */
+static esp_err_t start_receiving(uint16_t listen_ms, uint16_t sleep_ms)
+{
+    ESP_RETURN_ON_ERROR(command(CMD_CLEAR_IRQ_STATUS, (const uint8_t[]){0xFF, 0xFF}, 2), TAG, "clear interrupts");
+    if (listen_ms == 0 || sleep_ms == 0) {
+        return command(CMD_SET_RX, (const uint8_t[]){(RX_CONTINUOUS >> 16) & 0xFF, (RX_CONTINUOUS >> 8) & 0xFF,
+                                                     RX_CONTINUOUS & 0xFF},
+                       3);
+    }
+    /* Both times in steps of 15.625 us. On a preamble the chip stays awake by itself, for
+       twice the listening time plus the sleeping time, until it has the frame's header. */
+    const uint32_t listen_steps = (uint32_t)listen_ms * 64u;
+    const uint32_t sleep_steps = (uint32_t)sleep_ms * 64u;
+    ESP_RETURN_ON_ERROR(command(CMD_SET_RX_DUTY_CYCLE,
+                                (const uint8_t[]){(listen_steps >> 16) & 0xFF, (listen_steps >> 8) & 0xFF,
+                                                  listen_steps & 0xFF, (sleep_steps >> 16) & 0xFF,
+                                                  (sleep_steps >> 8) & 0xFF, sleep_steps & 0xFF},
+                                6),
+                        TAG, "cycled receive");
+    s_cycled = true;
+    return ESP_OK;
+}
+
+/* Set a profile and listen. */
+static esp_err_t listen(const radio_profile_t *profile, uint16_t listen_ms, uint16_t sleep_ms)
 {
     ESP_RETURN_ON_ERROR(apply_setting(profile, RADIO_FRAME_MAX_BYTES), TAG, "setting");
-    ESP_RETURN_ON_ERROR(command(CMD_CLEAR_IRQ_STATUS, (const uint8_t[]){0xFF, 0xFF}, 2), TAG, "clear interrupts");
-    ESP_RETURN_ON_ERROR(command(CMD_SET_RX, (const uint8_t[]){(RX_CONTINUOUS >> 16) & 0xFF, (RX_CONTINUOUS >> 8) & 0xFF,
-                                                               RX_CONTINUOUS & 0xFF},
-                                3),
-                        TAG, "receive");
-    ESP_LOGI(TAG, "listening: %s, %lu Hz, SF%u, %u kHz", profile->name, (unsigned long)profile->frequency_hz,
-             profile->spreading_factor, profile->bandwidth_khz);
+    ESP_RETURN_ON_ERROR(start_receiving(listen_ms, sleep_ms), TAG, "receive");
+    if (listen_ms != 0 && sleep_ms != 0) {
+        ESP_LOGI(TAG, "listening: %s, %lu Hz, SF%u, %u kHz, %u ms in every %u", profile->name,
+                 (unsigned long)profile->frequency_hz, profile->spreading_factor, profile->bandwidth_khz, listen_ms,
+                 listen_ms + sleep_ms);
+    } else {
+        ESP_LOGI(TAG, "listening: %s, %lu Hz, SF%u, %u kHz", profile->name, (unsigned long)profile->frequency_hz,
+                 profile->spreading_factor, profile->bandwidth_khz);
+    }
     return ESP_OK;
 }
 
@@ -526,6 +572,7 @@ static void radio_task(void *arg)
     for (;;) {
         /* Take what was asked for. A transmission goes before a new listening setting. */
         static radio_profile_t setting;
+        static uint16_t listen_ms, sleep_ms;
         bool do_listen = false;
         xSemaphoreTake(s_request_lock, portMAX_DELAY);
 #if CONFIG_STATION_RADIO_TX_ENABLE
@@ -543,6 +590,8 @@ static void radio_task(void *arg)
 #endif
         if (s_request.listen_pending) {
             setting = s_request.listen;
+            listen_ms = s_request.listen_ms;
+            sleep_ms = s_request.sleep_ms;
             s_request.listen_pending = false;
             do_listen = true;
         }
@@ -560,9 +609,19 @@ static void radio_task(void *arg)
         }
 #endif
         if (do_listen) {
-            ESP_ERROR_CHECK(listen(&setting));
+            ESP_ERROR_CHECK(listen(&setting, listen_ms, sleep_ms));
         }
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(TASK_POLL_MS));
+        const bool signalled = ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(TASK_POLL_MS)) != 0;
+        if (s_cycled) {
+            /* A sleeping chip is left alone until it signals; then it is in standby with a
+               frame or an error, and goes back to its cycle afterwards. */
+            if (signalled && gpio_get_level(s_bus->dio1) != 0) {
+                ESP_ERROR_CHECK(wake());
+                ESP_ERROR_CHECK(handle_events());
+                ESP_ERROR_CHECK(start_receiving(listen_ms, sleep_ms));
+            }
+            continue;
+        }
         ESP_ERROR_CHECK(handle_events());
     }
 }
@@ -620,10 +679,18 @@ esp_err_t radio_start(radio_profile_id_t profile)
 
 esp_err_t radio_listen(const radio_profile_t *setting)
 {
-    ESP_RETURN_ON_FALSE(setting != NULL, ESP_ERR_INVALID_ARG, TAG, "no setting");
+    return radio_listen_cycled(setting, 0, 0);
+}
+
+esp_err_t radio_listen_cycled(const radio_profile_t *setting, uint16_t listen_ms, uint16_t sleep_ms)
+{
+    ESP_RETURN_ON_FALSE(setting != NULL && (uint32_t)listen_ms + sleep_ms <= 4000, ESP_ERR_INVALID_ARG, TAG,
+                        "no setting, or a cycle that is too long");
     ESP_RETURN_ON_FALSE(s_task != NULL, ESP_ERR_INVALID_STATE, TAG, "the radio is not started");
     xSemaphoreTake(s_request_lock, portMAX_DELAY);
     s_request.listen = *setting;
+    s_request.listen_ms = listen_ms;
+    s_request.sleep_ms = sleep_ms;
     s_request.listen_pending = true;
     xSemaphoreGive(s_request_lock);
     xTaskNotifyGive(s_task);

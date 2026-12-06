@@ -525,6 +525,27 @@ static void test_settings_are_checked(void)
     CHECK(lp0_station_start(&station, &settings, &PORT, 0) == -EINVAL);
 }
 
+static void test_listen_cycle(void)
+{
+    reset();
+    /* SF7 at 250 kHz: the wake preamble is 511 symbols of 0.512 ms, 261 ms. */
+    uint16_t listen_ms = 0, sleep_ms = 0;
+    CHECK(lp0_station_listen_cycle(&s_station, &listen_ms, &sleep_ms));
+    CHECK(sleep_ms == 200 && listen_ms == 32);
+    /* A whole cycle, with the radio's wake-up, ends inside one preamble ... */
+    CHECK(listen_ms + sleep_ms + 15 < 261);
+    /* ... and the radio stays awake to the end of a preamble it caught at its start. */
+    CHECK(2 * listen_ms + sleep_ms >= 261);
+
+    /* A slow PHY leaves no room: a symbol of SF12 at 125 kHz lasts 33 ms. */
+    struct lp0_settings_snapshot settings = station_settings();
+    settings.radio[0] = 12;
+    settings.radio[1] = LR11XX_RADIO_LORA_BW_125;
+    lp0_station_t slow;
+    CHECK(lp0_station_start(&slow, &settings, &PORT, 0) == 0);
+    CHECK(!lp0_station_listen_cycle(&slow, &listen_ms, &sleep_ms));
+}
+
 int main(void)
 {
     test_discovery_and_channel_switch();
@@ -533,6 +554,7 @@ int main(void)
     test_what_is_refused();
     test_deadlines();
     test_settings_are_checked();
+    test_listen_cycle();
     printf("%d checks, %d failures\n", s_checks, s_failures);
     return s_failures == 0 ? 0 : 1;
 }
