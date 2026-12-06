@@ -4,10 +4,23 @@ menu "OpenCollar station radio"
         bool "Allow the radio to transmit (LP0 station protocol only)"
         default n
         help
-            Off in milestones M1 to M3: the station only receives. While the tree has no
-            transmit code, a build with this option on stops with an error.
+            Off by default: the firmware then holds no transmit command and only receives.
 
-            From M4 the option compiles the transmit path of the LP0 station protocol.
-            The station never transmits on LP1, with or without this option.
+            On, the firmware compiles the transmit path of the radio and the LP0 station
+            mode, which answers trackers inside the LP0 protocol. The station never
+            transmits on LP1, with or without this option.
+
+            Not validated on a device yet. Do not turn it on for a station in the field.
+
+    config STATION_LP0_TX_POWER_DBM
+        int "Transmit power of the LP0 station in dBm"
+        depends on STATION_RADIO_TX_ENABLE
+        range -9 22
+        default 14
+        help
+            Power at the radio's output. 14 dBm is 25 mW, the limit of most sub-bands
+            between 863 and 870 MHz in Europe. The collar firmware asks for 22 dBm; a
+            higher value here must fit the rules of the place and the band the station
+            is used in, and the gain of its antenna.
 
 endmenu

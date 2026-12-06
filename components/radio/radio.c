@@ -1,10 +1,12 @@
 /*
  * SX1262 radio: receive only.
  *
- * Written from the SX1261/2 datasheet (DS.SX1261-2.W.APP). The command set below is what
- * continuous LoRa reception needs and nothing more: there is no SetTx, no PA
- * configuration and no write to the data buffer, so this file cannot make the chip
- * transmit. Not yet run on a device.
+ * Written from the SX1261/2 datasheet (DS.SX1261-2.W.APP). Not yet run on a device.
+ *
+ * In the default build the command set below is what continuous LoRa reception needs and
+ * nothing more: no SetTx, no PA configuration, no write to the data buffer. Such a firmware
+ * cannot make the chip transmit. The transmit commands are compiled only with
+ * CONFIG_STATION_RADIO_TX_ENABLE, and are reached only through radio_transmit().
  */
 
 #include "radio.h"
@@ -20,20 +22,13 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/queue.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
 #include "board.h"
 
 static const char *TAG = "radio";
-
-/*
- * The radio must not transmit in M1 to M3 (docs/decisions.md, D2 and D13). There is no
- * transmit code in this tree, so a build that asks for it is a mistake.
- */
-#if CONFIG_STATION_RADIO_TX_ENABLE
-#error "CONFIG_STATION_RADIO_TX_ENABLE is on, but the station must not transmit before M4."
-#endif
 
 /* Commands. Every one configures, reads or receives. */
 #define CMD_CLEAR_IRQ_STATUS        0x02
@@ -57,6 +52,23 @@ static const char *TAG = "radio";
 #define CMD_CALIBRATE_IMAGE         0x98
 #define CMD_SET_DIO2_AS_RF_SWITCH   0x9D
 #define CMD_GET_STATUS              0xC0
+#if CONFIG_STATION_RADIO_TX_ENABLE
+/* Transmit, for the LP0 station protocol only. */
+#define CMD_WRITE_BUFFER            0x0E
+#define CMD_SET_TX                  0x83
+#define CMD_SET_TX_PARAMS           0x8E
+#define CMD_SET_PA_CONFIG           0x95
+#define REG_TX_MODULATION           0x0889
+#define REG_TX_CLAMP                0x08D8
+#define REG_OCP                     0x08E7
+#define IRQ_TX_DONE                 0x0001
+#define IRQ_TIMEOUT                 0x0200
+#define PA_RAMP_200_US              0x04
+#define OCP_140_MA                  0x38
+#define TX_TIMEOUT_STEPS            (10u * 64000u) /* 10 s in steps of 15.625 us */
+#define TX_LATE_US                  20000          /* a frame this late for its slot is not sent */
+#define TX_PREPARE_US               3000           /* the last stretch before the time is waited out busy */
+#endif
 
 /* Registers. */
 #define REG_VERSION_STRING          0x0320
@@ -72,6 +84,11 @@ static const char *TAG = "radio";
 #define IRQ_HEADER_ERROR            0x0020
 #define IRQ_CRC_ERROR               0x0040
 #define IRQ_RX_MASK                 (IRQ_RX_DONE | IRQ_HEADER_ERROR | IRQ_CRC_ERROR)
+#if CONFIG_STATION_RADIO_TX_ENABLE
+#define IRQ_MASK                    (IRQ_RX_MASK | IRQ_TX_DONE | IRQ_TIMEOUT)
+#else
+#define IRQ_MASK                    IRQ_RX_MASK
+#endif
 
 #define STANDBY_RC                  0x00
 #define PACKET_TYPE_LORA            0x01
@@ -84,6 +101,7 @@ static const char *TAG = "radio";
 #define LORA_HEADER_EXPLICIT        0x00
 #define LORA_CRC_ON                 0x01
 #define LORA_IQ_STANDARD            0x00
+#define LORA_IQ_INVERTED            0x01
 #define LORA_PREAMBLE_SYMBOLS       8
 #define LORA_SYNC_WORD_PUBLIC_HIGH  0x34   /* LoRaWAN public: 0x34 on the air, 0x3444 here */
 #define LORA_SYNC_WORD_PUBLIC_LOW   0x44
@@ -103,9 +121,11 @@ static const char *TAG = "radio";
 static const radio_profile_t PROFILES[RADIO_PROFILE_COUNT] = {
     [RADIO_PROFILE_LP1_MONITOR] = {
         .name = "lp1_monitor", .mode = "lp1", .frequency_hz = 868100000, .spreading_factor = 9, .bandwidth_khz = 125,
+        .coding_rate = 1, .preamble_symbols = LORA_PREAMBLE_SYMBOLS,
     },
     [RADIO_PROFILE_LP0_DISCOVERY] = {
         .name = "lp0_discovery", .mode = "lp0", .frequency_hz = 869150000, .spreading_factor = 7, .bandwidth_khz = 250,
+        .coding_rate = 1, .preamble_symbols = LORA_PREAMBLE_SYMBOLS,
     },
 };
 
@@ -113,7 +133,32 @@ static const board_radio_bus_t *s_bus;
 static spi_device_handle_t s_spi;
 static QueueHandle_t s_frames;
 static TaskHandle_t s_task;
-static atomic_int s_wanted = RADIO_PROFILE_LP1_MONITOR;
+static SemaphoreHandle_t s_request_lock;
+/* When DIO1 last rose. 64 bits on a 32-bit chip: read and written under a spinlock. */
+static portMUX_TYPE s_dio1_lock = portMUX_INITIALIZER_UNLOCKED;
+static int64_t s_dio1_at_us;
+
+static int64_t dio1_time_us(void)
+{
+    portENTER_CRITICAL(&s_dio1_lock);
+    const int64_t at_us = s_dio1_at_us;
+    portEXIT_CRITICAL(&s_dio1_lock);
+    return at_us;
+}
+
+/* What the radio task is asked to do next. Written under s_request_lock, taken by the task. */
+static struct {
+    bool listen_pending;
+    radio_profile_t listen;
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    bool transmit_pending;
+    radio_profile_t transmit;
+    uint8_t frame[RADIO_FRAME_MAX_BYTES];
+    size_t length;
+    int64_t at_us;
+#endif
+} s_request;
+static radio_profile_t s_current; /* what the chip is set to; the radio task's own */
 static atomic_uint s_frame_count, s_crc_errors, s_header_errors, s_dropped;
 
 /* SPI with DMA wants buffers it can reach; one command at a time uses them. */
@@ -282,19 +327,20 @@ static esp_err_t configure_chip(void)
     ESP_RETURN_ON_ERROR(write_register(REG_RX_GAIN, (const uint8_t[]){RX_GAIN_BOOSTED}, 1), TAG, "boosted gain");
     /* The frame events go to DIO1; DIO2 and DIO3 have their own jobs. */
     ESP_RETURN_ON_ERROR(command(CMD_SET_DIO_IRQ_PARAMS,
-                                (const uint8_t[]){IRQ_RX_MASK >> 8, IRQ_RX_MASK & 0xFF, IRQ_RX_MASK >> 8,
-                                                  IRQ_RX_MASK & 0xFF, 0x00, 0x00, 0x00, 0x00},
+                                (const uint8_t[]){IRQ_MASK >> 8, IRQ_MASK & 0xFF, IRQ_MASK >> 8, IRQ_MASK & 0xFF, 0x00,
+                                                  0x00, 0x00, 0x00},
                                 8),
                         TAG, "interrupts");
     return ESP_OK;
 }
 
-/* Set a profile and listen, without end. */
-static esp_err_t listen(const radio_profile_t *profile)
+/* Frequency, modulation and packet shape of a setting; the chip is left in standby. */
+static esp_err_t apply_setting(const radio_profile_t *profile, uint8_t payload_bytes)
 {
     const uint8_t bandwidth = bandwidth_code(profile->bandwidth_khz);
-    ESP_RETURN_ON_FALSE(bandwidth != 0xFF && profile->spreading_factor >= 7 && profile->spreading_factor <= 12,
-                        ESP_ERR_INVALID_ARG, TAG, "profile %s is outside what the radio is set up for", profile->name);
+    ESP_RETURN_ON_FALSE(bandwidth != 0xFF && profile->spreading_factor >= 5 && profile->spreading_factor <= 12 &&
+                            profile->coding_rate >= 1 && profile->coding_rate <= 4 && profile->preamble_symbols > 0,
+                        ESP_ERR_INVALID_ARG, TAG, "setting %s is outside what the radio is set up for", profile->name);
 
     ESP_RETURN_ON_ERROR(command(CMD_SET_STANDBY, (const uint8_t[]){STANDBY_RC}, 1), TAG, "standby");
     const uint32_t steps = (uint32_t)(((uint64_t)profile->frequency_hz << 25) / XTAL_HZ);
@@ -302,23 +348,30 @@ static esp_err_t listen(const radio_profile_t *profile)
                                 (const uint8_t[]){steps >> 24, (steps >> 16) & 0xFF, (steps >> 8) & 0xFF, steps & 0xFF}, 4),
                         TAG, "frequency");
     ESP_RETURN_ON_ERROR(command(CMD_SET_MODULATION_PARAMS,
-                                (const uint8_t[]){profile->spreading_factor, bandwidth, LORA_CR_4_5,
+                                (const uint8_t[]){profile->spreading_factor, bandwidth, profile->coding_rate,
                                                   needs_low_data_rate_optimisation(profile) ? 0x01 : 0x00},
                                 4),
                         TAG, "modulation");
-    /* The length is the longest frame to accept. A longer preamble than set, such as the
-       511 symbols of an LP0 wake preamble, is received all the same. */
+    /* For reception the length is the longest frame to accept. A longer preamble than set,
+       such as the 511 symbols of an LP0 wake preamble, is received all the same. */
     ESP_RETURN_ON_ERROR(command(CMD_SET_PACKET_PARAMS,
-                                (const uint8_t[]){LORA_PREAMBLE_SYMBOLS >> 8, LORA_PREAMBLE_SYMBOLS & 0xFF,
-                                                  LORA_HEADER_EXPLICIT, RADIO_FRAME_MAX_BYTES, LORA_CRC_ON,
-                                                  LORA_IQ_STANDARD},
+                                (const uint8_t[]){profile->preamble_symbols >> 8, profile->preamble_symbols & 0xFF,
+                                                  LORA_HEADER_EXPLICIT, payload_bytes, LORA_CRC_ON,
+                                                  profile->iq_inverted ? LORA_IQ_INVERTED : LORA_IQ_STANDARD},
                                 6),
                         TAG, "packet");
-    /* Datasheet 15.4: with standard IQ, bit 2 of this register must be set. */
+    /* Datasheet 15.4: bit 2 of this register is set for standard IQ and cleared for inverted. */
     ESP_RETURN_ON_ERROR(read_register(REG_IQ_POLARITY, 1), TAG, "IQ register");
-    const uint8_t iq = s_rx[4] | 0x04;
+    const uint8_t iq = profile->iq_inverted ? (uint8_t)(s_rx[4] & ~0x04) : (uint8_t)(s_rx[4] | 0x04);
     ESP_RETURN_ON_ERROR(write_register(REG_IQ_POLARITY, &iq, 1), TAG, "IQ register");
+    s_current = *profile;
+    return ESP_OK;
+}
 
+/* Set a profile and listen, without end. */
+static esp_err_t listen(const radio_profile_t *profile)
+{
+    ESP_RETURN_ON_ERROR(apply_setting(profile, RADIO_FRAME_MAX_BYTES), TAG, "setting");
     ESP_RETURN_ON_ERROR(command(CMD_CLEAR_IRQ_STATUS, (const uint8_t[]){0xFF, 0xFF}, 2), TAG, "clear interrupts");
     ESP_RETURN_ON_ERROR(command(CMD_SET_RX, (const uint8_t[]){(RX_CONTINUOUS >> 16) & 0xFF, (RX_CONTINUOUS >> 8) & 0xFF,
                                                                RX_CONTINUOUS & 0xFF},
@@ -330,7 +383,7 @@ static esp_err_t listen(const radio_profile_t *profile)
 }
 
 /* Take one frame out of the chip. */
-static esp_err_t read_frame(const radio_profile_t *profile, int64_t uptime_us, radio_frame_t *frame)
+static esp_err_t read_frame(int64_t uptime_us, radio_frame_t *frame)
 {
     ESP_RETURN_ON_ERROR(query(CMD_GET_RX_BUFFER_STATUS, 2), TAG, "buffer status");
     const uint8_t size = s_rx[2];
@@ -345,25 +398,39 @@ static esp_err_t read_frame(const radio_profile_t *profile, int64_t uptime_us, r
     s_tx[1] = start;
     ESP_RETURN_ON_ERROR(transfer(3 + size), TAG, "read frame");
 
+    frame->event = RADIO_EVENT_FRAME;
     memcpy(frame->data, &s_rx[3], size);
     frame->size = size;
     frame->rssi_dbm = (int16_t)(-(int16_t)rssi_raw / 2);
     /* quarter dB to whole dB, rounded to the nearest */
     frame->snr_db = (int8_t)((snr_raw + (snr_raw >= 0 ? 2 : -2)) / 4);
     frame->uptime_us = uptime_us;
-    frame->profile = *profile;
+    frame->profile = s_current;
     return ESP_OK;
 }
 
 static void IRAM_ATTR dio1_isr(void *arg)
 {
+    /* The edge of DIO1 is the end of the frame; both sides of an LP0 visit count from it. */
+    const int64_t now_us = esp_timer_get_time();
+    portENTER_CRITICAL_ISR(&s_dio1_lock);
+    s_dio1_at_us = now_us;
+    portEXIT_CRITICAL_ISR(&s_dio1_lock);
     BaseType_t woken = pdFALSE;
     vTaskNotifyGiveFromISR(s_task, &woken);
     portYIELD_FROM_ISR(woken);
 }
 
+/* Hand an event to the reader. Never wait for it: the radio comes first. */
+static void report(const radio_frame_t *event)
+{
+    if (xQueueSend(s_frames, event, 0) != pdTRUE) {
+        atomic_fetch_add(&s_dropped, 1);
+    }
+}
+
 /* What the chip reports since the last look. */
-static esp_err_t handle_events(const radio_profile_t *profile, int64_t uptime_us)
+static esp_err_t handle_events(void)
 {
     ESP_RETURN_ON_ERROR(query(CMD_GET_IRQ_STATUS, 2), TAG, "interrupt status");
     const uint16_t events = (uint16_t)(s_rx[2] << 8 | s_rx[3]);
@@ -380,27 +447,123 @@ static esp_err_t handle_events(const radio_profile_t *profile, int64_t uptime_us
     }
     if ((events & IRQ_RX_DONE) && !(events & (IRQ_CRC_ERROR | IRQ_HEADER_ERROR))) {
         static radio_frame_t frame; /* too large for the stack; only this task uses it */
-        ESP_RETURN_ON_ERROR(read_frame(profile, uptime_us, &frame), TAG, "frame");
+        ESP_RETURN_ON_ERROR(read_frame(dio1_time_us(), &frame), TAG, "frame");
         atomic_fetch_add(&s_frame_count, 1);
-        /* Never wait for a reader: the radio comes first. */
-        if (xQueueSend(s_frames, &frame, 0) != pdTRUE) {
-            atomic_fetch_add(&s_dropped, 1);
-        }
+        report(&frame);
     }
     return ESP_OK;
 }
 
+#if CONFIG_STATION_RADIO_TX_ENABLE
+/*
+ * Send one frame at its time. Everything is prepared first, so that at the time only the
+ * command to transmit is left. Returns when the chip has finished or given up.
+ */
+static esp_err_t transmit(const radio_profile_t *profile, const uint8_t *frame, size_t length, int64_t at_us,
+                          radio_event_t *result, int64_t *done_us)
+{
+    *result = RADIO_EVENT_TX_FAILED;
+    ESP_RETURN_ON_ERROR(apply_setting(profile, (uint8_t)length), TAG, "setting");
+    /* SX1262 power amplifier for up to +22 dBm, with its current limit (datasheet 13.1.14). */
+    ESP_RETURN_ON_ERROR(command(CMD_SET_PA_CONFIG, (const uint8_t[]){0x04, 0x07, 0x00, 0x01}, 4), TAG, "PA");
+    ESP_RETURN_ON_ERROR(write_register(REG_OCP, (const uint8_t[]){OCP_140_MA}, 1), TAG, "current limit");
+    ESP_RETURN_ON_ERROR(command(CMD_SET_TX_PARAMS,
+                                (const uint8_t[]){(uint8_t)(int8_t)CONFIG_STATION_LP0_TX_POWER_DBM, PA_RAMP_200_US}, 2),
+                        TAG, "power");
+    /* Datasheet 15.1 and 15.2: two registers the chip needs corrected before it sends. */
+    ESP_RETURN_ON_ERROR(read_register(REG_TX_MODULATION, 1), TAG, "modulation register");
+    const uint8_t modulation = profile->bandwidth_khz == 500 ? (uint8_t)(s_rx[4] & ~0x04) : (uint8_t)(s_rx[4] | 0x04);
+    ESP_RETURN_ON_ERROR(write_register(REG_TX_MODULATION, &modulation, 1), TAG, "modulation register");
+    ESP_RETURN_ON_ERROR(read_register(REG_TX_CLAMP, 1), TAG, "clamp register");
+    const uint8_t clamp = s_rx[4] | 0x1E;
+    ESP_RETURN_ON_ERROR(write_register(REG_TX_CLAMP, &clamp, 1), TAG, "clamp register");
+
+    s_tx[0] = CMD_WRITE_BUFFER;
+    s_tx[1] = 0x00;
+    memcpy(&s_tx[2], frame, length);
+    ESP_RETURN_ON_ERROR(transfer(2 + length), TAG, "write frame");
+    ESP_RETURN_ON_ERROR(command(CMD_CLEAR_IRQ_STATUS, (const uint8_t[]){0xFF, 0xFF}, 2), TAG, "clear interrupts");
+    ulTaskNotifyTake(pdTRUE, 0);
+
+    /* Sleep up to shortly before the time, then wait the rest out. */
+    int64_t wait_us = at_us - esp_timer_get_time();
+    if (wait_us < -TX_LATE_US) {
+        ESP_LOGW(TAG, "a frame is %lld ms late for its slot and is not sent", (long long)(-wait_us / 1000));
+        return ESP_OK;
+    }
+    if (wait_us > TX_PREPARE_US) {
+        vTaskDelay(pdMS_TO_TICKS((wait_us - TX_PREPARE_US) / 1000));
+    }
+    while (esp_timer_get_time() < at_us) {
+    }
+    ESP_RETURN_ON_ERROR(command(CMD_SET_TX, (const uint8_t[]){(TX_TIMEOUT_STEPS >> 16) & 0xFF,
+                                                               (TX_TIMEOUT_STEPS >> 8) & 0xFF, TX_TIMEOUT_STEPS & 0xFF},
+                                3),
+                        TAG, "transmit");
+
+    /* The chip raises DIO1 when the frame is out, or when its own timeout ends. */
+    const int64_t give_up_us = esp_timer_get_time() + 11 * 1000000LL;
+    uint16_t events = 0;
+    while (events == 0 && esp_timer_get_time() < give_up_us) {
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(100));
+        ESP_RETURN_ON_ERROR(query(CMD_GET_IRQ_STATUS, 2), TAG, "interrupt status");
+        events = (uint16_t)(s_rx[2] << 8 | s_rx[3]) & (IRQ_TX_DONE | IRQ_TIMEOUT);
+    }
+    *done_us = dio1_time_us();
+    ESP_RETURN_ON_ERROR(command(CMD_CLEAR_IRQ_STATUS, (const uint8_t[]){0xFF, 0xFF}, 2), TAG, "clear interrupts");
+    ESP_RETURN_ON_ERROR(command(CMD_SET_STANDBY, (const uint8_t[]){STANDBY_RC}, 1), TAG, "standby");
+    if (events & IRQ_TX_DONE) {
+        *result = RADIO_EVENT_TX_DONE;
+    } else {
+        ESP_LOGE(TAG, "the radio did not finish a transmission");
+    }
+    return ESP_OK;
+}
+#endif
+
 static void radio_task(void *arg)
 {
-    int current = -1;
     for (;;) {
-        const int wanted = atomic_load(&s_wanted);
-        if (wanted != current) {
-            ESP_ERROR_CHECK(listen(&PROFILES[wanted]));
-            current = wanted;
+        /* Take what was asked for. A transmission goes before a new listening setting. */
+        static radio_profile_t setting;
+        bool do_listen = false;
+        xSemaphoreTake(s_request_lock, portMAX_DELAY);
+#if CONFIG_STATION_RADIO_TX_ENABLE
+        static uint8_t frame[RADIO_FRAME_MAX_BYTES];
+        size_t length = 0;
+        int64_t at_us = 0;
+        const bool do_transmit = s_request.transmit_pending;
+        if (do_transmit) {
+            setting = s_request.transmit;
+            length = s_request.length;
+            at_us = s_request.at_us;
+            memcpy(frame, s_request.frame, length);
+            s_request.transmit_pending = false;
+        } else
+#endif
+        if (s_request.listen_pending) {
+            setting = s_request.listen;
+            s_request.listen_pending = false;
+            do_listen = true;
+        }
+        xSemaphoreGive(s_request_lock);
+
+#if CONFIG_STATION_RADIO_TX_ENABLE
+        if (do_transmit) {
+            static radio_frame_t event;
+            event.size = 0;
+            event.profile = setting;
+            event.uptime_us = 0;
+            ESP_ERROR_CHECK(transmit(&setting, frame, length, at_us, &event.event, &event.uptime_us));
+            report(&event);
+            continue;
+        }
+#endif
+        if (do_listen) {
+            ESP_ERROR_CHECK(listen(&setting));
         }
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(TASK_POLL_MS));
-        ESP_ERROR_CHECK(handle_events(&PROFILES[current], esp_timer_get_time()));
+        ESP_ERROR_CHECK(handle_events());
     }
 }
 
@@ -443,7 +606,10 @@ esp_err_t radio_start(radio_profile_id_t profile)
 
     s_frames = xQueueCreate(FRAME_QUEUE_LENGTH, sizeof(radio_frame_t));
     ESP_RETURN_ON_FALSE(s_frames != NULL, ESP_ERR_NO_MEM, TAG, "frame queue");
-    atomic_store(&s_wanted, profile);
+    s_request_lock = xSemaphoreCreateMutex();
+    ESP_RETURN_ON_FALSE(s_request_lock != NULL, ESP_ERR_NO_MEM, TAG, "request lock");
+    s_request.listen = PROFILES[profile];
+    s_request.listen_pending = true;
     ESP_RETURN_ON_FALSE(xTaskCreate(radio_task, "radio", TASK_STACK_BYTES, NULL, TASK_PRIORITY, &s_task) == pdPASS,
                         ESP_ERR_NO_MEM, TAG, "radio task");
 
@@ -452,18 +618,48 @@ esp_err_t radio_start(radio_profile_id_t profile)
     return ESP_OK;
 }
 
-esp_err_t radio_set_profile(radio_profile_id_t profile)
+esp_err_t radio_listen(const radio_profile_t *setting)
 {
-    ESP_RETURN_ON_FALSE(profile < RADIO_PROFILE_COUNT, ESP_ERR_INVALID_ARG, TAG, "unknown profile");
+    ESP_RETURN_ON_FALSE(setting != NULL, ESP_ERR_INVALID_ARG, TAG, "no setting");
     ESP_RETURN_ON_FALSE(s_task != NULL, ESP_ERR_INVALID_STATE, TAG, "the radio is not started");
-    atomic_store(&s_wanted, profile);
+    xSemaphoreTake(s_request_lock, portMAX_DELAY);
+    s_request.listen = *setting;
+    s_request.listen_pending = true;
+    xSemaphoreGive(s_request_lock);
     xTaskNotifyGive(s_task);
     return ESP_OK;
 }
 
+esp_err_t radio_set_profile(radio_profile_id_t profile)
+{
+    ESP_RETURN_ON_FALSE(profile < RADIO_PROFILE_COUNT, ESP_ERR_INVALID_ARG, TAG, "unknown profile");
+    return radio_listen(&PROFILES[profile]);
+}
+
+#if CONFIG_STATION_RADIO_TX_ENABLE
+esp_err_t radio_transmit(const radio_profile_t *setting, const uint8_t *frame, size_t length, int64_t at_uptime_us)
+{
+    ESP_RETURN_ON_FALSE(setting != NULL && frame != NULL && length > 0 && length <= RADIO_FRAME_MAX_BYTES,
+                        ESP_ERR_INVALID_ARG, TAG, "no frame to send");
+    ESP_RETURN_ON_FALSE(s_task != NULL, ESP_ERR_INVALID_STATE, TAG, "the radio is not started");
+    xSemaphoreTake(s_request_lock, portMAX_DELAY);
+    s_request.transmit = *setting;
+    memcpy(s_request.frame, frame, length);
+    s_request.length = length;
+    s_request.at_us = at_uptime_us;
+    s_request.transmit_pending = true;
+    /* What the radio listened to is over; the caller says what comes after the transmission. */
+    s_request.listen_pending = false;
+    xSemaphoreGive(s_request_lock);
+    xTaskNotifyGive(s_task);
+    return ESP_OK;
+}
+#endif
+
 const radio_profile_t *radio_profile(void)
 {
-    return &PROFILES[atomic_load(&s_wanted)];
+    /* The last setting asked for; read by other tasks for the log only. */
+    return &s_request.listen;
 }
 
 esp_err_t radio_profile_by_name(const char *name, radio_profile_id_t *profile)
