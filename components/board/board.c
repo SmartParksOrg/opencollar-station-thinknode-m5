@@ -41,6 +41,16 @@ static const board_radio_bus_t s_radio_bus = {
     .dio1 = BOARD_RADIO_PIN_DIO1,
 };
 
+static const board_display_bus_t s_display_bus = {
+    .host = BOARD_EPAPER_SPI_HOST,
+    .sclk = BOARD_EPAPER_PIN_SCLK,
+    .mosi = BOARD_EPAPER_PIN_MOSI,
+    .cs = BOARD_EPAPER_PIN_CS,
+    .dc = BOARD_EPAPER_PIN_DC,
+    .reset = BOARD_EPAPER_PIN_RES,
+    .busy = BOARD_EPAPER_PIN_BUSY,
+};
+
 static i2c_master_dev_handle_t s_expander;
 static board_pcb_revision_t s_revision;
 
@@ -128,6 +138,11 @@ esp_err_t board_init(void)
 const board_radio_bus_t *board_radio_bus(void)
 {
     return &s_radio_bus;
+}
+
+const board_display_bus_t *board_display_bus(void)
+{
+    return &s_display_bus;
 }
 
 board_pcb_revision_t board_pcb_revision(void)

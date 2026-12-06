@@ -59,7 +59,7 @@ A station file can also be uploaded to Protect by hand, without Protect Go.
 
 | Piece | Purpose | State |
 | --- | --- | --- |
-| Station firmware (`main/`, `components/`) | Runs on the ThinkNode M5: board support, the SX1262 radio, turning a received frame into a station line, sending lines to the host | M1 bring-up. Passive reception comes in M2, LP0 offload in M4 |
+| Station firmware (`main/`, `components/`) | Runs on the ThinkNode M5: board support, the SX1262 radio, the e-paper with the Smart Parks logo, turning a received frame into a station line, sending lines to the host | M1 bring-up. Passive reception comes in M2, LP0 offload in M4 |
 | Station line format (`protocol/station-line.md`) | The contract with Protect: one JSON line per frame, parsed by Protect's own parser without change | Defined, tested in CI against Protect's parser |
 | Serial protocol (`protocol/serial.md`) | How Protect Go reads a station over USB | Plain lines defined for M2; the command set comes later |
 | Web flasher (`flasher/`) | Puts the firmware on a ThinkNode M5 from the browser | Public, with a development build; not yet tried on a device |
