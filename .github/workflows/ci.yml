@@ -60,16 +60,16 @@ jobs:
           path: firmware
           if-no-files-found: error
 
-      - name: Assemble the web flasher
+      - name: Assemble the station app
         shell: bash
         run: |
           . "$IDF_PATH/export.sh"
-          python tools/build_flasher_site.py build flasher-site --station-build build-lp0
+          python tools/build_station_app.py build station-app-site --station-build build-lp0
 
       - uses: actions/upload-artifact@v7
         with:
-          name: flasher-site
-          path: flasher-site
+          name: station-app-site
+          path: station-app-site
           if-no-files-found: error
 
   host:

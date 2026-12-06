@@ -12,8 +12,8 @@ The files in `assets/brand/`, and the bitmaps made from them, are the logo of Sm
 | --- | --- | --- | --- |
 | [ESP-IDF](https://github.com/espressif/esp-idf) v5.5.6 | SDK, FreeRTOS, drivers | Apache-2.0 | No, used at build time |
 | [Smart Parks Protect](https://github.com/SmartParksOrg/smartparks-protect) `shared/shared/station_files.py` | Parser for the line-format test | MIT | No, fetched by `tools/fetch_protect_parser.sh` at a pinned commit |
-| [ESP Web Tools](https://github.com/esphome/esp-web-tools) 10.5.2, with `esptool-js` and its other bundled dependencies | The installer in the web flasher | Apache-2.0 | No, fetched by `tools/build_flasher_site.py` at a pinned version and served with the flasher, with its licence file |
-| The GitHub mark, one SVG path from [Octicons](https://github.com/primer/octicons) | The source code link in the web flasher | MIT; the mark is GitHub's trademark | Yes, inline in `flasher/index.html` |
+| [ESP Web Tools](https://github.com/esphome/esp-web-tools) 10.5.2, with `esptool-js` and its other bundled dependencies | The installer on the Flash page of the station app | Apache-2.0 | No, fetched by `tools/build_station_app.py` at a pinned version and served with the station app, with its licence file |
+| The GitHub mark, one SVG path from [Octicons](https://github.com/primer/octicons) | The source code link in the station app | MIT; the mark is GitHub's trademark | Yes, inline in `station-app/index.html` |
 | [DejaVu Sans Mono](https://dejavu-fonts.github.io/) Bold, as a 10 x 18 pixel picture of 95 characters | The font of the status screen | Bitstream Vera and DejaVu licence: free to use, copy and embed, with the copyright notice kept with the font | Yes, as `components/ui/font_10x18.pbm`; DejaVu fonts are (c) 2003 Bitstream, Inc. and (c) 2006 Tavmjong Bah, with DejaVu changes in the public domain |
 
 Allowed when a milestone needs them, not used yet:

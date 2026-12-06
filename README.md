@@ -27,7 +27,7 @@ flowchart LR
     end
 
     subgraph repo["This repository"]
-        FL["Web flasher<br/>in the browser"]
+        FL["Station app<br/>in the browser:<br/>Flash and Manage"]
         M5["ThinkNode M5 station<br/>handheld, with the<br/>station firmware"]
     end
 
@@ -40,7 +40,7 @@ flowchart LR
     T -- "LP0: flash log offload" --> RE
     T -- "LP0: flash log offload" --> M5
     T -. "LP1: heard passively,<br/>receive only" .-> M5
-    FL -- "installs the firmware<br/>over USB, once" --> M5
+    FL -- "installs the firmware over USB;<br/>sets up and reads out<br/>over USB or Bluetooth" --> M5
     RE -- "station files<br/>on the SD card" --> GO
     M5 -- "station lines over<br/>USB serial, later BLE" --> GO
     GO -- "upload of<br/>station files" --> P
@@ -50,7 +50,7 @@ flowchart LR
     style repo fill:none,stroke:#52735e,stroke-width:2px,stroke-dasharray:6 4
 ```
 
-Green is what this repository builds: the firmware on the station and the web flasher that puts it there. Everything else exists already.
+Green is what this repository builds: the firmware on the station, and the station app that puts it there and manages it. Everything else exists already.
 
 | Part | What it does | Where it lives |
 | --- | --- | --- |
@@ -58,7 +58,7 @@ Green is what this repository builds: the firmware on the station and the web fl
 | LoRaWAN gateway and network server | The live path for LP1 uplinks | Existing infrastructure, not here |
 | RangerEdge station | Fixed LP0 offload station that writes station files to an SD card | Not here |
 | **ThinkNode M5 station** | Handheld LP0 offload station, and a passive listener for LP1 uplinks nearby. Keeps every frame encrypted and unchanged | **This repository** |
-| **Web flasher** | A web page that installs the station firmware on a ThinkNode M5 from the browser, over the USB cable. Needed once per device, and for updates | **This repository**, public at [smartparksorg.github.io/opencollar-station-thinknode-m5](https://smartparksorg.github.io/opencollar-station-thinknode-m5/) |
+| **Station app** | A web app with two pages. Flash installs the station firmware on a ThinkNode M5 from the browser, over the USB cable. Manage shows a station's status, sets it up and saves its stored frames, over USB or Bluetooth | **This repository**, public at [smartparksorg.github.io/opencollar-station-thinknode-m5](https://smartparksorg.github.io/opencollar-station-thinknode-m5/) |
 | Protect Go | Reads a station or an SD card in the field, shows the result on an offline map, uploads to Protect later | [smartparks-protect-go](https://github.com/SmartParksOrg/smartparks-protect-go) |
 | Smart Parks Protect | Verifies, decrypts and decodes the frames, links them to animals, shows maps, runs rules | [smartparks-protect](https://github.com/SmartParksOrg/smartparks-protect) |
 
@@ -71,14 +71,13 @@ A station file can also be uploaded to Protect by hand, without Protect Go.
 | Station firmware (`main/`, `components/`) | Runs on the ThinkNode M5: board support, the SX1262 radio, the e-paper with the Smart Parks logo, turning a received frame into a station line, sending lines to the host | M2 passive reception, not yet run on a device. LP0 offload comes in M4 |
 | Station line format (`protocol/station-line.md`) | The contract with Protect: one JSON line per frame, parsed by Protect's own parser without change | Defined, tested in CI against Protect's parser |
 | Serial protocol (`protocol/serial.md`) | How Protect Go reads a station over USB | Plain lines defined for M2; the command set comes later |
-| Web flasher (`flasher/`) | Puts the firmware on a ThinkNode M5 from the browser | Public, with a development build; not yet tried on a device |
-| Station web app (`flasher/station.html`) | Sets up and reads out a station from the browser, over USB or Bluetooth | Public; tried only against a simulated station |
+| Station app (`station-app/`) | A web app with two pages: Flash puts the firmware on a ThinkNode M5 from the browser, Manage sets up and reads out a station over USB or Bluetooth | Public, with development builds. Flash is not yet tried on a device; Manage only against a simulated station |
 
 The station is a carrier and nothing more. It holds no tracker keys and cannot read what it carries, so a lost station gives away no animal's data. `ARCHITECTURE.md` describes the inside of the firmware.
 
 ## Transmitting
 
-There are two firmwares. The one you build by default only receives: the option `CONFIG_STATION_RADIO_TX_ENABLE` is off, and without it the firmware holds no transmit command at all. CI checks that. The web flasher offers it as its default.
+There are two firmwares. The one you build by default only receives: the option `CONFIG_STATION_RADIO_TX_ENABLE` is off, and without it the firmware holds no transmit command at all. CI checks that. The station app offers it as its default.
 
 A station that takes an offload must answer the tracker. That is the LP0 station variant, built with the option on:
 
@@ -86,7 +85,7 @@ A station that takes an offload must answer the tracker. That is the LP0 station
 idf.py -B build-lp0 -D SDKCONFIG=build-lp0/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.lp0" build
 ```
 
-It transmits inside the LP0 protocol only, never on LP1. The web flasher offers it as a second choice, marked experimental: it has not run on a device and has not been tried against a real tracker.
+It transmits inside the LP0 protocol only, never on LP1. The station app offers it as a second choice, marked as a test firmware: it has not run on a device and has not been tried against a real tracker.
 
 It sends at 22 dBm, as the collar firmware does. That is above the 25 mW most sub-bands between 863 and 870 MHz allow in Europe. `CONFIG_STATION_LP0_TX_POWER_DBM` sets another value; whoever deploys a station is responsible for the rules of the place.
 
@@ -161,12 +160,6 @@ After the Smart Parks logo the screen shows the station's status: mode, state, f
 
 Everything else is set over the cable, see `protocol/serial.md`.
 
-## Station web app
-
-**https://smartparksorg.github.io/opencollar-station-thinknode-m5/station.html** talks to a station from Chrome or Edge, over the USB cable or over Bluetooth: status, the time, the mode, the LP0 key and place, and the stored frames as a file for Protect. Add `?demo=1` to try it against a simulated station, without a device.
-
-For Bluetooth, hold button A on the station until the screen shows `BT`; the first time, type the code from its screen.
-
 ## Capture a file for Protect
 
 Frames of an LP0 offload are stored on the station. `tools/station.py` reads them over the command protocol of `protocol/serial.md`, writes a file with the name Protect expects, and confirms them to the station only when the file is on disk:
@@ -186,18 +179,22 @@ python3 tools/capture_station_file.py captures < /dev/ttyUSB0
 
 Upload the file from `captures/` to Protect. Captured files hold real device addresses: keep them out of the repository (`captures/` is ignored by git).
 
-## Web flasher
+## Station app
 
-`flasher/` holds a small web page that installs the firmware from Chrome or Edge over the USB cable, for people who do not want a toolchain. It is built on [ESP Web Tools](https://esphome.github.io/esp-web-tools/). It is public at **https://smartparksorg.github.io/opencollar-station-thinknode-m5/**. Until the first release it carries development builds of `main` that have not been validated on a device. Step 2 offers the receive-only firmware, the default, and the LP0 station, marked experimental (D57 in `docs/decisions.md`).
+The station app is a web app for Chrome or Edge, public at **https://smartparksorg.github.io/opencollar-station-thinknode-m5/**. It has two pages.
 
-To try it with your own build:
+**1 · Flash** installs the firmware over the USB cable, for people who do not want a toolchain. It is built on [ESP Web Tools](https://esphome.github.io/esp-web-tools/). Until the first release it carries development builds of `main` that have not been validated on a device. Step 2 offers the receive-only firmware, the default, and the LP0 station, marked as a test firmware (D57 in `docs/decisions.md`).
+
+**2 · Manage** talks to a station over the USB cable or over Bluetooth: status, the time, the mode, the LP0 key and place, and the stored frames as a file for Protect. Add `?demo=1` to its address to try it against a simulated station, without a device. For Bluetooth, hold button A on the station until the screen shows `BT`; the first time, type the code from its screen.
+
+To try the app with your own builds:
 
 ```bash
-python3 tools/build_flasher_site.py build flasher-site --station-build build-lp0
-python3 -m http.server 8000 --bind 127.0.0.1 --directory flasher-site
+python3 tools/build_station_app.py build station-app-site --station-build build-lp0
+python3 -m http.server 8000 --bind 127.0.0.1 --directory station-app-site
 ```
 
-Then open `http://localhost:8000` in Chrome or Edge. Every CI run also keeps the assembled site as the artifact `flasher-site`.
+Then open `http://localhost:8000` in Chrome or Edge. Every CI run also keeps the assembled app as the artifact `station-app-site`.
 
 ## Contributing
 

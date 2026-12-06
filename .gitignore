@@ -14,8 +14,8 @@ dependencies.lock
 # Captured station files hold real device data
 captures/
 
-# The assembled web flasher
-flasher-site/
+# The assembled station app
+station-app-site/
 
 # Host tests
 __pycache__/

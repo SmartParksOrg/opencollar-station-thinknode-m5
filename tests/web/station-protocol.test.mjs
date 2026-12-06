@@ -5,8 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { DemoStation } from "../../flasher/station-demo.js";
-import { crc16, fields, frameLine, LineSplitter, parseLine, Station } from "../../flasher/station-protocol.js";
+import { DemoStation } from "../../station-app/station-demo.js";
+import { crc16, fields, frameLine, LineSplitter, parseLine, Station } from "../../station-app/station-protocol.js";
 
 const EUI = "012345FFFE6789AB";
 const FIXTURE = readFileSync(new URL("../host/fixtures/synthetic.jsonl", import.meta.url), "utf8").trim().split("\n");

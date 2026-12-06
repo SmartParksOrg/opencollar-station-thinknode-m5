@@ -18,7 +18,7 @@ State today: M1, M2 and the LP0 station of M4 are written and build, and have no
 
 Allowed in parallel, only if Tim asks for it: preparing the portable LP0 core (`lp0_codec`, `lp0_crypto`, `lp0_security`, `lp0_channel_plan`, frame timing, `lorawan_tools`) as a library without Zephyr or LR11xx dependencies, with the firmware's own fixtures as tests. Take it from the branch and commit Tim names, and expect to re-sync when the release version lands.
 
-In scope since 2026-12-06 (Tim): the Smart Parks logo on the e-paper at start (D20), and the public web flasher (D19).
+In scope since 2026-12-06 (Tim): the Smart Parks logo on the e-paper at start (D20), and the public station app (D19).
 
 There is no ThinkNode M5 at hand yet (Tim, 2026-12-06). Work continues as far as it can without one; everything that touches hardware is marked "not run on a device" and is validated when the first unit arrives. Do not present such code as working.
 
@@ -31,12 +31,12 @@ Out of scope until told otherwise: LP0 discovery replies and sessions on the air
 - Never take `AES-128_V10.c` or `Encrypt_V20.c` from the firmware's `lorawan_tools`: they are Ideetron's, under LGPL-3.0. Use the mbedTLS of ESP-IDF.
 - Never copy the firmware's `settings.json` defaults for keys or addresses, and never commit keys, real device addresses, EUIs of deployed devices, or captured field data. Test data is synthetic.
 - Never touch production systems. The Protect dev server is read-only for you.
-- Transmit is guarded by `CONFIG_STATION_RADIO_TX_ENABLE`, which is off by default and stays off in `sdkconfig.defaults`. The web flasher offers the receive-only firmware as its default and the LP0 station as an experimental choice (D57). All transmit code sits inside that guard and is reached only through `radio_transmit()`, called only by the LP0 station. Never transmit on LP1 (D41).
+- Transmit is guarded by `CONFIG_STATION_RADIO_TX_ENABLE`, which is off by default and stays off in `sdkconfig.defaults`. The station app offers the receive-only firmware as its default and the LP0 station as an experimental choice (D57). All transmit code sits inside that guard and is reached only through `radio_transmit()`, called only by the LP0 station. Never transmit on LP1 (D41).
 - All code, comments, docs and issues in English.
 - Record every design decision in `docs/decisions.md` with date and reason.
 - The two devices: unit A stays on original firmware until the backup and restore procedure is proven on unit B.
-- Dependencies: ESP-IDF, for the SX1262 Semtech `sx126x_driver` with an own HAL or RadioLib, and ESP Web Tools for the web flasher. Anything else: ask first and add it to `LICENSING.md`.
-- The web flasher is public (D19). Before the first release it is published by hand from `main` with the `flasher` workflow; never publish a build whose CI is not green.
+- Dependencies: ESP-IDF, for the SX1262 Semtech `sx126x_driver` with an own HAL or RadioLib, and ESP Web Tools for the station app. Anything else: ask first and add it to `LICENSING.md`.
+- The station app is public (D19). Before the first release it is published by hand from `main` with the `station-app` workflow; never publish a build whose CI is not green.
 
 ## Git
 
@@ -68,9 +68,9 @@ python3 -m unittest discover -s tests/host -v
 # Web app tests, Node 20 or newer, no packages
 node --test tests/web/*.test.mjs
 
-# Web flasher and station web app, served on localhost for Chrome or Edge
-python3 tools/build_flasher_site.py build flasher-site
-python3 -m http.server 8000 --bind 127.0.0.1 --directory flasher-site
+# The station app, served on localhost for Chrome or Edge
+python3 tools/build_station_app.py build station-app-site
+python3 -m http.server 8000 --bind 127.0.0.1 --directory station-app-site
 
 # Flash and monitor, unit B only until the restore is proven
 idf.py -p /dev/ttyUSB0 flash monitor

@@ -88,7 +88,7 @@ Once a minute the station logs its counters: frames, CRC errors, header errors a
 
 The running firmware is never overwritten: the image goes into the other slot. A new firmware that does not get through its start is replaced by the previous one at the next start. The image is the application of a build, `build/opencollar-station-thinknode-m5.bin`; `tools/station.py update` sends it.
 
-The image is not signed yet. Whoever holds the cable can install any firmware of this project, as they could with the flasher. Signed images come with Secure Boot.
+The image is not signed yet. Whoever holds the cable can install any firmware of this project, as they could with the Flash page of the station app. Signed images come with Secure Boot.
 
 ## Over Bluetooth
 

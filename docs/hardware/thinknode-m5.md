@@ -12,7 +12,7 @@ Nothing in this firmware has run on a ThinkNode M5. Work through this list in or
 
 1. **Back up, before any write.** The four commands under "First actions on unit B". Check in the output: 4 MB flash, and that Secure Boot and flash encryption are off.
 2. **Restore the backup once** and see the original firmware start. Only then go on.
-3. **Flash the receive-only firmware**, with the web flasher or `idf.py -p PORT flash`. It cannot transmit.
+3. **Flash the receive-only firmware**, with the Flash page of the station app or `idf.py -p PORT flash`. It cannot transmit.
 4. **Read the log** at 921600 baud (`idf.py -p PORT monitor`). A good start prints the lines under "What the M1 firmware checks" and "What the M2 firmware adds".
 5. **Look at the screen:** the Smart Parks logo, upright, and after a few seconds the status screen.
 6. **Press the buttons:** A refreshes the screen, B changes the mode. Note which is which.
@@ -118,4 +118,4 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 | Buttons: which is A (GPIO21) and which is B (GPIO14); pressed reads low | | | |
 | Battery voltage against a multimeter (divider 2); USB power sense | | | |
 | Status screen readable, 20 columns by 11 rows | | | |
-| Web flasher: port found, bootloader entered without a button, firmware boots | | | |
+| Station app, Flash: port found, bootloader entered without a button, firmware boots | | | |

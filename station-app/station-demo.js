@@ -1,5 +1,5 @@
 // A station made of JavaScript, answering as the firmware's control.c does. The web app
-// uses it in its demo mode (station.html?demo=1), and the tests use it to lose and damage
+// uses it in the demo mode of its Manage page (manage.html?demo=1), and the tests use it to lose and damage
 // lines. Its frames are synthetic: no device, no real address.
 
 import { frameLine, LineSplitter, parseLine } from "./station-protocol.js";

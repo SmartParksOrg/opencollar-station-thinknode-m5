@@ -97,13 +97,13 @@ The processor is always awake. Two parts sleep:
 
 Bluetooth is not started until it is asked for (D54).
 
-## Web flasher
+## Station app
 
-`flasher/index.html` is a static page that installs the firmware over Web Serial with ESP Web Tools. `tools/build_flasher_site.py` puts it together with the parts of one build and a manifest. The page flashes the bootloader, the partition table, the OTA data and the application at the offsets of the build's `flasher_args.json`, as `idf.py flash` does. It does not write `nvs`, `cfg` or `frames`, so an update keeps a station's settings and stored frames unless the user chooses to erase.
+A web app of two static pages, hosted on GitHub Pages and not on the station.
 
-## Station web app
+**Flash.** `station-app/index.html` is a static page that installs the firmware over Web Serial with ESP Web Tools. `tools/build_station_app.py` puts it together with the parts of one build and a manifest. The page flashes the bootloader, the partition table, the OTA data and the application at the offsets of the build's `flasher_args.json`, as `idf.py flash` does. It does not write `nvs`, `cfg` or `frames`, so an update keeps a station's settings and stored frames unless the user chooses to erase.
 
-`flasher/station.html` is a second static page. `station-protocol.js` holds the command protocol and the hand-over of frames, with no browser API in it, so the tests run it in Node. `station-transports.js` carries the lines over Web Serial or Web Bluetooth. `station-demo.js` is a station made of JavaScript, for the demo mode and the tests.
+**Manage.** `station-app/manage.html` is the second page. `station-protocol.js` holds the command protocol and the hand-over of frames, with no browser API in it, so the tests run it in Node. `station-transports.js` carries the lines over Web Serial or Web Bluetooth. `station-demo.js` is a station made of JavaScript, for the demo mode and the tests.
 
 ## Deliberately not on the station
 
