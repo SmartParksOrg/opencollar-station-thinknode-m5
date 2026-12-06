@@ -62,3 +62,81 @@ test("signal and time in a few characters", () => {
   assert.deepEqual([-70, -90, -100, -110, -125].map(signalBars), [4, 4, 3, 2, 1]);
   assert.deepEqual([0, 12, 89, 90, 1260, 5400, 86400].map(span), ["0 s", "12 s", "89 s", "2 min", "21 min", "2 h", "24 h"]);
 });
+
+// ---- the settings file ----
+
+import { readSettingsFile, settingsFile } from "../../station-app/station-settings.js";
+import { DemoStation } from "../../station-app/station-demo.js";
+import { Station } from "../../station-app/station-protocol.js";
+
+// What `lp0 get` answers, with a made-up key.
+const LP0 = {
+  key: "000102030405060708090A0B0C0D0E0F", id: "2", count: "10", region: "1", bounds: "1",
+  listen_hz: "869150000", answer_hz: "869525000", sf: "7", bw: "250", cr: "1", power: "14", cycled: "1", active: "1",
+};
+const ABOUT = { eui: "012345FFFE6789AB", firmware: "0.1.0-dev", now: new Date("2026-12-06T12:00:00.500Z") };
+
+test("an export holds the settings, and the key only when asked for", () => {
+  const withKey = settingsFile(LP0, { ...ABOUT, includeKey: true });
+  assert.equal(withKey.name, "opencollar-station-012345FFFE6789AB-settings.json");
+  const file = JSON.parse(withKey.text);
+  assert.deepEqual(
+    { type: file.type, version: file.version, exported: file.exported, station: file.station },
+    { type: "opencollar-station-settings", version: 1, exported: "2026-12-06T12:00:00Z", station: "012345FFFE6789AB" },
+  );
+  assert.deepEqual(file.lp0, {
+    key: LP0.key, id: 2, slots: 10, region: 1, bounds: 1, listen_hz: 869150000, answer_hz: 869525000, sf: 7, bw: 250, cr: 1, power: 14,
+  });
+  const without = settingsFile(LP0, { ...ABOUT, includeKey: false });
+  assert.ok(!without.text.includes(LP0.key));
+  assert.ok(!("key" in JSON.parse(without.text).lp0));
+});
+
+test("a station without key and place exports neither", () => {
+  const file = JSON.parse(settingsFile({ ...LP0, key: "none", id: "0", count: "0" }, { ...ABOUT, includeKey: true }).text);
+  assert.deepEqual(Object.keys(file.lp0), ["region", "bounds", "listen_hz", "answer_hz", "sf", "bw", "cr", "power"]);
+});
+
+test("an import gives the commands, radio settings first", () => {
+  const read = readSettingsFile(settingsFile(LP0, { ...ABOUT, includeKey: true }).text);
+  assert.deepEqual(read.commands, [
+    "lp0 set region=1 bounds=1 listen_hz=869150000 answer_hz=869525000 sf=7 bw=250 cr=1 power=14",
+    "lp0 place 2 10",
+    `lp0 key ${LP0.key}`,
+  ]);
+  assert.deepEqual([read.hasKey, read.hasPlace, read.station], [true, true, "012345FFFE6789AB"]);
+  const without = readSettingsFile(settingsFile(LP0, { ...ABOUT, includeKey: false }).text);
+  assert.equal(without.commands.length, 2);
+  assert.equal(without.hasKey, false);
+});
+
+test("a file that cannot be right is refused as a whole", () => {
+  const good = JSON.parse(settingsFile(LP0, { ...ABOUT, includeKey: true }).text);
+  const broken = (change) => {
+    const file = structuredClone(good);
+    change(file);
+    return JSON.stringify(file);
+  };
+  assert.throws(() => readSettingsFile("not json"), /not a settings file/);
+  assert.throws(() => readSettingsFile('{"type": "something-else", "lp0": {}}'), /not a settings file/);
+  assert.throws(() => readSettingsFile(broken((file) => (file.version = 2))), /newer kind/);
+  assert.throws(() => readSettingsFile(broken((file) => (file.lp0.power = 30))), /"power"/);
+  assert.throws(() => readSettingsFile(broken((file) => (file.lp0.sf = "7"))), /"sf"/);
+  assert.throws(() => readSettingsFile(broken((file) => (file.lp0.id = 10))), /"id"/);
+  assert.throws(() => readSettingsFile(broken((file) => delete file.lp0.slots)), /"slots"/);
+  assert.throws(() => readSettingsFile(broken((file) => (file.lp0.key = "1234"))), /"key"/);
+  assert.throws(() => readSettingsFile(broken((file) => (file.lp0.key = "lp0 key x\nlp0 stop"))), /"key"/);
+});
+
+test("the settings of one station arrive on another", async () => {
+  const first = new Station(new DemoStation(), { timeoutMs: 20 });
+  await first.ok("lp0 set power=14 answer_hz=869525000");
+  await first.ok("lp0 place 2 10");
+  const file = settingsFile(await first.ok("lp0 get"), { ...ABOUT, includeKey: true });
+  // The second station has no key and no place yet.
+  const second = new Station(new DemoStation({ provisioned: false }), { timeoutMs: 20 });
+  for (const command of readSettingsFile(file.text).commands) await second.ok(command);
+  const { cycled: _c, active: _a, ...got } = await second.ok("lp0 get");
+  const { cycled: _d, active: _b, ...sent } = await first.ok("lp0 get");
+  assert.deepEqual(got, sent);
+});

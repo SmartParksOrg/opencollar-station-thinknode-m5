@@ -39,3 +39,4 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - Who was heard: the station keeps a list of the last 16 senders with their frame count, last time and signal, the `heard` command gives it, and the Manage page shows it in its own block.
 - `status` gives the GNSS accuracy in metres, `accuracy_m`, in place of `hdop`.
 - The Manage page sets frequencies and power on a scale with a slider, and offers reply slots and station id as choices.
+- The Manage page exports an LP0 station's settings to a file, with or without the key, and imports such a file.

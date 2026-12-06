@@ -81,3 +81,66 @@ export function span(seconds) {
   if (seconds < 5400) return `${Math.round(seconds / 60)} min`;
   return `${Math.round(seconds / 3600)} h`;
 }
+
+// ---- the settings file: a station's LP0 settings, to keep or to give to another station ----
+
+export const SETTINGS_FILE_TYPE = "opencollar-station-settings";
+const RADIO_NAMES = ["region", "bounds", "listen_hz", "answer_hz", "sf", "bw", "cr", "power"];
+
+/**
+ * The settings file for what `lp0 get` answered. The key goes in only when asked for, and
+ * the place only when the station has one.
+ */
+export function settingsFile(lp0, { includeKey, eui, firmware, now = new Date() }) {
+  const settings = {};
+  if (includeKey && lp0.key !== "none") settings.key = lp0.key;
+  if (Number(lp0.count) > 0) Object.assign(settings, { id: Number(lp0.id), slots: Number(lp0.count) });
+  for (const name of RADIO_NAMES) settings[name] = Number(lp0[name]);
+  const file = { type: SETTINGS_FILE_TYPE, version: 1, exported: now.toISOString().replace(/\.\d+Z$/, "Z"), station: eui, firmware, lp0: settings };
+  return { name: `opencollar-station-${eui}-settings.json`, text: JSON.stringify(file, null, 2) + "\n" };
+}
+
+/**
+ * Read a settings file. Returns the commands that give a station these settings, and
+ * whether the file carries a key and a place. Throws with the reason when the text is no
+ * settings file or a value in it cannot be right; nothing is sent then.
+ */
+export function readSettingsFile(text) {
+  let file;
+  try {
+    file = JSON.parse(text);
+  } catch {
+    throw new Error("This is not a settings file.");
+  }
+  if (file?.type !== SETTINGS_FILE_TYPE || typeof file.lp0 !== "object" || file.lp0 === null) throw new Error("This is not a settings file.");
+  if (file.version !== 1) throw new Error("This settings file is of a newer kind than this app knows.");
+  const settings = file.lp0;
+  const whole = (name, min, max) => {
+    const value = settings[name];
+    if (!Number.isInteger(value) || value < min || value > max) throw new Error(`The settings file has no usable "${name}".`);
+    return value;
+  };
+  const radio = {
+    region: whole("region", 1, 13),
+    bounds: whole("bounds", 0, 1),
+    listen_hz: whole("listen_hz", 150000000, 960000000),
+    answer_hz: whole("answer_hz", 150000000, 960000000),
+    sf: whole("sf", 5, 12),
+    bw: whole("bw", 125, 500),
+    cr: whole("cr", 1, 4),
+    power: whole("power", POWER_DBM.min, POWER_DBM.max),
+  };
+  // The radio settings first: the station checks them as a whole and may refuse them.
+  const commands = [`lp0 set ${RADIO_NAMES.map((name) => `${name}=${radio[name]}`).join(" ")}`];
+  const hasPlace = "slots" in settings || "id" in settings;
+  if (hasPlace) {
+    const slots = whole("slots", 1, 255);
+    commands.push(`lp0 place ${whole("id", 0, slots - 1)} ${slots}`);
+  }
+  const hasKey = "key" in settings;
+  if (hasKey) {
+    if (typeof settings.key !== "string" || !/^[0-9a-fA-F]{32}$/.test(settings.key)) throw new Error('The settings file has no usable "key".');
+    commands.push(`lp0 key ${settings.key.toUpperCase()}`);
+  }
+  return { commands, hasKey, hasPlace, station: typeof file.station === "string" ? file.station : "" };
+}
