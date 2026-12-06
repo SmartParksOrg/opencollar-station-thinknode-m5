@@ -20,7 +20,7 @@ Allowed when a milestone needs them, not used yet:
 | --- | --- | --- |
 | SX1262 driver | Semtech `sx126x_driver` with an own HAL, or RadioLib | Clear BSD / MIT |
 | JSON, base64 | ESP-IDF components or hand-written formatting | Apache-2.0 |
-| LP0 and LoRaWAN framing | OpenCollar Edge firmware sources | See below |
+| LP0 and LoRaWAN framing | OpenCollar Edge firmware sources | See below; LP0 codec and crypto are in `third_party/lp0_core` |
 
 Any other dependency needs Tim's agreement first and a row in this file.
 
@@ -36,13 +36,22 @@ Rules for every file taken:
 
 - Record the source repository, branch, commit and path in the table below.
 - Keep the origin in the header of the file.
-- Until Tim has named the licence text these files carry, mark them "Smart Parks / IRNAS, notice removal agreed 2026-12-02".
+- Do not remove or rewrite a copyright notice that is in a file. Which licence text the reused files finally carry is for Tim to name; until then the provenance table says what was agreed.
 - Never copy the firmware's `settings.json` defaults for keys or addresses.
 - Do not take `lib/lorawan_tools/AES-128_V10.c` and `Encrypt_V20.c`. They are by Ideetron B.V. under LGPL-3.0, third-party code that the agreement does not cover. The station uses the mbedTLS of ESP-IDF for AES and CMAC.
-- Nothing from the firmware is published here before Tim has confirmed the notice and licence text of the files concerned (D29 in `docs/decisions.md`).
+- The files taken so far carry a DEWESoft RealTime copyright notice. Tim confirmed on 2026-12-06 that this is in order and that there is full agreement to use and open-source the code (D31 in `docs/decisions.md`). The original notice stays in each file until the rights holders change it upstream.
 
 ### Provenance of reused files
 
 | File here | Source repository | Branch | Commit | Source path | Notice |
 | --- | --- | --- | --- | --- | --- |
-| (none yet) | | | | | |
+| `third_party/lp0_core/include/lp0_codec.h` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_codec.h` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/include/lp0_crypto.h` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_crypto.h` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/src/lp0_codec.c` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_codec.c` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+| `third_party/lp0_core/src/lp0_crypto.c` | smartparks-opencollar-edge-fw | fix/existing-lp0-implementation | `891dc4ae5ebc1a5a88701872051a4c5cbe2c447e` | `app/src/lp0/lp0_crypto.c` | Carries a DEWESoft RealTime notice. Use and open-source publication agreed (Tim, 2026-12-06) |
+
+Changes made to these files: the Zephyr, tinycrypt and lorawan_tools includes are replaced by `third_party/lp0_core/port/lp0_port.h`, and the two tinycrypt call sites by `lp0_port_cmac()`. Nothing else. The files under `port/` and `tests/` are this repository's own work.
+
+### Not taken, and not to be taken
+
+`lib/lorawan_tools/AES-128_V10.c` and `Encrypt_V20.c` in the firmware are by Ideetron B.V. under LGPL-3.0. They are third-party code that no agreement with IRNAS covers. The station uses the mbedTLS of ESP-IDF for AES and CMAC.
