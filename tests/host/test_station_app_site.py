@@ -91,5 +91,26 @@ class FlashManifestTest(unittest.TestCase):
         self.assertIs(self.manifest["new_install_prompt_erase"], True)
 
 
+class InstallerEntryTest(unittest.TestCase):
+    """The module through which the Flash page reaches the installer's hashed chunks."""
+
+    #: The calls of `install-button.js`, shortened, with made-up chunk names.
+    BUTTON = (
+        'let t;const o=()=>null!=t?t:t=import("./index-AbC_1.js").then((function(e){return e.q})),'
+        'n=async t=>{import("./install-dialog-Xy-9.js");const{requestUsbSerialPort:u}=await o();'
+        'import("./no-port-picked-Zz0.js").then((e=>e.openNoPortPickedDialog((()=>n(t)))))}'
+    )
+
+    def test_the_chunk_names_are_taken_from_the_install_button(self) -> None:
+        entry = load_tool().installer_entry(self.BUTTON)
+        self.assertIn('import("./esp-web-tools/install-dialog-Xy-9.js")', entry)
+        self.assertIn('import("./esp-web-tools/no-port-picked-Zz0.js")', entry)
+        self.assertIn('import("./esp-web-tools/index-AbC_1.js").then((module) => module.q.requestUsbSerialPort())', entry)
+
+    def test_a_changed_bundle_stops_the_build(self) -> None:
+        with self.assertRaises(ValueError):
+            load_tool().installer_entry(self.BUTTON.replace("install-dialog-", "dialog-"))
+
+
 if __name__ == "__main__":
     unittest.main()
