@@ -38,7 +38,8 @@ The example is synthetic: the EUI, the address in the frame and the payload are 
 | `v` | integer | Version of this object, `1` |
 | `seq` | integer | Sequence number of the line, counted by the station |
 | `time_source` | string | Where the time came from: `gnss`, `rtc`, `host` or `none` |
-| `mode` | string | The radio profile the frame was received in: `lp1` (`lp1_monitor`) or `lp0` (`lp0_discovery`) |
+| `mode` | string | The radio profile the frame was received in: `lp1` (`lp1_monitor`) or `lp0` (`lp0_discovery`, or an LP0 offload) |
+| `lat`, `lon` | number | Where the station was when it received the frame, in degrees with seven decimals. Only present when the station had a GNSS fix in the last hour |
 
 ## Time
 

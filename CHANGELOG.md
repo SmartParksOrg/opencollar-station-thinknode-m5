@@ -10,6 +10,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - The compile-time option `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. A build with the option on stops with an error, because the tree has no transmit code.
 - The documents: architecture, roadmap, decisions, licensing with a provenance table, the security policy, the hardware facts of the ThinkNode M5, the station line format and the serial protocol.
 - Host tests that parse synthetic station lines with the parser of Smart Parks Protect, pinned by commit.
+- Every station line carries the station's own position, `lat` and `lon` in its `station` object, when the station has a GNSS fix.
 - Power saving in the LP0 station: the radio sleeps between listens while it waits for a tracker, timed to the trackers' wake preamble, and the GNSS receiver sleeps after a fix. Not run on a device.
 - A station web app, `station.html`, beside the flasher: status, time, mode, LP0 settings and the stored frames as a file, over USB or Bluetooth. `?demo=1` runs it against a simulated station.
 - The web flasher offers both firmwares in step 2: receive only, and the LP0 station marked experimental. The LP0 station sends at 22 dBm by default.

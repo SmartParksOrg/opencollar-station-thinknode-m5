@@ -85,6 +85,14 @@ int main(void)
     emit(&line);
     line.lp0_version = 0;
 
+    /* A station that knows where it is says so, south and west included. */
+    line.sequence = 5;
+    line.has_position = true;
+    line.latitude_e7 = -338500000;
+    line.longitude_e7 = -5000000;
+    emit(&line);
+    line.has_position = false;
+
     /* What the writer must refuse. */
     char out[STATION_LINE_MAX_CHARS];
     line.size = 0;

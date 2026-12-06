@@ -53,14 +53,14 @@ class FirmwareLineTest(unittest.TestCase):
         self.assertEqual(self.eui, STATION_EUI)
 
     def test_one_line_per_frame_each_ending_in_a_newline(self) -> None:
-        self.assertEqual(len(self.lines), 5)
+        self.assertEqual(len(self.lines), 6)
         for line in self.lines:
             self.assertTrue(line.endswith("\n"))
             self.assertEqual(line.count("\n"), 1)
             self.assertTrue(line.startswith("{"))
 
     def test_protect_accepts_every_lorawan_sized_frame(self) -> None:
-        self.assertEqual([frame.line for frame in self.log.frames], [1, 2, 3, 5])
+        self.assertEqual([frame.line for frame in self.log.frames], [1, 2, 3, 5, 6])
 
     def test_protect_refuses_the_short_transport_frame(self) -> None:
         self.assertEqual([number for number, _ in self.log.errors], [4])
@@ -107,6 +107,14 @@ class FirmwareLineTest(unittest.TestCase):
         self.assertEqual(frame.source_eui, "A0A1A2A3A4A5A6A7")
         self.assertEqual((frame.session, frame.window, frame.slot), (7, 2, 1))
         self.assertEqual(len(frame.data), 23)
+
+    def test_station_position(self) -> None:
+        """Only a station with a fix writes its position; Protect reads the line all the same."""
+        station = self.log.frames[4].document["station"]
+        self.assertEqual((station["lat"], station["lon"]), (-33.85, -0.5))
+        self.assertIn('"lat": -33.8500000, "lon": -0.5000000', self.lines[5])
+        for frame in self.log.frames[:4]:
+            self.assertNotIn("lat", frame.document["station"])
 
     def test_no_lp0_object_outside_a_session_and_the_fixed_fields(self) -> None:
         for number, line in enumerate(self.lines):
