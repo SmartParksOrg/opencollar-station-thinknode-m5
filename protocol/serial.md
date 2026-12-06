@@ -23,6 +23,19 @@ The host may send a line of text, ended by CR, LF or both.
 
 The station answers `radio` in the log with a `listening:` line. An unknown line gives a warning in the log. No command makes the station transmit.
 
+### Commands of the LP0 station variant
+
+Only in a firmware built with the transmit option (see the README).
+
+| Line | Effect |
+| --- | --- |
+| `lp0 key <32 hex digits>` | Store the cluster master key. The station never prints it back |
+| `lp0 place <id> <count>` | This station's id and the number of stations in the cluster; the id is below the count, and the count is what the trackers are set to |
+| `lp0 start` | Start the station mode now. A station that has its key and place starts in it by itself |
+| `lp0 stop` | Leave the station mode and listen in `lp1_monitor` |
+
+In station mode the log shows each change of the station's phase, and every frame of an offload is printed as a station line after it is stored.
+
 Frames received passively are printed live and not stored. Stored frames are those of an LP0 offload (M4): they are in flash before the station confirms them to the tracker, and stay there until `frames clear`.
 
 Once a minute the station logs its counters: frames, CRC errors, header errors and frames dropped because the host did not keep up.

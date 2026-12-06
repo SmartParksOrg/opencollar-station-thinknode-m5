@@ -16,7 +16,7 @@ There is no release yet. After the first release, only the latest tagged release
 | --- | --- | --- |
 | Received frames | Not stored; printed over USB serial | Stored in flash, each inner frame still encrypted under the tracker's own keys |
 | DevAddr of trackers in range | In clear text in every frame | The same |
-| Cluster master key | Not present | Stored on the station from M4; LP0 session keys are derived from it |
+| Cluster master key | Not present in the default firmware | In the LP0 station variant: in the `cfg` partition, in the clear until flash encryption (M7). It is set over the serial cable, also in the clear |
 | The station's own GNSS track | Not present | Stored with the frames from M5 |
 | Device keys of trackers, LP1 session keys | Never | Never; they do not leave the server |
 

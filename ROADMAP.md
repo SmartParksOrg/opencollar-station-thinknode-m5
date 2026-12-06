@@ -27,7 +27,7 @@ Preparation that needs no device:
 | The LP0 core: frame timing, profile and channel plan | Done, in `third_party/lp0_core` (D33) |
 | The LP0 core: handover timing and signal policy | Done (D37) |
 | The LP0 station's protocol logic, tested through whole visits against a simulated tracker | Done, in `components/lp0_station` (D38 to D40) |
-| The station joined to the radio: transmit in the radio driver, the cluster key and the transmit counter in flash, stored frames with their `lp0` object | Open |
+| The station joined to the radio: transmit in the radio driver behind the build option, the cluster key and the transmit counter in flash, stored frames with their `lp0` object | Done as the LP0 station variant (D41 to D43). Not run on a device, not tried against a tracker |
 | The LP0 core: the command window on port 34 (`lp0_security`) | Open (D34, D39) |
 | The LP0 core synced to the released protocol version | Open, waits for the release |
 

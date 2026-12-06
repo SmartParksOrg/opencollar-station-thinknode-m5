@@ -26,7 +26,7 @@ jobs:
           . "$IDF_PATH/export.sh"
           idf.py build
 
-      - name: The radio must not transmit
+      - name: The default firmware holds no transmit code
         shell: bash
         run: grep -qx '# CONFIG_STATION_RADIO_TX_ENABLE is not set' sdkconfig
 
@@ -35,6 +35,15 @@ jobs:
         run: |
           . "$IDF_PATH/export.sh"
           python tools/check_image_size.py build/opencollar-station-thinknode-m5.bin partitions.csv
+
+      - name: Build the LP0 station variant, which may transmit
+        shell: bash
+        run: |
+          . "$IDF_PATH/export.sh"
+          idf.py -B build-lp0 -D SDKCONFIG=build-lp0/sdkconfig \
+            -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.lp0" build
+          grep -qx 'CONFIG_STATION_RADIO_TX_ENABLE=y' build-lp0/sdkconfig
+          python tools/check_image_size.py build-lp0/opencollar-station-thinknode-m5.bin partitions.csv
 
       - name: Assemble the web flasher
         shell: bash

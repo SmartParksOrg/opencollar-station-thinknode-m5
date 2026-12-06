@@ -10,6 +10,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - The compile-time option `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. A build with the option on stops with an error, because the tree has no transmit code.
 - The documents: architecture, roadmap, decisions, licensing with a provenance table, the security policy, the hardware facts of the ThinkNode M5, the station line format and the serial protocol.
 - Host tests that parse synthetic station lines with the parser of Smart Parks Protect, pinned by commit.
+- The LP0 station variant, built with `sdkconfig.defaults.lp0`: the radio can transmit at a given time, behind `CONFIG_STATION_RADIO_TX_ENABLE`; the station logic is joined to the radio, the frame log and the settings; serial commands `lp0 key`, `lp0 place`, `lp0 start` and `lp0 stop`; frames of an offload carry an `lp0` object. The default firmware still holds no transmit code. Not run on a device.
 - The LP0 station's protocol logic in `components/lp0_station`: discovery, the channel switch, DATA windows with reassembly, storage before receipt, FINISH. Tested on the host through whole visits against a simulated tracker. Not yet joined to the radio.
 - The LP0 handover timing and signal policy in `third_party/lp0_core`.
 - A frame log in the `frames` partition: checksummed records, stored and read back before they count, safe against a power cut at any byte. Serial commands `frames` and `frames clear`.

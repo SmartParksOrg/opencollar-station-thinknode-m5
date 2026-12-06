@@ -75,11 +75,17 @@ A station file can also be uploaded to Protect by hand, without Protect Go.
 
 The station is a carrier and nothing more. It holds no tracker keys and cannot read what it carries, so a lost station gives away no animal's data. `ARCHITECTURE.md` describes the inside of the firmware.
 
-## The radio does not transmit
+## Transmitting
 
-In milestones M1 to M3 the station only receives. This is enforced at build time: the option `CONFIG_STATION_RADIO_TX_ENABLE` is off by default, there is no transmit code in the tree, and a build with the option on stops with an error. CI checks that the option is off in the built image.
+The firmware you build by default, and the one on the web flasher, only receives. The option `CONFIG_STATION_RADIO_TX_ENABLE` is off, and without it the firmware holds no transmit command at all. CI checks that the option is off in the published image.
 
-From M4 the station transmits inside the LP0 protocol only. It never transmits on LP1.
+A station that takes an offload must answer the tracker. That is the LP0 station variant, built with the option on:
+
+```bash
+idf.py -B build-lp0 -D SDKCONFIG=build-lp0/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.lp0" build
+```
+
+It transmits inside the LP0 protocol only, never on LP1, at 14 dBm unless set otherwise. It has not run on a device and has not been tried against a real tracker: do not use it in the field yet.
 
 ## Supported hardware
 
