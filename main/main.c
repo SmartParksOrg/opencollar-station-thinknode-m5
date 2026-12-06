@@ -5,9 +5,11 @@
  * from the radio through capture to the serial port; main is the only place that knows
  * all three.
  *
- * M2: passive reception. The radio receives and never transmits.
+ * The default firmware only receives. A firmware built with CONFIG_STATION_RADIO_TX_ENABLE
+ * is also an LP0 station: it answers trackers and takes their offload.
  */
 
+#include <stdio.h>
 #include <string.h>
 
 #include "esp_app_desc.h"
@@ -20,6 +22,7 @@
 #include "capture.h"
 #include "display.h"
 #include "frame_log.h"
+#include "lp0_station.h"
 #include "radio.h"
 #include "transfer_serial.h"
 
@@ -52,7 +55,17 @@ static void frame_task(void *arg)
     static char line[STATION_LINE_MAX_CHARS];
     TickType_t last_log = xTaskGetTickCount();
     for (;;) {
-        if (radio_receive(&frame, pdMS_TO_TICKS(1000)) == ESP_OK) {
+        const bool received = radio_receive(&frame, pdMS_TO_TICKS(50)) == ESP_OK;
+#if CONFIG_STATION_RADIO_TX_ENABLE
+        if (lp0_station_active()) {
+            /* The station takes every event; what it stores it also prints. */
+            if (received) {
+                lp0_station_handle(&frame);
+            }
+            lp0_station_tick();
+        } else
+#endif
+        if (received && frame.event == RADIO_EVENT_FRAME) {
             ESP_ERROR_CHECK(capture_line(&frame, line, sizeof(line)));
             ESP_ERROR_CHECK(transfer_serial_write_line(line));
         }
@@ -66,6 +79,50 @@ static void frame_task(void *arg)
         }
     }
 }
+
+#if CONFIG_STATION_RADIO_TX_ENABLE
+static void on_stored(const char *line)
+{
+    ESP_ERROR_CHECK(transfer_serial_write_line(line));
+}
+
+/* "lp0 key <32 hex digits>", "lp0 place <id> <count>", "lp0 start", "lp0 stop". */
+static bool on_lp0_command(const char *arguments)
+{
+    unsigned id, count;
+    if (strncmp(arguments, "key ", 4) == 0 && strlen(arguments + 4) == 32) {
+        uint8_t key[16];
+        for (int i = 0; i < 16; i++) {
+            unsigned byte;
+            if (sscanf(arguments + 4 + 2 * i, "%2x", &byte) != 1) {
+                return false;
+            }
+            key[i] = (uint8_t)byte;
+        }
+        ESP_ERROR_CHECK(lp0_station_set_key(key));
+        ESP_LOGI(TAG, "lp0: cluster key stored"); /* the key itself is never shown */
+        return true;
+    }
+    if (sscanf(arguments, "place %u %u", &id, &count) == 2 && count > 0 && count <= 255 && id < count) {
+        ESP_ERROR_CHECK(lp0_station_set_place((uint8_t)id, (uint8_t)count));
+        ESP_LOGI(TAG, "lp0: station %u of %u", id, count);
+        return true;
+    }
+    if (strcmp(arguments, "start") == 0) {
+        if (lp0_station_begin() != ESP_OK) {
+            ESP_LOGW(TAG, "lp0: not started");
+        }
+        return true;
+    }
+    if (strcmp(arguments, "stop") == 0) {
+        lp0_station_end();
+        ESP_ERROR_CHECK(radio_set_profile(RADIO_PROFILE_LP1_MONITOR));
+        ESP_LOGI(TAG, "lp0: station mode off");
+        return true;
+    }
+    return false;
+}
+#endif
 
 static bool print_stored_line(const char *record, size_t length, uint32_t sequence, void *arg)
 {
@@ -92,6 +149,15 @@ static void on_command(const char *line)
         ESP_LOGI(TAG, "frames: cleared");
         return;
     }
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    if (strncmp(line, "lp0 ", 4) == 0 && on_lp0_command(line + 4)) {
+        return;
+    }
+    if (strncmp(line, PREFIX, strlen(PREFIX)) == 0 && lp0_station_active()) {
+        ESP_LOGW(TAG, "the station mode is on; \"lp0 stop\" first");
+        return;
+    }
+#endif
     if (strncmp(line, PREFIX, strlen(PREFIX)) == 0 &&
         radio_profile_by_name(line + strlen(PREFIX), &profile) == ESP_OK) {
         ESP_ERROR_CHECK(radio_set_profile(profile));
@@ -103,8 +169,12 @@ static void on_command(const char *line)
 void app_main(void)
 {
     const esp_app_desc_t *app = esp_app_get_description();
-    ESP_LOGI(TAG, "%s %s, M2 passive reception: the radio receives and never transmits", app->project_name,
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    ESP_LOGW(TAG, "%s %s, LP0 station build: the radio MAY TRANSMIT, inside the LP0 protocol only", app->project_name,
              app->version);
+#else
+    ESP_LOGI(TAG, "%s %s, receive-only build: the radio never transmits", app->project_name, app->version);
+#endif
 
     /* Power and pins first, then the radio, then what consumes its frames. */
     ESP_ERROR_CHECK(board_init());
@@ -116,6 +186,15 @@ void app_main(void)
     ESP_ERROR_CHECK(capture_init());
     ESP_ERROR_CHECK(transfer_serial_init(on_command));
     ESP_ERROR_CHECK(radio_start(RADIO_PROFILE_LP1_MONITOR));
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    ESP_ERROR_CHECK(lp0_station_init(on_stored));
+    /* The station's first purpose: once it has its key and its place, it is a station. */
+    if (lp0_station_provisioned()) {
+        ESP_ERROR_CHECK(lp0_station_begin());
+    } else {
+        ESP_LOGW(TAG, "no cluster key or place yet: listening only. Set them with \"lp0 key\" and \"lp0 place\"");
+    }
+#endif
     if (xTaskCreate(frame_task, "frames", FRAME_TASK_STACK_BYTES, NULL, tskIDLE_PRIORITY + 3, NULL) != pdPASS) {
         ESP_ERROR_CHECK(ESP_ERR_NO_MEM);
     }

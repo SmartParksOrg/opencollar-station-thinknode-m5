@@ -1,5 +1,6 @@
 # ESP-IDF build output and local configuration
 build/
+build-lp0/
 sdkconfig
 sdkconfig.old
 managed_components/

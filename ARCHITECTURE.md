@@ -42,7 +42,7 @@ The station EUI is derived from the ESP32-S3 base MAC: `FF FE` is inserted in th
 | `components/radio` | SX1262 with a receive-only command set, the two profiles, the radio task | M2: continuous reception. Not run on a device yet |
 | `components/display` | E-paper (SSD1681). Shows the Smart Parks logo at start, from a low-priority task; a display error is logged and does not stop the station | Logo only. Status screen in M5. Not run on a device yet |
 | `components/frame_log` | Received frames kept in the `frames` partition until a host has taken them: an append-only log of checksummed records. The log itself is plain C and runs in the host tests on a simulated flash, power cuts included | Built; filled by the LP0 station (M4). Not run on a device yet |
-| `components/lp0_station` | What a station does in an LP0 visit: OFFER in its slot, ACCEPT with its channel, the switch, LINK_READY, DATA windows with reassembly, storage, receipts, FINISH. Plain C behind a small port; tested on the host against a simulated tracker | Logic built and tested; not yet joined to the radio |
+| `components/lp0_station` | What a station does in an LP0 visit: OFFER in its slot, ACCEPT with its channel, the switch, LINK_READY, DATA windows with reassembly, storage, receipts, FINISH. Plain C behind a small port; tested on the host against a simulated tracker | Logic built and tested on the host. Joined to the radio, the frame log and the settings in the LP0 station variant; that part has not run on a device |
 | `components/capture` | A frame and its metadata to a station line; the station EUI. The line writer is plain C and also runs in the host tests | M2 |
 | `components/transfer_serial` | Station lines out over USB serial and text commands in; later the framed command set of `protocol/serial.md` | M2 |
 
@@ -61,9 +61,11 @@ In M2 there are four tasks: `radio` (highest priority), `frames` (takes frames f
 - **Storage comes before any receipt.** In an LP0 session the station writes a frame to flash, and only then confirms it to the tracker. A tracker may delete what the station confirmed, so a frame that is confirmed and not stored is lost for good.
 - The radio task hands frames to the other tasks through a queue and never waits for a transport, a display or a host. When the queue is full the frame is dropped and counted.
 
-## No transmit
+## Transmit
 
-The radio component has one option, `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. In M1 to M3 there is no transmit code: the radio's command set holds no SetTx, no power amplifier setting and no write to the data buffer (D23). `components/radio/radio.c` also stops the build when the option is on. CI checks the option in the built configuration. From M4, all transmit code is compiled only with the option on and lives in the LP0 station protocol; the LP1 monitor has no transmit path.
+The radio component has one option, `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. Off, the firmware has no transmit code: the radio's command set holds no SetTx, no power amplifier setting and no write to the data buffer (D23). This is the published firmware.
+
+On, the radio driver gets those commands behind one function, `radio_transmit()`, and `components/lp0_station/lp0_station.c` is built: the only caller. It sends a frame at a given time on the clock of the radio's own events, because a tracker counts its slots from the end of its own frame (D41). CI builds both variants and checks the option in each. The LP1 monitor has no transmit path in either.
 
 ## Partition table
 

@@ -12,7 +12,7 @@ Milestones M1 to M3. The LP0 station protocol (M4) waits for the released protoc
 - **M2 Passive reception:** continuous RX with two switchable profiles, frames printed as station lines over USB serial.
 - **M3 End to end:** a captured file is accepted by Protect on the dev server. This step is done by Tim, not by the firmware.
 
-State today: M1 and M2 are written and build, and have not run on a device. M3 needs a device and Tim.
+State today: M1, M2 and the LP0 station of M4 are written and build, and have not run on a device. The protocol follows development version 6 (D35).
 
 Allowed in parallel, only if Tim asks for it: preparing the portable LP0 core (`lp0_codec`, `lp0_crypto`, `lp0_security`, `lp0_channel_plan`, frame timing, `lorawan_tools`) as a library without Zephyr or LR11xx dependencies, with the firmware's own fixtures as tests. Take it from the branch and commit Tim names, and expect to re-sync when the release version lands.
 
@@ -29,7 +29,7 @@ Out of scope until told otherwise: LP0 discovery replies and sessions on the air
 - Never take `AES-128_V10.c` or `Encrypt_V20.c` from the firmware's `lorawan_tools`: they are Ideetron's, under LGPL-3.0. Use the mbedTLS of ESP-IDF.
 - Never copy the firmware's `settings.json` defaults for keys or addresses, and never commit keys, real device addresses, EUIs of deployed devices, or captured field data. Test data is synthetic.
 - Never touch production systems. The Protect dev server is read-only for you.
-- The radio must not transmit in M1 to M3. Transmit is guarded by `CONFIG_STATION_RADIO_TX_ENABLE`, which is off. Do not turn it on, and do not add a transmit code path outside that guard.
+- Transmit is guarded by `CONFIG_STATION_RADIO_TX_ENABLE`, which is off by default and stays off in `sdkconfig.defaults` and in the published firmware. All transmit code sits inside that guard and is reached only through `radio_transmit()`, called only by the LP0 station. Never transmit on LP1 (D41).
 - All code, comments, docs and issues in English.
 - Record every design decision in `docs/decisions.md` with date and reason.
 - The two devices: unit A stays on original firmware until the backup and restore procedure is proven on unit B.
@@ -52,6 +52,9 @@ ESP-IDF is pinned to **v5.5.6** (D11). To change the version, change `README.md`
 ```bash
 # Build, in the pinned container
 docker run --rm -v "$PWD":/project -w /project espressif/idf:v5.5.6 idf.py build
+
+# The LP0 station variant, which may transmit
+docker run --rm -v "$PWD":/project -w /project espressif/idf:v5.5.6 idf.py -B build-lp0 -D SDKCONFIG=build-lp0/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.lp0" build
 
 # Image size gate: the application must stay under 90 % of the ota_0 partition
 python3 tools/check_image_size.py build/opencollar-station-thinknode-m5.bin partitions.csv

@@ -74,6 +74,17 @@ int main(void)
     line.size = 5;
     emit(&line);
 
+    /* A frame received in an LP0 session carries the `lp0` object. */
+    line.sequence = 4;
+    line.size = 23;
+    line.lp0_version = 6;
+    line.lp0_source_eui = "A0A1A2A3A4A5A6A7";
+    line.lp0_session = 7;
+    line.lp0_window = 2;
+    line.lp0_slot = 1;
+    emit(&line);
+    line.lp0_version = 0;
+
     /* What the writer must refuse. */
     char out[STATION_LINE_MAX_CHARS];
     line.size = 0;

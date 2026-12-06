@@ -18,3 +18,6 @@ CONFIG_ESP_CONSOLE_UART_BAUDRATE=921600
 
 # AES-CMAC for the LP0 core (third_party/lp0_core).
 CONFIG_MBEDTLS_CMAC_C=y
+
+# A tick of one millisecond: the LP0 station keeps slots of a few tens of milliseconds.
+CONFIG_FREERTOS_HZ=1000

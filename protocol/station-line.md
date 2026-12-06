@@ -46,7 +46,20 @@ M2 has no clock. With `time_source` `none` the station writes the time from its 
 
 ## The `lp0` object
 
-Do not write an `lp0` object in M2. It belongs to frames received inside an LP0 session, with the protocol's own version number, and comes with M4.
+A frame received inside an LP0 session, and the inner frame of an LP0 STATUS, has an `lp0` object beside `rxpk` and `station`. Passive frames have none.
+
+```json
+"lp0": {"version": 6, "source_eui": "A0A1A2A3A4A5A6A7", "session": 7, "window": 2, "slot": 1}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `version` | The LP0 protocol's own version number |
+| `source_eui` | The tracker, as it named itself in discovery; for a STATUS the station that sent it. A claim: Protect confirms it against its registry and the frame's MIC |
+| `session` | The session id the station gave the visit; `0` for a STATUS |
+| `window`, `slot` | Where the frame sat in the offload |
+
+The keys are those the collar firmware's station writes, and Protect's parser reads them.
 
 ## What goes into a file for Protect
 

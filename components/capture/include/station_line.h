@@ -17,7 +17,7 @@ extern "C" {
 
 #define STATION_EUI_CHARS 16
 /* The longest line: 255 bytes of frame are 340 characters of base64, plus the fields. */
-#define STATION_LINE_MAX_CHARS 768
+#define STATION_LINE_MAX_CHARS 896
 #define STATION_LINE_FRAME_MAX_BYTES 255
 
 typedef struct {
@@ -33,6 +33,13 @@ typedef struct {
     int8_t snr_db;
     const uint8_t *data;
     size_t size;
+    /* A frame received inside an LP0 session, or carried by an LP0 STATUS frame, also gets
+       an `lp0` object. Leave lp0_version at 0 for any other frame. */
+    uint8_t lp0_version;        /**< the protocol's own version number; 0 writes no object */
+    const char *lp0_source_eui; /**< the tracker, or the station that sent the STATUS: sixteen hex digits */
+    uint32_t lp0_session;
+    uint16_t lp0_window;
+    uint8_t lp0_slot;
 } station_line_t;
 
 /**

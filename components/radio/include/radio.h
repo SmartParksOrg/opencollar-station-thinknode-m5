@@ -1,17 +1,21 @@
 /*
  * SX1262 radio: receive only. The radio task is the sole owner of the radio's SPI host.
  *
- * The command set in radio.c holds only what reception needs. There is no transmit
- * command in this component (docs/decisions.md, D13 and D23).
+ * Without CONFIG_STATION_RADIO_TX_ENABLE, which is the default, the command set in radio.c
+ * holds only what reception needs: the firmware has no transmit command at all. With the
+ * option on, radio_transmit() exists, for the LP0 station protocol and nothing else
+ * (docs/decisions.md, D13, D23 and D41).
  */
 
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #include "esp_err.h"
 #include "freertos/FreeRTOS.h"
+#include "sdkconfig.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -26,22 +30,33 @@ typedef enum {
     RADIO_PROFILE_COUNT,
 } radio_profile_id_t;
 
-/** What the radio is set to. Sync word, header, CRC and IQ are the same for every profile. */
+/** What the radio is set to. Sync word, header and CRC are the same for every setting. */
 typedef struct {
-    const char *name;         /**< "lp1_monitor" or "lp0_discovery" */
+    const char *name;         /**< "lp1_monitor", "lp0_discovery" or "lp0_station" */
     const char *mode;         /**< "lp1" or "lp0", as written in a station line */
     uint32_t frequency_hz;
-    uint8_t spreading_factor; /**< 7 to 12 */
+    uint8_t spreading_factor; /**< 5 to 12 */
     uint16_t bandwidth_khz;   /**< 125, 250 or 500 */
+    uint8_t coding_rate;      /**< 1 to 4 for 4/5 to 4/8 */
+    uint16_t preamble_symbols;
+    bool iq_inverted;
 } radio_profile_t;
 
-/** One received frame with a correct CRC, exactly as it came off the air. */
+/** What the radio task reports. */
+typedef enum {
+    RADIO_EVENT_FRAME,   /**< a frame was received */
+    RADIO_EVENT_TX_DONE, /**< a transmission asked for with radio_transmit() has ended */
+    RADIO_EVENT_TX_FAILED, /**< it was not sent: too late for its time, or the radio did not finish */
+} radio_event_t;
+
+/** One received frame with a correct CRC, exactly as it came off the air; or the end of a transmission. */
 typedef struct {
+    radio_event_t event;
     uint8_t data[RADIO_FRAME_MAX_BYTES];
     uint8_t size;
     int16_t rssi_dbm;         /**< of the packet, whole dBm */
     int8_t snr_db;            /**< whole dB, rounded */
-    int64_t uptime_us;        /**< when the radio reported the frame */
+    int64_t uptime_us;        /**< when the radio signalled the end of the frame, or of the transmission */
     radio_profile_t profile;  /**< what the radio was set to */
 } radio_frame_t;
 
@@ -70,13 +85,31 @@ esp_err_t radio_start(radio_profile_id_t profile);
 /** Change the profile. The radio task applies it between two frames. */
 esp_err_t radio_set_profile(radio_profile_id_t profile);
 
+/**
+ * Listen without end on a setting of the caller's own, as the LP0 station does on its
+ * discovery channel and its offload channel. `setting` is copied.
+ */
+esp_err_t radio_listen(const radio_profile_t *setting);
+
+#if CONFIG_STATION_RADIO_TX_ENABLE
+/**
+ * Send one frame at `at_uptime_us` on the clock of esp_timer_get_time(), with the power of
+ * CONFIG_STATION_LP0_TX_POWER_DBM. Reception stops for it. The result comes through
+ * radio_receive() as RADIO_EVENT_TX_DONE or RADIO_EVENT_TX_FAILED; after it the radio is in
+ * standby until the next radio_listen().
+ *
+ * For the LP0 station protocol only. The station never transmits on LP1.
+ */
+esp_err_t radio_transmit(const radio_profile_t *setting, const uint8_t *frame, size_t length, int64_t at_uptime_us);
+#endif
+
 /** The profile the radio is set to, or was last asked for. */
 const radio_profile_t *radio_profile(void);
 
 /** A profile by its name ("lp1_monitor", "lp0_discovery") or its mode ("lp1", "lp0"). */
 esp_err_t radio_profile_by_name(const char *name, radio_profile_id_t *profile);
 
-/** Wait for the next frame. Returns ESP_ERR_TIMEOUT when none came in time. */
+/** Wait for the next frame or transmission result. Returns ESP_ERR_TIMEOUT when none came in time. */
 esp_err_t radio_receive(radio_frame_t *frame, TickType_t wait);
 
 void radio_counters(radio_counters_t *counters);
