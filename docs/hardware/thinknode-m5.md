@@ -32,6 +32,28 @@ espefuse.py summary
 
 Then restore the backup once to prove recovery. Keep the backup and the command output out of the repository: they hold the device's MAC address and its original firmware.
 
+## What the M1 firmware checks
+
+Flash the firmware on unit B after the restore is proven, and read the log at 115200 baud. A good run prints, in this order:
+
+```text
+I (...) main: opencollar-station-thinknode-m5 0.1.0-dev, M1 bring-up: the radio does not receive or transmit
+I (...) board: I/O expander PCA9557 answers at 0x18
+I (...) board: expander inputs 0x.., peripheral power reads high
+I (...) board: PCB revision v1.0 (GNSS L76K)        or v2.0 (GNSS AG3352)
+I (...) radio: status 0x.. (chip mode 2), version string "SX126..."
+I (...) radio: SX126x answers on SPI, in standby; the radio is not configured and does not receive yet
+```
+
+A step that fails prints an error with its reason and the firmware restarts, so the same error repeats. Copy the log lines into the results below, without the MAC address that the boot loader prints.
+
+| Error | Likely cause |
+| --- | --- |
+| `no I/O expander at 0x18` | Wrong I2C pins or address |
+| `peripheral power was set high but reads low` | IO4 is not the power pin, or something pulls it down |
+| `BUSY stays high` | The radio has no power (GPIO46 or expander IO4), or BUSY or RESET is another pin |
+| `no SX126x in standby answers on SPI` | Wrong SPI pins; status 0x00 or 0xff means MISO is stuck |
+
 ## Results
 
 | Check | Unit | Date | Result |
@@ -43,4 +65,7 @@ Then restore the backup once to prove recovery. Keep the backup and the command 
 | PCB and GNSS revision | | | |
 | Backup read | | | |
 | Backup restored, original firmware works | | | |
-| SX1262 answers on SPI | | | |
+| I/O expander answers, inputs byte | | | |
+| PCB revision as the firmware reads it, against the print on the PCB | | | |
+| SX1262 answers on SPI: status byte and version string | | | |
+| Web flasher: port found, bootloader entered without a button, firmware boots | | | |

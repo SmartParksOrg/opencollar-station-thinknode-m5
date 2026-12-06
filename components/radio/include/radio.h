@@ -12,7 +12,12 @@ extern "C" {
 #endif
 
 /**
- * Start the component. A stub until M1 and M2: it logs and returns ESP_OK.
+ * M1: reset the SX1262 and prove that it answers on SPI. Reads the status and the
+ * version string, and leaves the chip in standby. It does not configure the radio,
+ * does not receive and cannot transmit. Call after board_init().
+ *
+ * Returns ESP_ERR_TIMEOUT when BUSY stays high and ESP_ERR_NOT_FOUND when what answers
+ * is not an SX126x in standby.
  */
 esp_err_t radio_init(void);
 

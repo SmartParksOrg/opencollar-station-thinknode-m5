@@ -2,7 +2,7 @@
 
 Open-source firmware that turns an [Elecrow ThinkNode M5](https://www.elecrow.com/) (ESP32-S3, SX1262) into a handheld OpenCollar station.
 
-**Status: M1 bring-up.** The repository holds the project skeleton and the documents. The firmware builds and boots to a log line; it does not use the radio yet. See `ROADMAP.md`.
+**Status: M1 bring-up.** The firmware powers the board, finds the I/O expander and asks the SX1262 for its status over SPI. It has not run on a device yet, and it does not receive. See `ROADMAP.md`.
 
 ## What it is
 

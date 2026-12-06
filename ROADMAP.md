@@ -2,7 +2,7 @@
 
 The sequence proves the radio link and the Protect round trip with the least code first: frames out over USB into the existing pipeline by M3, before any display, BLE or WiFi work. Milestones and acceptance criteria come from the architecture review of 2026-12-02, adjusted to the decisions in `docs/decisions.md`.
 
-**Current: M1 hardware bring-up.** The repository skeleton exists; nothing has run on a device yet.
+**Current: M1 hardware bring-up.** The bring-up firmware is written: expander, power rails, PCB revision, SX1262 status over SPI. Open: the backup and restore of unit B, and the first run on it. Nothing has run on a device yet.
 
 | Milestone | Depends on | Deliverables | Acceptance criteria |
 | --- | --- | --- | --- |
