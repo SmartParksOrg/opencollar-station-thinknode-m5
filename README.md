@@ -150,14 +150,22 @@ The console is UART0 through the board's USB-UART bridge, at 921600 baud. `proto
 
 ## Capture a file for Protect
 
-The station prints its frames on the serial port. `tools/capture_station_file.py` keeps the station lines, gives them the computer's time when the station has no clock, and writes a file with the name Protect expects. On Linux:
+Frames of an LP0 offload are stored on the station. `tools/station.py` reads them over the command protocol of `protocol/serial.md`, writes a file with the name Protect expects, and confirms them to the station only when the file is on disk:
+
+```bash
+python3 tools/station.py /dev/ttyUSB0 time            # give the station the time
+python3 tools/station.py /dev/ttyUSB0 status
+python3 tools/station.py /dev/ttyUSB0 pull captures   # read, save, then confirm
+```
+
+Frames the station only hears passively are printed live and not stored. `tools/capture_station_file.py` turns that live output into a file:
 
 ```bash
 stty -F /dev/ttyUSB0 921600 raw -echo
 python3 tools/capture_station_file.py captures < /dev/ttyUSB0
 ```
 
-Stop with Ctrl-C and upload the file from `captures/` to Protect. Captured files hold real device addresses: keep them out of the repository (`captures/` is ignored by git).
+Upload the file from `captures/` to Protect. Captured files hold real device addresses: keep them out of the repository (`captures/` is ignored by git).
 
 ## Web flasher
 

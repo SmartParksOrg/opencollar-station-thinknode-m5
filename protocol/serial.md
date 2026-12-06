@@ -9,51 +9,77 @@ How a host reads a station over USB serial. The port is UART0 of the ESP32-S3 th
 - Log output shares the port. A log line starts with its level letter (`E`, `W`, `I`, `D` or `V`) and a time in brackets, for example `I (1234) radio: listening`. A host keeps the lines that start with `{` and treats the rest as log.
 - There is no flow control and no acknowledgement: a line that is lost is lost. That is acceptable for M2, which studies reception; it is not acceptable for an offload.
 
-### Commands in M2
+## Commands
 
-The host may send a line of text, ended by CR, LF or both.
+A host, or a person at a terminal, sends a line of text ended by CR, LF or both. The same lines will travel over BLE later.
 
-| Line | Effect |
-| --- | --- |
-| `radio lp1` | Listen in the `lp1_monitor` profile: 868.1 MHz, SF9, 125 kHz. The profile at start |
-| `radio lp0` | Listen in the `lp0_discovery` profile: 869.15 MHz, SF7, 250 kHz |
+### Framed lines
 
-| `frames` | Print every frame stored in flash, as station lines, between the log lines `frames: N stored` and `frames: end` |
-| `frames clear` | Erase the stored frames, after the host has kept them. Sequence numbers go on |
+A program frames its lines, so that a reply can be paired with its request and a damaged line is dropped:
 
-The station answers `radio` in the log with a `listening:` line. An unknown line gives a warning in the log. No command makes the station transmit.
+```text
+#<id> <text>*<CRC>
+```
 
-### Commands of the LP0 station variant
+- `<id>` is a number the host chooses. Every reply line to a request carries the same id.
+- `<CRC>` is four hex digits: CRC-16/CCITT-FALSE (polynomial 0x1021, start 0xFFFF) over everything before the `*`.
+- A reply is one or more lines. The last one starts with `ok` or `err`; a `frames read` sends a `frame` line for each frame before it.
+- The station does not answer a damaged line. The host sends the request again after a timeout. Every command may be repeated without harm.
 
-Only in a firmware built with the transmit option (see the README).
+A person may type a command without `#`, id and CRC. The replies then start with `> `.
 
-| Line | Effect |
-| --- | --- |
-| `lp0 key <32 hex digits>` | Store the cluster master key. The station never prints it back |
-| `lp0 place <id> <count>` | This station's id and the number of stations in the cluster; the id is below the count, and the count is what the trackers are set to |
-| `lp0 start` | Start the station mode now. A station that has its key and place starts in it by itself |
-| `lp0 stop` | Leave the station mode and listen in `lp1_monitor` |
+```text
+host     #7 frames read 40*1D0F
+station  #7 frame 40 {"gatewayEui": ...}*5A21
+station  #7 frame 41 {"gatewayEui": ...}*90C3
+station  #7 ok count=2 next=42 more=0*77AE
+```
 
-In station mode the log shows each change of the station's phase, and every frame of an offload is printed as a station line after it is stored.
+(The CRC values in this example are for illustration.)
 
-Frames received passively are printed live and not stored. Stored frames are those of an LP0 offload (M4): they are in flash before the station confirms them to the tracker, and stay there until `frames clear`.
+### The commands
+
+| Command | Reply | Meaning |
+| --- | --- | --- |
+| `info` | `ok eui= fw= proto= build= pcb=` | Station EUI, firmware version, protocol version (1), `receive_only` or `lp0_station`, PCB revision |
+| `status` | `ok mode= stored= first_unacked= next_seq= full= time= time_source= uptime= rx= crc_errors= dropped=` | What the station is doing and holds |
+| `time set <unix seconds>` | `ok time= time_source=host` | Give the station the time. Refused for a date before 2024, or when the station has a better clock |
+| `radio get` | `ok mode= hz= sf= bw=` | What the radio listens to |
+| `radio set lp1`, `radio set lp0` | `ok mode=` | Listen in `lp1_monitor` (868.1 MHz, SF9, 125 kHz) or `lp0_discovery` (869.15 MHz, SF7, 250 kHz) |
+| `frames read [from [count]]` | `frame <seq> <station line>` per frame, then `ok count= next= more=` | Stored frames from sequence number `from`, by default from the first one not confirmed; at most 64 at a time. With `more=1`, ask again from `next` |
+| `frames ack <seq>` | `ok stored= first_unacked=` | The host safely has every frame up to and including `seq`. When that covers everything stored, the station erases its log |
+| `frames clear` | `ok` | Erase the stored frames without confirming them |
+| `diag` | `ok heap_free= heap_min= reset_reason=` | For bring-up and support |
+
+Only in the LP0 station variant (see the README):
+
+| Command | Reply | Meaning |
+| --- | --- | --- |
+| `lp0 key <32 hex digits>` | `ok` | Store the cluster master key. The station never shows it again |
+| `lp0 place <id> <count>` | `ok` | This station's id and the number of stations in the cluster; the id is below the count, and the count is what the trackers are set to |
+| `lp0 start`, `radio set station` | `ok mode=lp0_station` | Start the station mode. A station that has its key and place starts in it by itself |
+| `lp0 stop` | `ok mode=lp1_monitor` | Leave the station mode |
+
+No command makes the station transmit on LP1.
+
+### Reading a station safely
+
+1. `info`, for the EUI the file is named after.
+2. `time set`, so frames received from now on carry a real time.
+3. `status`, for `first_unacked`.
+4. `frames read` from there, again while `more=1`.
+5. Write the frames to a file and make sure it is on disk.
+6. `frames ack` with the last sequence number read.
+
+A host that is interrupted anywhere before step 6 has changed nothing on the station and starts again. Frames stored while the host was reading are not confirmed and stay. `tools/station.py pull` does exactly this.
+
+Frames received passively are printed live and not stored. Stored frames are those of an LP0 offload: they are in flash before the station confirms them to the tracker.
 
 Once a minute the station logs its counters: frames, CRC errors, header errors and frames dropped because the host did not keep up.
 
-## Later: a framed command set
-
-From M5 and M6 the station keeps frames in flash and a host reads them reliably. The plain lines are then replaced, or joined, by framed requests and replies with a length and a checksum. The planned commands:
+## Still to come
 
 | Command | Purpose |
 | --- | --- |
-| `info` | Station EUI, firmware version, hardware revision, protocol version |
-| `status` | Counts, storage use, battery, time source, current radio profile |
-| `radio get`, `radio set` | Read or change the radio profile and its parameters |
-| `frames read` | Read stored frames from a position, resumable |
-| `frames ack` | Tell the station which frames the host has safely stored |
-| `time set` | Give the station the host's time (`time_source` `host`) |
-| `live` | Stream frames as they are received |
-| `diag` | Diagnostics for bring-up and support |
-| `ota` | Firmware update, signed (M7) |
-
-The framing, the numbering and the error replies are designed when the milestone starts, and recorded in `docs/decisions.md`. No command will make the station transmit on LP1.
+| `live on`, `live off` | Switch the live printing of passive frames |
+| `ota` | Firmware update over the same protocol (M7) |
