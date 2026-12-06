@@ -109,6 +109,30 @@ The same lines travel over Bluetooth LE, framed or bare, with the same replies. 
 | `ble on [minutes]` | `ok ble=1` | Switch Bluetooth on and make the station visible, for ten minutes or the minutes given |
 | `ble off` | `ok ble=0` | Switch Bluetooth off; a connected host is dropped |
 
+## The settings file
+
+The Manage page of the station app saves an LP0 station's settings as a file and gives them to another station. The file is JSON:
+
+```json
+{
+  "type": "opencollar-station-settings",
+  "version": 1,
+  "exported": "2026-12-06T12:00:00Z",
+  "station": "012345FFFE6789AB",
+  "firmware": "0.1.0-dev",
+  "lp0": {
+    "key": "000102030405060708090A0B0C0D0E0F",
+    "id": 0, "slots": 10,
+    "region": 1, "bounds": 1, "listen_hz": 869150000, "answer_hz": 869150000,
+    "sf": 7, "bw": 250, "cr": 1, "power": 22
+  }
+}
+```
+
+The names under `lp0` are those of `lp0 get`, with `slots` for its `count`. `key` is there only when the user asked for it, and then the file is as secret as the key. `id` and `slots` are there only when the station has a place. The key in this example is made up.
+
+An import checks the whole file first and sends nothing when a value cannot be right. It then sends `lp0 set`, `lp0 place` and `lp0 key`, in that order: the station may refuse the radio settings as a whole, and then nothing is changed. A file without a key leaves the station's key alone.
+
 ## Still to come
 
 | Command | Purpose |

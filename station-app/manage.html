@@ -144,6 +144,10 @@
     .heard .sub { font-size: 0.85rem; color: var(--muted-foreground); }
     .heard .sub.when { text-align: right; }
 
+    /* A tick box with its words, as high as a button so that it sits in a row of them. */
+    label.check { display: inline-flex; align-items: center; gap: 0.5rem; min-height: var(--control); cursor: pointer; }
+    label.check input { width: 1.15rem; height: 1.15rem; padding: 0; accent-color: var(--primary); cursor: pointer; }
+
     input.key { flex: 1; width: auto; min-width: 12rem; font-family: ui-monospace, monospace; letter-spacing: 0.02em; }
     .field { display: flex; flex-direction: column; gap: 0.25rem; }
     .field label { font-size: 0.8rem; color: var(--muted-foreground); }
@@ -270,6 +274,7 @@
     <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 11 12 15.5 16.5 11"/><path d="M5 19.5h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5v-11"/><path d="M7.5 9 12 4.5 16.5 9"/><path d="M5 19.5h14"/></symbol>
     <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 12.5h9l1-12.5"/><path d="M10 10.5v6M14 10.5v6"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
@@ -466,6 +471,15 @@
           <button id="save-radio"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
         </div>
         <p class="hint">Must match the trackers, except the power.</p>
+
+        <hr class="split">
+        <div class="row">
+          <button id="settings-export" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Export settings</button>
+          <label class="check"><input type="checkbox" id="settings-key" checked>Include the key</label>
+          <button id="settings-import" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Import settings</button>
+          <input type="file" id="settings-file" accept=".json,application/json" hidden>
+        </div>
+        <p class="hint" id="settings-note" aria-live="polite">A file with the key is as secret as the key.</p>
       </section>
     </div>
   </main>
@@ -480,7 +494,7 @@
 
   <script type="module">
     import { Station } from "./station-protocol.js";
-    import { bandFor, idChoices, milliwatts, POWER_DBM, signalBars, slotChoices, snap, span, stepFrequency } from "./station-settings.js";
+    import { bandFor, idChoices, milliwatts, POWER_DBM, readSettingsFile, settingsFile, signalBars, slotChoices, snap, span, stepFrequency } from "./station-settings.js";
     import { bluetoothSupported, connectBluetooth, connectSerial, serialSupported } from "./station-transports.js";
 
     const $ = (id) => document.getElementById(id);
@@ -864,6 +878,45 @@
     $("heard-clear").addEventListener("click", guard(async () => {
       await station.ok("heard clear");
       await showHeard();
+    }));
+
+    // The settings as a file: to keep, or to give to the other stations of a group.
+    const SETTINGS_HINT = "A file with the key is as secret as the key.";
+    $("settings-key").addEventListener("change", () => {
+      $("settings-note").textContent = $("settings-key").checked ? SETTINGS_HINT : "Without the key the file is no secret.";
+    });
+    $("settings-export").addEventListener("click", guard(async () => {
+      const info = await station.ok("info");
+      const file = settingsFile(await station.ok("lp0 get"), { includeKey: $("settings-key").checked, eui: info.eui, firmware: info.fw });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([file.text], { type: "application/json" }));
+      link.download = file.name;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      $("settings-note").textContent = `Saved as ${file.name}.`;
+      tick($("settings-export"));
+    }));
+    $("settings-import").addEventListener("click", () => $("settings-file").click());
+    $("settings-file").addEventListener("change", guard(async () => {
+      const chosen = $("settings-file").files[0];
+      $("settings-file").value = ""; // the same file may be chosen again
+      if (!chosen) return;
+      // The whole file is checked before anything is sent.
+      const read = readSettingsFile(await chosen.text());
+      const info = await station.ok("info");
+      try {
+        for (const command of read.commands) await station.ok(command);
+      } catch (error) {
+        await refresh();
+        if (!/refused$/.test(error.message)) throw error;
+        throw new Error("The station cannot use the radio settings of this file. Nothing was changed.");
+      }
+      await refresh();
+      const parts = ["radio settings", read.hasPlace && "slots and id", read.hasKey && "key"].filter(Boolean).join(", ");
+      // A file of another station brings that station's id along.
+      const other = read.hasPlace && read.station && read.station !== info.eui;
+      $("settings-note").textContent = `Imported: ${parts}.` + (read.hasKey ? "" : " The key was not in the file.") + (other ? " Give this station its own id." : "");
+      tick($("settings-import"));
     }));
 
     $("save-key").addEventListener("click", guard(async () => {
