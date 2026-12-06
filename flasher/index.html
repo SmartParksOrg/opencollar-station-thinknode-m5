@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OpenCollar station flasher · Smart Parks</title>
+  <title>OpenCollar station flasher</title>
   <meta name="description" content="Install the OpenCollar station firmware on an Elecrow ThinkNode M5 from the browser.">
   <link rel="icon" type="image/webp" href="brand/logo-landscape.webp">
   <script type="module" src="esp-web-tools/install-button.js"></script>
@@ -59,79 +59,75 @@
     * { box-sizing: border-box; }
     [hidden] { display: none !important; }
     body {
-      margin: 0;
+      margin: 0; min-height: 100vh; display: flex; flex-direction: column;
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      line-height: 1.55;
-      color: var(--foreground);
-      background: var(--surface);
+      line-height: 1.5; color: var(--foreground); background: var(--surface);
       -webkit-font-smoothing: antialiased;
     }
     a { color: var(--primary); text-underline-offset: 0.15em; }
-    .wrap { max-width: 58rem; margin: 0 auto; padding: 0 1.25rem; }
+    .wrap { width: 100%; max-width: 60rem; margin: 0 auto; padding: 0 1.25rem; }
 
-    header { background: var(--card); border-bottom: 1px solid var(--border); }
-    header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 0.75rem; }
-    .logo img { display: block; height: 3.75rem; width: auto; }
+    header .wrap { display: flex; align-items: center; justify-content: space-between; padding-block: 1.25rem; }
+    .logo img { display: block; height: 4rem; width: auto; }
     .logo .night { display: none; }
     @media (prefers-color-scheme: dark) {
       .logo .day { display: none; }
       .logo .night { display: block; }
     }
-    nav { display: flex; gap: 1.25rem; font-size: 0.9rem; }
-    nav a { color: var(--muted-foreground); text-decoration: none; }
-    nav a:hover { color: var(--foreground); }
+    header a.source { font-size: 0.9rem; color: var(--muted-foreground); text-decoration: none; }
+    header a.source:hover { color: var(--foreground); }
 
-    .hero { padding: 3rem 0 1.5rem; }
-    .eyebrow { margin: 0 0 0.5rem; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--primary); }
-    h1 { margin: 0; font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.15; letter-spacing: -0.02em; }
-    .lead { max-width: 40rem; margin: 0.9rem 0 0; font-size: 1.1rem; color: var(--muted-foreground); }
+    main { flex: 1; }
+    h1 { margin: 2rem 0 2rem; font-size: clamp(1.6rem, 4vw, 2.2rem); line-height: 1.15; letter-spacing: -0.02em; text-align: center; }
 
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) * 2); box-shadow: var(--shadow); }
-    .install { display: grid; grid-template-columns: 1fr auto; gap: 1.5rem; align-items: center; padding: 1.5rem; margin-top: 1rem; }
-    .device h2 { margin: 0; font-size: 1.25rem; }
-    .device p { margin: 0.2rem 0 0; color: var(--muted-foreground); }
-    .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.9rem; }
-    .chip { display: inline-flex; align-items: center; gap: 0.3em; padding: 0.15rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 500; background: var(--muted); color: var(--muted-foreground); }
-    .chip.version { background: var(--accent); color: var(--foreground); }
-    .chip.dev { background: var(--warning-surface); color: var(--warning); border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent); }
-    .action { text-align: center; }
-    .action small { display: block; margin-top: 0.5rem; color: var(--muted-foreground); font-size: 0.8rem; }
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; padding: 0; margin: 0; list-style: none; }
+    .step {
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      min-height: 19rem; padding: 1.25rem;
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: calc(var(--radius) * 2.5); box-shadow: var(--shadow);
+    }
+    .step .label { align-self: stretch; display: flex; align-items: center; gap: 0.6rem; font-weight: 600; text-align: left; }
+    .step .number { display: grid; place-items: center; flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); }
+    .step .body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; width: 100%; }
+    .step .name { font-size: 1.15rem; font-weight: 600; }
+    .step small { color: var(--muted-foreground); font-size: 0.85rem; }
+
+    .device { height: 10.5rem; width: auto; }
+    .device .case { fill: #23282b; }
+    .device .part { fill: #3a4145; }
+    .device .screen { fill: #e9ebe6; }
+    .device .led { fill: var(--brand-coral); }
+    @media (prefers-color-scheme: dark) {
+      .device .case { fill: #2f373b; stroke: #56615f; stroke-width: 1.5; }
+      .device .part { fill: #56615f; }
+    }
+
+    .version { font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; }
+    .badge { padding: 0.15rem 0.7rem; border-radius: 999px; font-size: 0.8rem; font-weight: 500; background: var(--warning-surface); color: var(--warning); border: 1px solid color-mix(in srgb, var(--warning) 35%, transparent); }
+
     button[slot="activate"] {
-      font: inherit; font-weight: 600; font-size: 1.05rem;
+      font: inherit; font-weight: 600; font-size: 1.15rem;
       color: var(--primary-foreground); background: var(--primary);
-      border: 0; border-radius: var(--radius); padding: 0.85rem 2.2rem; cursor: pointer;
+      border: 0; border-radius: var(--radius); padding: 0.95rem 2.6rem; cursor: pointer;
       transition: filter 0.15s, transform 0.15s;
     }
     button[slot="activate"]:hover { filter: brightness(1.08); }
     button[slot="activate"]:active { transform: translateY(1px); }
     button[slot="activate"]:focus-visible { outline: 3px solid var(--brand-green-light); outline-offset: 2px; }
-    .unsupported { display: block; max-width: 16rem; padding: 0.75rem 1rem; border-radius: var(--radius); background: var(--warning-surface); color: var(--warning); font-size: 0.9rem; text-align: left; }
+    .unsupported { display: block; padding: 0.7rem 0.9rem; border-radius: var(--radius); background: var(--warning-surface); color: var(--warning); font-size: 0.9rem; }
 
-    .notice { display: flex; gap: 0.9rem; padding: 1rem 1.25rem; margin-top: 1rem; border-radius: calc(var(--radius) * 2); background: var(--warning-surface); border: 1px solid color-mix(in srgb, var(--warning) 30%, transparent); }
-    .notice .mark { flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--warning); color: var(--warning-surface); font-weight: 700; text-align: center; line-height: 1.5rem; }
-    .notice p { margin: 0; }
-    .notice strong { color: var(--warning); }
+    .note { max-width: 38rem; margin: 1.75rem auto 0; text-align: center; font-size: 0.9rem; color: var(--muted-foreground); }
+    .note strong { color: var(--warning); font-weight: 600; }
 
-    h2.section { margin: 2.75rem 0 1rem; font-size: 1.25rem; }
-    .steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; padding: 0; margin: 0; list-style: none; counter-reset: step; }
-    .steps li { counter-increment: step; padding: 1.1rem; background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) * 2); }
-    .steps li::before { content: counter(step); display: grid; place-items: center; width: 1.9rem; height: 1.9rem; margin-bottom: 0.7rem; border-radius: 50%; background: var(--primary); color: var(--primary-foreground); font-weight: 600; }
-    .steps h3 { margin: 0 0 0.25rem; font-size: 1rem; }
-    .steps p { margin: 0; font-size: 0.92rem; color: var(--muted-foreground); }
+    footer { padding: 2rem 0; text-align: center; font-size: 0.85rem; color: var(--muted-foreground); }
+    footer a { color: inherit; margin: 0 0.6rem; }
 
-    details { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 0.5rem; }
-    summary { padding: 0.8rem 1rem; font-weight: 500; cursor: pointer; }
-    details p { margin: 0; padding: 0 1rem 0.9rem; color: var(--muted-foreground); }
-
-    footer { margin-top: 3.5rem; padding: 1.5rem 0 2.5rem; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--muted-foreground); }
-
-    @media (max-width: 46rem) {
-      .install { grid-template-columns: 1fr; }
-      .action { text-align: left; }
-      .steps { grid-template-columns: 1fr 1fr; }
-      nav a.optional { display: none; }
+    @media (max-width: 44rem) {
+      .steps { grid-template-columns: 1fr; }
+      .step { min-height: 0; }
+      .step .body { padding: 1.25rem 0 0.5rem; }
     }
-    @media (max-width: 26rem) { .steps { grid-template-columns: 1fr; } }
     @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   </style>
 </head>
@@ -142,80 +138,67 @@
         <img class="day" src="brand/logo-landscape.webp" alt="Smart Parks">
         <img class="night" src="brand/logo-landscape-white.webp" alt="Smart Parks">
       </a>
-      <nav>
-        <a class="optional" href="https://github.com/SmartParksOrg/smartparks-protect">Protect</a>
-        <a class="optional" href="https://github.com/SmartParksOrg/smartparks-protect-go">Protect Go</a>
-        <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5">Source code</a>
-      </nav>
+      <a class="source" href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5">Source code</a>
     </div>
   </header>
 
   <main class="wrap">
-    <section class="hero">
-      <p class="eyebrow">OpenCollar station</p>
-      <h1>Install the station firmware</h1>
-      <p class="lead">Turn an Elecrow ThinkNode M5 into a handheld OpenCollar station, from this page, over the USB cable. Nothing is installed on your computer.</p>
-    </section>
+    <h1>OpenCollar station flasher</h1>
 
-    <section class="card install">
-      <div class="device">
-        <h2>Elecrow ThinkNode M5</h2>
-        <p>Handheld LP0 offload station and passive LP1 monitor</p>
-        <div class="chips">
-          <span class="chip version">Firmware <span id="version">&nbsp;…</span></span>
-          <span class="chip dev" id="development-chip" hidden>Development build</span>
-          <span class="chip">ESP32-S3</span>
-          <span class="chip">SX1262</span>
-          <span class="chip">Chrome or Edge</span>
-        </div>
-      </div>
-      <div class="action">
-        <esp-web-install-button manifest="manifest.json">
-          <button slot="activate">Install</button>
-          <span slot="unsupported" class="unsupported">This browser cannot reach a serial port. Open this page in Chrome or Edge on a computer.</span>
-          <span slot="not-allowed" class="unsupported">The installer needs a secure page: open it over HTTPS or from localhost.</span>
-        </esp-web-install-button>
-        <small>Takes about a minute</small>
-      </div>
-    </section>
-
-    <div class="notice" id="development" hidden>
-      <span class="mark" aria-hidden="true">!</span>
-      <p><strong>Development build.</strong> This firmware is not a release and has not been validated on a ThinkNode M5 yet. Flash it only on a device you can restore, and make the backup first.</p>
-    </div>
-    <div class="notice">
-      <span class="mark" aria-hidden="true">!</span>
-      <p><strong>This replaces the firmware that is on the device.</strong> A ThinkNode M5 comes with Meshtastic. After flashing it is an OpenCollar station and no longer a Meshtastic node. To be able to go back, make a backup first: see <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5#flash-and-recovery">Flash and recovery</a>. The firmware fits no other board.</p>
-    </div>
-
-    <h2 class="section">How it works</h2>
     <ol class="steps">
-      <li><h3>Connect</h3><p>Plug the ThinkNode M5 into this computer with a USB cable that carries data.</p></li>
-      <li><h3>Install</h3><p>Press Install and pick the serial port of the device.</p></li>
-      <li><h3>Erase or keep</h3><p>First time on this device: erase. Updating a station in use: do not erase, so settings and stored frames stay.</p></li>
-      <li><h3>Wait</h3><p>Leave the cable in until the installer says it is done.</p></li>
+      <li class="step">
+        <div class="label"><span class="number">1</span>Device</div>
+        <div class="body">
+          <!-- Our own drawing of the ThinkNode M5, not a product photo. -->
+          <svg class="device" viewBox="0 0 150 220" role="img" aria-label="Elecrow ThinkNode M5">
+            <rect class="part" x="30" y="6" width="16" height="64" rx="6"/>
+            <rect class="part" x="26" y="56" width="24" height="14" rx="3"/>
+            <rect class="part" x="96" y="44" width="26" height="26" rx="6"/>
+            <rect class="part" x="134" y="96" width="7" height="24" rx="3"/>
+            <rect class="part" x="134" y="128" width="7" height="24" rx="3"/>
+            <rect class="case" x="10" y="64" width="128" height="150" rx="18"/>
+            <rect class="screen" x="32" y="86" width="84" height="84" rx="4"/>
+            <circle class="led" cx="66" cy="190" r="2.5"/>
+            <circle class="part" cx="74" cy="190" r="2.5"/>
+            <circle class="part" cx="82" cy="190" r="2.5"/>
+          </svg>
+          <span class="name">ThinkNode M5</span>
+        </div>
+      </li>
+
+      <li class="step">
+        <div class="label"><span class="number">2</span>Firmware</div>
+        <div class="body">
+          <span class="version" id="version">…</span>
+          <span class="badge" id="development" hidden>Development build</span>
+          <small>OpenCollar station</small>
+        </div>
+      </li>
+
+      <li class="step">
+        <div class="label"><span class="number">3</span>Flash</div>
+        <div class="body">
+          <esp-web-install-button manifest="manifest.json">
+            <button slot="activate">Flash</button>
+            <span slot="unsupported" class="unsupported">Open this page in Chrome or Edge on a computer.</span>
+            <span slot="not-allowed" class="unsupported">Open this page over HTTPS or from localhost.</span>
+          </esp-web-install-button>
+          <small>USB cable · Chrome or Edge</small>
+        </div>
+      </li>
     </ol>
 
-    <h2 class="section">When it does not work</h2>
-    <details>
-      <summary>There is no port in the list</summary>
-      <p>Try another cable; many USB cables only charge. On Windows and macOS the USB-serial chip of the board may need a driver, and the installer links to it.</p>
-    </details>
-    <details>
-      <summary>The installer cannot connect</summary>
-      <p>Close every other program that uses the port, such as a serial monitor, and try again.</p>
-    </details>
-    <details>
-      <summary>Something else</summary>
-      <p>The command-line way always works, see the <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5#flash-and-recovery">README</a>.</p>
-    </details>
+    <p class="note">
+      <strong>Replaces Meshtastic on the device.</strong>
+      <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5#flash-and-recovery">Back up first</a>.
+      <span id="development-note" hidden>This build is not yet validated on a ThinkNode M5.</span>
+    </p>
   </main>
 
   <footer>
-    <div class="wrap">
-      Open source under the MIT licence, by <a href="https://www.smartparks.org/">Smart Parks</a>.
-      The installer is <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>, Apache-2.0.
-    </div>
+    <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5#flash-and-recovery">Help</a>
+    <a href="https://github.com/SmartParksOrg/smartparks-protect">Protect</a>
+    <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>
   </footer>
 
   <script type="module">
@@ -227,7 +210,7 @@
     // A version with a suffix, such as 0.1.0-dev, is not a release.
     const development = version.includes("-");
     document.getElementById("development").hidden = !development;
-    document.getElementById("development-chip").hidden = !development;
+    document.getElementById("development-note").hidden = !development;
   </script>
 </body>
 </html>
