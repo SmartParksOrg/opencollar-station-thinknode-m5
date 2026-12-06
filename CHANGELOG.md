@@ -10,6 +10,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - The compile-time option `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. A build with the option on stops with an error, because the tree has no transmit code.
 - The documents: architecture, roadmap, decisions, licensing with a provenance table, the security policy, the hardware facts of the ThinkNode M5, the station line format and the serial protocol.
 - Host tests that parse synthetic station lines with the parser of Smart Parks Protect, pinned by commit.
+- The web flasher offers both firmwares in step 2: receive only, and the LP0 station marked experimental. The LP0 station sends at 22 dBm by default.
 - Bluetooth LE as a second transport for the command protocol: off until switched on at the station (long press on button A, or `ble on`), with pairing by a six-digit code on the screen. Not run on a device.
 - Firmware update over the cable: `ota begin`, `ota data`, `ota end`, with a SHA-256 check and rollback to the previous firmware. `tools/station.py update` sends an image. Not signed yet; not run on a device.
 - The time from the PCF8563 clock chip at start and from GNSS; a better time is written back to the chip. The station's GNSS position in `status`. Not run on a device.
