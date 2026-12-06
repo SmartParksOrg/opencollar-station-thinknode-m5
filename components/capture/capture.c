@@ -1,18 +1,54 @@
 /*
- * Capture: turns a received frame and its metadata into one station line, as defined
- * in protocol/station-line.md. It never decodes a payload.
- *
- * Stub: nothing is implemented until M2.
+ * Capture: turns a received frame and its metadata into one station line. The line
+ * itself is written by station_line.c, which the host tests build too.
  */
 
 #include "capture.h"
 
+#include <stdatomic.h>
+
+#include "esp_check.h"
 #include "esp_log.h"
+#include "esp_mac.h"
 
 static const char *TAG = "capture";
 
+static char s_station_eui[STATION_EUI_CHARS + 1];
+static atomic_uint s_sequence;
+
 esp_err_t capture_init(void)
 {
-    ESP_LOGW(TAG, "stub, not implemented until M2");
+    uint8_t mac[6];
+    ESP_RETURN_ON_ERROR(esp_base_mac_addr_get(mac), TAG, "base MAC");
+    station_eui_from_mac(mac, s_station_eui);
+    ESP_LOGI(TAG, "station EUI %s", s_station_eui);
+    return ESP_OK;
+}
+
+const char *capture_station_eui(void)
+{
+    return s_station_eui;
+}
+
+esp_err_t capture_line(const radio_frame_t *frame, char *out, size_t out_size)
+{
+    ESP_RETURN_ON_FALSE(s_station_eui[0] != '\0', ESP_ERR_INVALID_STATE, TAG, "capture_init() comes first");
+    const station_line_t line = {
+        .station_eui = s_station_eui,
+        /* No clock in M2: the time counts from start, and says so. */
+        .unix_seconds = frame->uptime_us / 1000000,
+        .time_source = "none",
+        .mode = frame->profile.mode,
+        .sequence = atomic_fetch_add(&s_sequence, 1),
+        .frequency_hz = frame->profile.frequency_hz,
+        .spreading_factor = frame->profile.spreading_factor,
+        .bandwidth_khz = frame->profile.bandwidth_khz,
+        .rssi_dbm = frame->rssi_dbm,
+        .snr_db = frame->snr_db,
+        .data = frame->data,
+        .size = frame->size,
+    };
+    ESP_RETURN_ON_FALSE(station_line_format(&line, out, out_size) > 0, ESP_ERR_INVALID_SIZE, TAG,
+                        "a frame of %u bytes gives no line", (unsigned)frame->size);
     return ESP_OK;
 }

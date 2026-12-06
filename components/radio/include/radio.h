@@ -1,25 +1,85 @@
 /*
- * SX1262 radio: the HAL, the radio profiles and the RX task. The radio task is the
- * sole owner of the radio's SPI host.
+ * SX1262 radio: receive only. The radio task is the sole owner of the radio's SPI host.
+ *
+ * The command set in radio.c holds only what reception needs. There is no transmit
+ * command in this component (docs/decisions.md, D13 and D23).
  */
 
 #pragma once
 
+#include <stddef.h>
+#include <stdint.h>
+
 #include "esp_err.h"
+#include "freertos/FreeRTOS.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+#define RADIO_FRAME_MAX_BYTES 255
+
+/** The two things the station listens to in M2. */
+typedef enum {
+    RADIO_PROFILE_LP1_MONITOR,   /**< LoRaWAN uplinks on one channel: 868.1 MHz, SF9, 125 kHz */
+    RADIO_PROFILE_LP0_DISCOVERY, /**< The LP0 discovery channel: 869.15 MHz, SF7, 250 kHz */
+    RADIO_PROFILE_COUNT,
+} radio_profile_id_t;
+
+/** What the radio is set to. Sync word, header, CRC and IQ are the same for every profile. */
+typedef struct {
+    const char *name;         /**< "lp1_monitor" or "lp0_discovery" */
+    const char *mode;         /**< "lp1" or "lp0", as written in a station line */
+    uint32_t frequency_hz;
+    uint8_t spreading_factor; /**< 7 to 12 */
+    uint16_t bandwidth_khz;   /**< 125, 250 or 500 */
+} radio_profile_t;
+
+/** One received frame with a correct CRC, exactly as it came off the air. */
+typedef struct {
+    uint8_t data[RADIO_FRAME_MAX_BYTES];
+    uint8_t size;
+    int16_t rssi_dbm;         /**< of the packet, whole dBm */
+    int8_t snr_db;            /**< whole dB, rounded */
+    int64_t uptime_us;        /**< when the radio reported the frame */
+    radio_profile_t profile;  /**< what the radio was set to */
+} radio_frame_t;
+
+/** Counters since start, for the log and later the status screen. */
+typedef struct {
+    uint32_t frames;
+    uint32_t crc_errors;
+    uint32_t header_errors;
+    uint32_t dropped; /**< received but not taken in time by radio_receive() */
+} radio_counters_t;
+
 /**
- * M1: reset the SX1262 and prove that it answers on SPI. Reads the status and the
- * version string, and leaves the chip in standby. It does not configure the radio,
- * does not receive and cannot transmit. Call after board_init().
+ * Reset the SX1262 and prove that it answers on SPI. Call after board_init(), once.
  *
  * Returns ESP_ERR_TIMEOUT when BUSY stays high and ESP_ERR_NOT_FOUND when what answers
  * is not an SX126x in standby.
  */
 esp_err_t radio_init(void);
+
+/**
+ * Start continuous reception in a profile. Creates the radio task, which from then on is
+ * the only code that talks to the chip. Call once, after radio_init().
+ */
+esp_err_t radio_start(radio_profile_id_t profile);
+
+/** Change the profile. The radio task applies it between two frames. */
+esp_err_t radio_set_profile(radio_profile_id_t profile);
+
+/** The profile the radio is set to, or was last asked for. */
+const radio_profile_t *radio_profile(void);
+
+/** A profile by its name ("lp1_monitor", "lp0_discovery") or its mode ("lp1", "lp0"). */
+esp_err_t radio_profile_by_name(const char *name, radio_profile_id_t *profile);
+
+/** Wait for the next frame. Returns ESP_ERR_TIMEOUT when none came in time. */
+esp_err_t radio_receive(radio_frame_t *frame, TickType_t wait);
+
+void radio_counters(radio_counters_t *counters);
 
 #ifdef __cplusplus
 }

@@ -2,7 +2,7 @@
 
 Open-source firmware that turns an [Elecrow ThinkNode M5](https://www.elecrow.com/) (ESP32-S3, SX1262) into a handheld OpenCollar station.
 
-**Status: M1 bring-up.** The firmware powers the board, finds the I/O expander and asks the SX1262 for its status over SPI. It has not run on a device yet, and it does not receive. See `ROADMAP.md`.
+**Status: M2 passive reception, written and not yet run on a device.** The firmware powers the board, shows the Smart Parks logo, listens on one channel and prints every frame as a station line over USB serial. There is no ThinkNode M5 at hand yet; everything that touches hardware is validated when the first unit arrives. See `ROADMAP.md`.
 
 ## What it is
 
@@ -68,7 +68,7 @@ A station file can also be uploaded to Protect by hand, without Protect Go.
 
 | Piece | Purpose | State |
 | --- | --- | --- |
-| Station firmware (`main/`, `components/`) | Runs on the ThinkNode M5: board support, the SX1262 radio, the e-paper with the Smart Parks logo, turning a received frame into a station line, sending lines to the host | M1 bring-up. Passive reception comes in M2, LP0 offload in M4 |
+| Station firmware (`main/`, `components/`) | Runs on the ThinkNode M5: board support, the SX1262 radio, the e-paper with the Smart Parks logo, turning a received frame into a station line, sending lines to the host | M2 passive reception, not yet run on a device. LP0 offload comes in M4 |
 | Station line format (`protocol/station-line.md`) | The contract with Protect: one JSON line per frame, parsed by Protect's own parser without change | Defined, tested in CI against Protect's parser |
 | Serial protocol (`protocol/serial.md`) | How Protect Go reads a station over USB | Plain lines defined for M2; the command set comes later |
 | Web flasher (`flasher/`) | Puts the firmware on a ThinkNode M5 from the browser | Public, with a development build; not yet tried on a device |
@@ -115,7 +115,7 @@ tools/fetch_protect_parser.sh
 python3 -m unittest discover -s tests/host -v
 ```
 
-The host tests need Python 3.11 or newer and no packages. They parse station lines with Protect's own parser, pinned by commit.
+The host tests need Python 3.11 or newer, a C compiler (`cc`) and no packages. They parse station lines with Protect's own parser, pinned by commit.
 
 ## Flash and recovery
 
@@ -140,7 +140,7 @@ Flash this firmware and watch the log:
 idf.py -p /dev/ttyUSB0 flash monitor
 ```
 
-The console is UART0 through the board's USB-UART bridge. Keep backups out of the repository; `*.bin` is ignored by git and refused by the pre-commit hook.
+The console is UART0 through the board's USB-UART bridge, at 921600 baud. `protocol/serial.md` says what the station prints and which two commands it takes. Keep backups out of the repository; `*.bin` is ignored by git and refused by the pre-commit hook.
 
 ## Web flasher
 
