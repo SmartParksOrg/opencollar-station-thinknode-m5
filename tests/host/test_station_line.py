@@ -1,7 +1,8 @@
 """The station line format against the parser of Smart Parks Protect.
 
 The parser is fetched at a pinned commit by `tools/fetch_protect_parser.sh`. The lines are
-synthetic, see `fixtures/synthetic.jsonl`. From M2 they come from the firmware's line writer.
+synthetic and written by hand, see `fixtures/synthetic.jsonl`. `test_firmware_lines.py` tests the
+lines the firmware itself writes.
 """
 
 import importlib.util
