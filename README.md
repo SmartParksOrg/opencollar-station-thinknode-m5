@@ -142,6 +142,17 @@ idf.py -p /dev/ttyUSB0 flash monitor
 
 The console is UART0 through the board's USB-UART bridge, at 921600 baud. `protocol/serial.md` says what the station prints and which two commands it takes. Keep backups out of the repository; `*.bin` is ignored by git and refused by the pre-commit hook.
 
+## Capture a file for Protect
+
+The station prints its frames on the serial port. `tools/capture_station_file.py` keeps the station lines, gives them the computer's time when the station has no clock, and writes a file with the name Protect expects. On Linux:
+
+```bash
+stty -F /dev/ttyUSB0 921600 raw -echo
+python3 tools/capture_station_file.py captures < /dev/ttyUSB0
+```
+
+Stop with Ctrl-C and upload the file from `captures/` to Protect. Captured files hold real device addresses: keep them out of the repository (`captures/` is ignored by git).
+
 ## Web flasher
 
 `flasher/` holds a small web page that installs the firmware from Chrome or Edge over the USB cable, for people who do not want a toolchain. It is built on [ESP Web Tools](https://esphome.github.io/esp-web-tools/). It is public at **https://smartparksorg.github.io/opencollar-station-thinknode-m5/**. Until the first release it carries a development build of `main` that has not been validated on a device, and says so (D19 in `docs/decisions.md`).
