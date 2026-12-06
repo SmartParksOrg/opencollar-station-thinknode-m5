@@ -1,4 +1,4 @@
-"""The web flasher's manifest, as `tools/build_flasher_site.py` writes it. No network."""
+"""The Flash page's manifest, as `tools/build_station_app.py` writes it. No network."""
 
 import importlib.util
 import json
@@ -9,7 +9,7 @@ from pathlib import Path
 from types import ModuleType
 
 ROOT = Path(__file__).resolve().parents[2]
-TOOL = ROOT / "tools" / "build_flasher_site.py"
+TOOL = ROOT / "tools" / "build_station_app.py"
 
 FLASH_FILES: dict[str, str] = {
     "0x0": "bootloader/bootloader.bin",
@@ -20,7 +20,7 @@ FLASH_FILES: dict[str, str] = {
 
 
 def load_tool() -> ModuleType:
-    spec = importlib.util.spec_from_file_location("build_flasher_site", TOOL)
+    spec = importlib.util.spec_from_file_location("build_station_app", TOOL)
     if spec is None or spec.loader is None:
         raise ImportError(f"cannot load {TOOL}")
     module = importlib.util.module_from_spec(spec)
@@ -43,7 +43,7 @@ def fake_build(folder: Path) -> Path:
     return build
 
 
-class FlasherManifestTest(unittest.TestCase):
+class FlashManifestTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.tool = load_tool()

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Assembles the web flasher: the page, the firmware of one build and ESP Web Tools.
+"""Assembles the station app: its Flash and Manage pages, the firmware and ESP Web Tools.
 
-Usage: build_flasher_site.py BUILD_DIR OUT_DIR [--station-build BUILD_DIR]
+Usage: build_station_app.py BUILD_DIR OUT_DIR [--station-build BUILD_DIR]
 
 BUILD_DIR is the receive-only firmware, the page's default. With --station-build the page
 also offers the LP0 station variant, marked experimental: it transmits.
@@ -27,10 +27,10 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGE = ROOT / "flasher" / "index.html"
+PAGE = ROOT / "station-app" / "index.html"
 BRAND = ROOT / "assets" / "brand"
-#: The station web app: a page and two modules, served beside the flasher.
-STATION_APP_FILES = ("station.html", "station-protocol.js", "station-transports.js", "station-demo.js")
+#: The Manage page and its modules.
+STATION_APP_FILES = ("manage.html", "station-protocol.js", "station-transports.js", "station-demo.js")
 BRAND_FILES = ("logo-landscape.webp", "logo-landscape-white.webp")
 
 ESP_WEB_TOOLS_VERSION = "10.5.2"
@@ -133,7 +133,7 @@ def main() -> int:
         station = manifest(args.station_build, chip, station_parts, "OpenCollar LP0 station (ThinkNode M5), experimental")
         (args.out_dir / "manifest-lp0.json").write_text(json.dumps(station, indent=2) + "\n", encoding="utf-8")
     fetch_esp_web_tools(args.out_dir)
-    print(f"flasher site for version {document['version']} in {args.out_dir}: {len(parts)} parts")
+    print(f"station app for version {document['version']} in {args.out_dir}: {len(parts)} parts")
     return 0
 
 

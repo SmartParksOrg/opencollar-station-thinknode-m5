@@ -1,6 +1,6 @@
-name: flasher
+name: station-app
 
-# Publishes the web flasher on GitHub Pages, with the firmware of the commit it runs for:
+# Publishes the station app (Flash and Manage) on GitHub Pages, with the firmware of the commit it runs for:
 # a release, or main when started by hand (docs/decisions.md, D19).
 on:
   release:
@@ -33,11 +33,11 @@ jobs:
             -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.lp0" build
           grep -qx 'CONFIG_STATION_RADIO_TX_ENABLE=y' build-lp0/sdkconfig
           python tools/check_image_size.py build-lp0/opencollar-station-thinknode-m5.bin partitions.csv
-          python tools/build_flasher_site.py build flasher-site --station-build build-lp0
+          python tools/build_station_app.py build station-app-site --station-build build-lp0
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: flasher-site
+          path: station-app-site
 
   deploy:
     name: publish on GitHub Pages

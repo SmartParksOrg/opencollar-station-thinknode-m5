@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OpenCollar station</title>
+  <title>OpenCollar station app · Manage</title>
   <meta name="description" content="See, set up and read out an OpenCollar station over USB or Bluetooth.">
   <link rel="icon" type="image/webp" href="brand/logo-landscape.webp">
   <style>
@@ -34,12 +34,15 @@
       line-height: 1.5; color: var(--foreground); background: var(--background);
     }
     .wrap { width: 100%; max-width: 46rem; margin: 0 auto; padding: 0 1.25rem; }
-    header.wrap { padding-top: 2rem; text-align: center; }
-    .logo img { display: block; height: 5rem; width: auto; margin: 0 auto; }
+    header.wrap { padding-top: 2.5rem; text-align: center; }
+    .logo img { display: block; height: 6.5rem; width: auto; margin: 0 auto; }
     .logo .night { display: none; }
     @media (prefers-color-scheme: dark) { .logo .day { display: none; } .logo .night { display: block; } }
-    h1 { margin: 1.25rem 0 0.25rem; font-size: 1.8rem; letter-spacing: -0.02em; }
-    .lead { margin: 0 0 1.5rem; color: var(--muted-foreground); }
+    h1 { margin: 1.75rem 0 0; font-size: clamp(1.6rem, 4vw, 2.3rem); line-height: 1.15; letter-spacing: -0.02em; }
+    .lead { margin: 1.1rem 0 1.5rem; color: var(--muted-foreground); }
+    .tabs { display: inline-flex; gap: 0.25rem; margin-top: 1.25rem; padding: 0.25rem; border-radius: 999px; background: var(--accent); }
+    .tabs a { padding: 0.4rem 1.2rem; border-radius: 999px; font-weight: 600; text-decoration: none; color: var(--muted-foreground); }
+    .tabs a[aria-current="page"] { color: var(--primary-foreground); background: var(--primary); }
     main { flex: 1; }
     .card { margin-bottom: 1rem; padding: 1.25rem; background: var(--card); border: 1px solid var(--border); border-radius: calc(var(--radius) * 2.5); box-shadow: var(--shadow); }
     h2 { margin: 0 0 0.75rem; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--primary); }
@@ -69,7 +72,11 @@
       <img class="day" src="brand/logo-landscape.webp" alt="Smart Parks">
       <img class="night" src="brand/logo-landscape-white.webp" alt="Smart Parks">
     </a>
-    <h1>OpenCollar station</h1>
+    <h1>OpenCollar station app</h1>
+    <nav class="tabs" aria-label="Station app">
+      <a href="./">1 · Flash</a>
+      <a href="manage.html" aria-current="page">2 · Manage</a>
+    </nav>
     <p class="lead">See, set up and read out a station, over USB or Bluetooth</p>
   </header>
 
@@ -132,7 +139,6 @@
   </main>
 
   <footer>
-    <a href="./">Flash firmware</a>
     <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5">Source code</a>
   </footer>
 
@@ -212,7 +218,7 @@
       await refresh();
     };
 
-    // station.html?demo=1 connects to a station made of JavaScript, to try the page without a device.
+    // manage.html?demo=1 connects to a station made of JavaScript, to try the page without a device.
     if (new URLSearchParams(location.search).has("demo")) {
       const { DemoStation } = await import("./station-demo.js");
       await guard(async () => connected(new DemoStation()))();
