@@ -74,6 +74,17 @@ static bool lp0_active(void)
 #endif
 }
 
+/* What the station is doing, in one word: the passive modes only ever listen. */
+static const char *station_state(void)
+{
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    if (lp0_station_active()) {
+        return lp0_station_state();
+    }
+#endif
+    return "listening";
+}
+
 /* ---- the commands ---- */
 
 static void on_info(const context_t *context)
@@ -100,10 +111,10 @@ static void on_status(const context_t *context)
     int64_t fix_age = 0;
     const bool has_fix = timekeeping_position(&latitude, &longitude, &fix_age);
     respond(context,
-            "ok mode=%s stored=%" PRIu32 " first_unacked=%" PRIu32 " next_seq=%" PRIu32
+            "ok mode=%s state=%s stored=%" PRIu32 " first_unacked=%" PRIu32 " next_seq=%" PRIu32
             " full=%d time=%lld time_source=%s uptime=%lld rx=%" PRIu32 " crc_errors=%" PRIu32 " dropped=%" PRIu32
             " battery_mv=%u usb=%d ble=%d gnss=%s lat=%s%ld.%07ld lon=%s%ld.%07ld fix_age=%lld",
-            lp0_active() ? "lp0_station" : radio_profile()->name, log.records, log.first_unacknowledged,
+            lp0_active() ? "lp0_station" : radio_profile()->name, station_state(), log.records, log.first_unacknowledged,
             log.next_sequence, log.free_bytes == 0, (long long)now, timekeeping_source_name(source),
             (long long)(esp_timer_get_time() / 1000000), radio.frames, radio.crc_errors, radio.dropped,
             (unsigned)ui_battery_mv(), (int)ui_usb_power(), (int)transfer_ble_is_on(), has_fix ? "fix" : "none", latitude < 0 ? "-" : "",
