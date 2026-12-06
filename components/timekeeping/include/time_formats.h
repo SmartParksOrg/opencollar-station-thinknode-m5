@@ -55,6 +55,13 @@ typedef struct {
  */
 bool nmea_parse_gga(const char *sentence, gnss_quality_t *quality);
 
+/**
+ * How far the position may be off, in whole metres, from the receiver's HDOP: the HDOP times
+ * the five metres a receiver of this kind is off under an open sky. A rule of thumb, not a
+ * measurement. 0 when the HDOP is not known; never above 9999.
+ */
+uint16_t gnss_accuracy_m(uint16_t hdop_tenths);
+
 /** True for any NMEA sentence with a correct checksum: the receiver talks at this speed. */
 bool nmea_checksum_ok(const char *sentence);
 

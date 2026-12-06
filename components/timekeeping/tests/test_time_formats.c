@@ -96,6 +96,10 @@ int main(void)
     CHECK(!nmea_parse_gga(with_checksum("$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,021226,003.1,W"), &quality));
     CHECK(!nmea_parse_gga("$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*00", &quality));
 
+    /* The precision in metres: five per unit of HDOP. */
+    CHECK(gnss_accuracy_m(0) == 0 && gnss_accuracy_m(1) == 1 && gnss_accuracy_m(9) == 5 && gnss_accuracy_m(25) == 13);
+    CHECK(gnss_accuracy_m(1000) == 500 && gnss_accuracy_m(60000) == 9999);
+
     printf("%d checks, %d failures\n", s_checks, s_failures);
     return s_failures == 0 ? 0 : 1;
 }

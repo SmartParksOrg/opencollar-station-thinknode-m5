@@ -294,7 +294,7 @@ void timekeeping_gnss(timekeeping_gnss_t *gnss)
     gnss->state = s_gnss.state;
     gnss->state_seconds = esp_timer_get_time() / 1000000 - s_gnss.since_uptime_s;
     gnss->satellites = s_gnss.satellites;
-    gnss->hdop_tenths = s_gnss.hdop_tenths;
+    gnss->accuracy_m = gnss_accuracy_m(s_gnss.hdop_tenths);
     portEXIT_CRITICAL(&s_lock);
 }
 

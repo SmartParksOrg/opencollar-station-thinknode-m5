@@ -23,6 +23,7 @@
 #include "control_line.h"
 #include "control_ota.h"
 #include "frame_log.h"
+#include "heard.h"
 #include "lp0_station.h"
 #include "radio.h"
 #include "timekeeping.h"
@@ -115,13 +116,13 @@ static void on_status(const context_t *context)
     respond(context,
             "ok mode=%s state=%s stored=%" PRIu32 " first_unacked=%" PRIu32 " next_seq=%" PRIu32
             " full=%d time=%lld time_source=%s uptime=%lld rx=%" PRIu32 " crc_errors=%" PRIu32 " dropped=%" PRIu32
-            " battery_mv=%u usb=%d ble=%d gnss=%s gnss_age=%lld sats=%u hdop=%u.%u lat=%s%ld.%07ld lon=%s%ld.%07ld fix_age=%lld",
+            " battery_mv=%u usb=%d ble=%d gnss=%s gnss_age=%lld sats=%u accuracy_m=%u lat=%s%ld.%07ld lon=%s%ld.%07ld fix_age=%lld",
             lp0_active() ? "lp0_station" : radio_profile()->name, station_state(), log.records, log.first_unacknowledged,
             log.next_sequence, log.free_bytes == 0, (long long)now, timekeeping_source_name(source),
             (long long)(esp_timer_get_time() / 1000000), radio.frames, radio.crc_errors, radio.dropped,
             (unsigned)ui_battery_mv(), (int)ui_usb_power(), (int)transfer_ble_is_on(), timekeeping_gnss_state_name(gnss.state),
-            (long long)gnss.state_seconds, (unsigned)gnss.satellites, (unsigned)(gnss.hdop_tenths / 10),
-            (unsigned)(gnss.hdop_tenths % 10), latitude < 0 ? "-" : "",
+            (long long)gnss.state_seconds, (unsigned)gnss.satellites, (unsigned)gnss.accuracy_m,
+            latitude < 0 ? "-" : "",
             labs(latitude) / 10000000, labs(latitude) % 10000000, longitude < 0 ? "-" : "", labs(longitude) / 10000000,
             labs(longitude) % 10000000,
             (long long)(has_fix ? fix_age : -1));
@@ -315,6 +316,30 @@ static void on_ble(const context_t *context, const char *arguments)
     }
 }
 
+/* Who the station heard since it started, the last one first. */
+static void on_heard(const context_t *context, const char *arguments)
+{
+    if (strcmp(arguments, "clear") == 0) {
+        heard_clear();
+        respond(context, "ok count=0");
+        return;
+    }
+    if (arguments[0] != '\0') {
+        respond(context, "err usage heard | heard clear");
+        return;
+    }
+    static heard_entry_t entries[HEARD_LIST_ENTRIES];
+    int64_t now_ms;
+    const size_t count = heard_snapshot(entries, &now_ms);
+    for (size_t i = 0; i < count; i++) {
+        char line[HEARD_LINE_MAX_CHARS];
+        if (heard_list_format(&entries[i], now_ms, line, sizeof(line)) > 0) {
+            respond(context, "%s", line);
+        }
+    }
+    respond(context, "ok count=%u", (unsigned)count);
+}
+
 static void on_diag(const context_t *context)
 {
     respond(context, "ok heap_free=%u heap_min=%u reset_reason=%d", (unsigned)esp_get_free_heap_size(),
@@ -378,6 +403,10 @@ static void handle_line(char *line, control_reply_t reply, void *arg)
         respond(&context, "%s", control_ota_command(text + 4, reply_text, sizeof(reply_text)));
     } else if (strncmp(text, "ble ", 4) == 0) {
         on_ble(&context, text + 4);
+    } else if (strcmp(text, "heard") == 0) {
+        on_heard(&context, "");
+    } else if (strncmp(text, "heard ", 6) == 0) {
+        on_heard(&context, text + 6);
     } else if (strcmp(text, "diag") == 0) {
         on_diag(&context);
     } else {
