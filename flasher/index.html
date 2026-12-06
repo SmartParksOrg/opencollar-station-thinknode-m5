@@ -80,7 +80,7 @@
     .rule { width: min(32rem, 70%); height: 1px; margin: 2rem auto; border: 0; background: linear-gradient(90deg, transparent, var(--brand-green-light), transparent); }
 
     main { flex: 1; }
-    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.5rem; padding: 0; margin: 0; list-style: none; }
+    .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; padding: 0; margin: 0; list-style: none; }
     .card {
       position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.25rem;
       height: 17rem; padding: 1.5rem;
@@ -114,6 +114,17 @@
     button[slot="activate"]:hover { filter: brightness(1.08); }
     button[slot="activate"]:active { transform: translateY(1px); }
     button[slot="activate"]:focus-visible { outline: 3px solid var(--brand-green-light); outline-offset: 2px; }
+    /* The firmware choice looks like the other two controls, with a small arrow to show it opens. */
+    select.choice {
+      max-width: 100%; cursor: pointer; appearance: none; text-overflow: ellipsis;
+      padding-right: 2.2rem; font-size: 0.95rem;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 0.8rem center; background-size: 0.7rem;
+    }
+    @media (prefers-color-scheme: dark) {
+      select.choice { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%2310201a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+    }
+    select.choice option { color: var(--foreground); background: var(--card); }
     .unsupported { display: block; max-width: 14rem; text-align: center; font-size: 0.9rem; color: var(--warning); }
 
     .step h2 { margin: 1.1rem 0 0.25rem; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--primary); }
@@ -174,9 +185,13 @@
             <path d="M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5"/>
           </svg>
           <span class="pill" id="version">…</span>
+          <select class="pill choice" id="firmware" aria-label="Firmware" hidden>
+            <option value="manifest.json" id="choice-receive">Receive only</option>
+            <option value="manifest-lp0.json" id="choice-station">LP0 station (test)</option>
+          </select>
         </div>
         <h2>Step 2 · Firmware</h2>
-        <p>The newest OpenCollar station firmware is selected.</p>
+        <p id="firmware-note">The newest OpenCollar station firmware is selected.</p>
       </li>
 
       <li class="step">
@@ -212,6 +227,24 @@
     if (!response.ok) throw new Error(`manifest.json: ${response.status}`);
     const manifest = await response.json();
     document.getElementById("version").textContent = manifest.version;
+
+    // When the page also carries the LP0 station firmware, step 2 becomes a choice.
+    const NOTES = {
+      "manifest.json": "Receive only: listens to trackers and never transmits. The safe choice.",
+      "manifest-lp0.json": "LP0 station, experimental: takes offloads and transmits. Not yet tried on a device.",
+    };
+    const station = await fetch("manifest-lp0.json");
+    if (station.ok) {
+      const choice = document.getElementById("firmware");
+      document.getElementById("version").hidden = true;
+      choice.hidden = false;
+      const apply = () => {
+        document.querySelector("esp-web-install-button").setAttribute("manifest", choice.value);
+        document.getElementById("firmware-note").textContent = NOTES[choice.value];
+      };
+      choice.addEventListener("change", apply);
+      apply();
+    }
     document.getElementById("build").textContent =
       "v" + manifest.version + (manifest.commit ? " · " + manifest.commit : "");
   </script>

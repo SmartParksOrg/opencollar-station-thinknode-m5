@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Assembles the web flasher: the page, the firmware of one build and ESP Web Tools.
 
-Usage: build_flasher_site.py BUILD_DIR OUT_DIR
+Usage: build_flasher_site.py BUILD_DIR OUT_DIR [--station-build BUILD_DIR]
+
+BUILD_DIR is the receive-only firmware, the page's default. With --station-build the page
+also offers the LP0 station variant, marked experimental: it transmits.
 
 The firmware parts and their offsets are read from the build's own `flasher_args.json`, so
 the page flashes exactly what `idf.py flash` would. The parts are flashed one by one and not
@@ -41,26 +44,30 @@ BUNDLE_PREFIX = "package/dist/web/"
 CHIP_FAMILIES: dict[str, str] = {"esp32s3": "ESP32-S3"}
 
 
-def firmware_parts(build_dir: Path, out_dir: Path) -> tuple[str, list[dict[str, object]]]:
-    """Copies the build's flash files to `out_dir/firmware`; returns the chip and the parts."""
+def firmware_parts(
+    build_dir: Path, out_dir: Path, folder: str = "firmware"
+) -> tuple[str, list[dict[str, object]]]:
+    """Copies the build's flash files to `out_dir/folder`; returns the chip and the parts."""
     args = json.loads((build_dir / "flasher_args.json").read_text(encoding="utf-8"))
     chip = str(args["extra_esptool_args"]["chip"])
-    target = out_dir / "firmware"
+    target = out_dir / folder
     target.mkdir(parents=True)
     parts: list[dict[str, object]] = []
     for offset, relative in sorted(args["flash_files"].items(), key=lambda item: int(item[0], 0)):
         source = build_dir / relative
         shutil.copyfile(source, target / source.name)
-        parts.append({"path": f"firmware/{source.name}", "offset": int(offset, 0)})
+        parts.append({"path": f"{folder}/{source.name}", "offset": int(offset, 0)})
     if not parts:
         raise ValueError("flasher_args.json names no flash files")
     return chip, parts
 
 
-def manifest(build_dir: Path, chip: str, parts: list[dict[str, object]]) -> dict[str, object]:
+def manifest(
+    build_dir: Path, chip: str, parts: list[dict[str, object]], name: str = "OpenCollar station (ThinkNode M5)"
+) -> dict[str, object]:
     project = json.loads((build_dir / "project_description.json").read_text(encoding="utf-8"))
     return {
-        "name": "OpenCollar station (ThinkNode M5)",
+        "name": name,
         "version": str(project["project_version"]),
         # Which commit the page was built from, shown in its footer. Set by CI.
         "commit": os.environ.get("GITHUB_SHA", "")[:7],
@@ -104,6 +111,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("build_dir", type=Path, help="the ESP-IDF build directory")
     parser.add_argument("out_dir", type=Path, help="where the site is written; must not exist")
+    parser.add_argument("--station-build", type=Path, help="the build directory of the LP0 station variant")
     args = parser.parse_args()
 
     if args.out_dir.exists():
@@ -116,6 +124,10 @@ def main() -> int:
     chip, parts = firmware_parts(args.build_dir, args.out_dir)
     document = manifest(args.build_dir, chip, parts)
     (args.out_dir / "manifest.json").write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    if args.station_build is not None:
+        chip, station_parts = firmware_parts(args.station_build, args.out_dir, "firmware-lp0")
+        station = manifest(args.station_build, chip, station_parts, "OpenCollar LP0 station (ThinkNode M5), experimental")
+        (args.out_dir / "manifest-lp0.json").write_text(json.dumps(station, indent=2) + "\n", encoding="utf-8")
     fetch_esp_web_tools(args.out_dir)
     print(f"flasher site for version {document['version']} in {args.out_dir}: {len(parts)} parts")
     return 0
