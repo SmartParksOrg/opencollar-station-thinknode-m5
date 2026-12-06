@@ -1,0 +1,30 @@
+#!/bin/sh
+# Refuses a commit that would put a secret or device data in the repository: private keys,
+# tokens, filled-in environment files, flash backups and firmware settings files.
+# Install once per clone: git config core.hooksPath .githooks
+set -u
+status=0
+
+# Files that must never be committed, whatever they contain.
+forbidden='^(\.env|\.env\..*[^e]|.*\.pem|.*\.key|.*id_ed25519|.*id_rsa|.*\.bin|(.*/)?settings\.json|sdkconfig)$'
+for path in $(git diff --cached --name-only --diff-filter=ACMR); do
+    case "$path" in *.example) continue ;; esac
+    if printf '%s\n' "$path" | grep -Eq "$forbidden"; then
+        echo "pre-commit: refusing to commit $path (secret, flash image or local configuration)" >&2
+        status=1
+    fi
+done
+
+# Content patterns: private keys, GitHub, Slack and AWS tokens.
+patterns='-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[0-9A-Za-z]{30,}|gho_[0-9A-Za-z]{30,}|github_pat_[0-9A-Za-z_]{30,}|xox[baprs]-[0-9A-Za-z-]{10,}|AKIA[0-9A-Z]{16}'
+hits=$(git diff --cached -U0 --diff-filter=ACMR -- . ':!.githooks/pre-commit' | grep -E '^\+' | grep -Ev '^\+\+\+' | grep -En -e "$patterns" || true)
+if [ -n "$hits" ]; then
+    echo "pre-commit: the staged changes look like they contain a secret:" >&2
+    printf '%s\n' "$hits" | cut -c1-120 >&2
+    status=1
+fi
+
+if [ "$status" -ne 0 ]; then
+    echo "pre-commit: commit refused. Remove the secret; never bypass this hook with --no-verify." >&2
+fi
+exit "$status"

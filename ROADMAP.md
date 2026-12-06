@@ -1,0 +1,38 @@
+# Roadmap
+
+The sequence proves the radio link and the Protect round trip with the least code first: frames out over USB into the existing pipeline by M3, before any display, BLE or WiFi work. Milestones and acceptance criteria come from the architecture review of 2026-12-02, adjusted to the decisions in `docs/decisions.md`.
+
+**Current: M1 hardware bring-up.** The repository skeleton exists; nothing has run on a device yet.
+
+| Milestone | Depends on | Deliverables | Acceptance criteria |
+| --- | --- | --- | --- |
+| M0 Decisions and contracts | The review | Decisions taken and written down; LP0 version chosen (the released one); reuse of the firmware code agreed; station EUI scheme; the line format | Written decisions in `docs/decisions.md`. Open: a recorded station file of the released LP0 version decodes on the Protect dev server |
+| M1 Hardware bring-up | Devices arrive | Chip, flash, PSRAM, GNSS revision and eFuses read; full flash backup; original firmware restored once from the backup; minimal ESP-IDF app with serial log; expander, power rails, SX1262 version register read | The backup restores to a working original unit B; unit A untouched; SX1262 answers on SPI |
+| M2 Passive reception | M1 | Continuous RX with two switchable profiles; frames printed as station lines over USB serial; LP1 at 868.1 MHz SF9, LP0 discovery channel at SF7, 250 kHz | 100 % byte equality with the same frames seen by a ChirpStack gateway (LP1) on the channel listened to; packet error rate under 1 % at -100 dBm or stronger; DISCOVER pings of a role-1 tracker seen every interval |
+| M3 End to end through Protect | M2, M0 | A captured file uploaded through offload files on the dev server; station registered as a device. Done by Tim, not by the firmware | A known tracker's frame verifies, decrypts and shows a position in Protect; the same file uploaded twice is answered as duplicate; an unknown DevAddr lands on Needs attention |
+| M4 LP0 station protocol | M3, the released LP0 protocol version, the shared LP0 core | Discovery replies, session keys from the master key, DATA reassembly, receipts, channel handover | The firmware's protocol fixtures pass; 50 of 50 discoveries answered at bench range; one complete offload of at least 500 frames with zero missing frames against the tracker's own log; no transmission outside LP0 sessions in a 24 h spectrum capture |
+| M5 Standalone station | M4 | Frame log in flash; GNSS time and position; RTC; e-paper status; buttons; storage-full behaviour | 100 battery pulls during offload with no acknowledged frame lost; 72 h continuous run without reset or leak; sequence numbers unique across 100 reboots; display shows counts, last DevAddr, RSSI and SNR, storage, battery, time source |
+| M6 Protect Go integration | M5 | Protect Go reads a station over USB serial like a card; resumable transfer; live view; later BLE | A transfer interrupted 20 times resumes without loss or duplicate; an offload received in the field is on the offline map within 1 minute of connecting the cable, with the network off; a later upload to Protect creates no duplicate records |
+| M7 Release hardening | M6 | Signed OTA with rollback; flash encryption and Secure Boot on production units; CI with size budget, host tests and protocol vectors; docs; GitHub release | Reproducible build from a tag; rollback after a deliberately bad image; security review items closed; field trial with real collars |
+| Later | First release | LP1 capture channel and session history in Protect; WiFi direct upload; CAD scanning experiment; SX1302 hardware variant; other regions | Decided per item |
+
+M4 waits for the released LP0 protocol version (decision D5), not for a licence. Passive reception needs none of it.
+
+In M1 to M3 the radio does not transmit.
+
+## Comparative tests with the two units
+
+After M2: fixed channel against CAD scanning; SF9 against the fleet's actual settings; BLE against USB transfer; reception during transfer against reception alone; a range walk with one unit as reference. Each produces a number, not an impression.
+
+## Targets for the first usable release
+
+| Measure | Target |
+| --- | --- |
+| LP0 time to first contact, tracker in range, 300 s ping interval | Under 6 minutes in 95 % of trials |
+| LP0 frames saved against frames the tracker marks confirmed | Equal, always |
+| Raw payload integrity | Every stored frame's MIC verifies in Protect |
+| Transfer reliability over USB | Zero loss, zero duplicates in 1,000 frames across 20 interruptions |
+| Storage integrity after power loss | No corrupt record accepted; at most the unacknowledged tail lost |
+| Protect ingestion | Every uploaded frame becomes a source event; repeats flagged as repeats |
+| Long run | 7 days powered, receiving, no reset |
+| Unintended transmissions | None on LP1 frequencies; LP0 only within sessions and status windows |

@@ -1,0 +1,13 @@
+# Elecrow ThinkNode M5: ESP32-S3 with 4 MB flash and no PSRAM (docs/hardware/thinknode-m5.md).
+CONFIG_IDF_TARGET="esp32s3"
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+# The partition table of the first release, used from the start (ARCHITECTURE.md).
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+
+# The console is UART0 through the USB-UART bridge. Native USB is not available.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+
+# The radio must not transmit in M1 to M3 (docs/decisions.md, D13).
+# CONFIG_STATION_RADIO_TX_ENABLE is not set

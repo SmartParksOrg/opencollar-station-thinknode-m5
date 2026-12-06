@@ -1,0 +1,37 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Do not open a public issue for a security problem. Use the "Report a vulnerability" button under the Security tab of the GitHub repository. That creates a private advisory that only the maintainers can read.
+
+Include what you found, how to reproduce it, and which version or commit you tested. You get a first reply within seven days.
+
+## Supported versions
+
+There is no release yet. After the first release, only the latest tagged release receives security fixes.
+
+## What a station stores
+
+| Data | Now (M1 to M3) | Later |
+| --- | --- | --- |
+| Received frames | Not stored; printed over USB serial | Stored in flash, each inner frame still encrypted under the tracker's own keys |
+| DevAddr of trackers in range | In clear text in every frame | The same |
+| Cluster master key | Not present | Stored on the station from M4; LP0 session keys are derived from it |
+| The station's own GNSS track | Not present | Stored with the frames from M5 |
+| Device keys of trackers, LP1 session keys | Never | Never; they do not leave the server |
+
+A station cannot decrypt the frames it carries. A person who holds a station can read which DevAddr was heard, when and how strong, and from M5 where the station was.
+
+## A lost or stolen station
+
+From M4 a station holds the cluster master key. When a station is lost, rotate the cluster key on the trackers and on the other stations of that cluster. Frames already on the lost station stay encrypted under the trackers' own keys.
+
+Until Secure Boot and flash encryption are in place, treat the flash of a station as readable by anyone who holds it.
+
+## Planned hardening
+
+Secure Boot, flash encryption and signed OTA with rollback are planned for M7 and are not active now. The partition table already reserves `nvs_keys` for it.
+
+## Secrets
+
+Never commit keys, real device addresses, EUIs of deployed devices, captured field data or flash backups. Test data is synthetic. If you commit a secret by accident, rotate it first and then tell the maintainers; removing it from history is not enough.

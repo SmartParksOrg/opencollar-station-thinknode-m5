@@ -1,0 +1,21 @@
+# ESP-IDF build output and local configuration
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock
+
+# Flash backups and other binary images never belong in git
+*.bin
+*.elf
+*.map
+
+# Host tests
+__pycache__/
+tests/host/.cache/
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+*:Zone.Identifier
