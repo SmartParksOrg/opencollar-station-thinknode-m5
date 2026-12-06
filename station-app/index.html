@@ -155,7 +155,31 @@
       .pill, button[slot="activate"] { min-height: 2.9rem; min-width: 9rem; padding-top: 0.8rem; }
       select.choice { padding-top: 0.65rem; }
     }
-    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    /* Motion that explains: every animation says that something is waiting, arriving or done.
+       Nothing lasts longer than a third of a second, except a pulse that means "still busy". */
+    @keyframes rise { from { opacity: 0; transform: translateY(0.5rem); } }
+    @keyframes pulse-ring { from { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); } to { box-shadow: 0 0 0 0.8rem transparent; } }
+    @keyframes breathe { 50% { opacity: 0.35; } }
+    @keyframes draw { from { stroke-dashoffset: 1; } }
+    @keyframes flash { from { background: color-mix(in srgb, var(--brand-green-light) 45%, transparent); } }
+    /* Going from Flash to Manage and back, the header stays and the marked tab slides. */
+    @view-transition { navigation: auto; }
+    .logo { view-transition-name: logo; }
+    h1 { view-transition-name: title; }
+    .tabs { view-transition-name: tabs; }
+    .tabs a[aria-current="page"] { view-transition-name: tab-marker; }
+    ::view-transition-group(tab-marker) { animation-duration: 0.25s; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+      @view-transition { navigation: none; }
+    }
+    /* The three steps come in one after the other. */
+    .step { animation: rise 0.3s ease-out backwards; }
+    .step:nth-child(2) { animation-delay: 0.06s; }
+    .step:nth-child(3) { animation-delay: 0.12s; }
+    /* While the installer is open, the lightning bolt says that step 3 is at work. */
+    .installing .step:nth-child(3) .art { animation: breathe 1.2s ease-in-out infinite; }
+    .installing .step:nth-child(3) .number { animation: pulse-ring 1.2s ease-out infinite; }
   </style>
 </head>
 <body>
@@ -265,6 +289,11 @@
       choice.addEventListener("change", apply);
       apply();
     }
+    // The installer opens a dialog of its own; while it is there, step 3 shows that it is at work.
+    new MutationObserver(() => {
+      document.body.classList.toggle("installing", document.querySelector("ewt-install-dialog") !== null);
+    }).observe(document.body, { childList: true });
+
     document.getElementById("build").textContent =
       "v" + manifest.version + (manifest.commit ? " · " + manifest.commit : "");
   </script>

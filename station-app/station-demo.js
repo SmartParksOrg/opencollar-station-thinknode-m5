@@ -13,7 +13,11 @@ const FRAME =
   '"lp0": {"version": 6, "source_eui": "A0A1A2A3A4A5A6A7", "session": 1, "window": 1, "slot": 0}}';
 
 export class DemoStation {
-  constructor({ frames = 5, perRead = 2, lines = null, build = "lp0_station", provisioned = true } = {}) {
+  constructor({ frames = 5, perRead = 2, lines = null, build = "lp0_station", provisioned = true, live = false } = {}) {
+    // A live demo plays a tracker's visit over and over, so the page has something to show.
+    this.live = live;
+    this.beat = 0;
+    this.heard = 0;
     this.kind = "demo";
     this.frames = new Map();
     for (let i = 0; i < frames; i++) this.frames.set(40 + i, lines ? lines[i % lines.length] : FRAME);
@@ -66,8 +70,18 @@ export class DemoStation {
     const words = text.split(" ");
     if (text === "info") return [`ok eui=${EUI} fw=0.1.0-dev proto=1 build=${this.build} pcb=1.0`];
     if (text === "status") {
+      let state = "listening";
+      if (this.live && this.mode === "lp0_station") {
+        // Six beats: wait, wait, a tracker is found, the link, two beats of frames coming in.
+        state = ["listening", "listening", "discovered", "linking", "receiving", "receiving"][this.beat++ % 6];
+        if (state === "receiving") {
+          this.frames.set(this.nextSeq++, [...this.frames.values()][0] ?? "{}");
+          if (this.firstUnacked === 0 && this.frames.size === 1) this.firstUnacked = this.nextSeq - 1;
+          this.heard++;
+        }
+      }
       return [
-        `ok mode=${this.mode} stored=${this.frames.size} first_unacked=${this.firstUnacked} next_seq=${this.nextSeq} full=0 ` +
+        `ok mode=${this.mode} state=${state} stored=${this.frames.size} first_unacked=${this.firstUnacked} next_seq=${this.nextSeq} full=0 ` +
           `time=${this.time} time_source=${this.time ? "host" : "none"} uptime=321 rx=${this.nextSeq} crc_errors=0 dropped=0 ` +
           `battery_mv=3987 usb=1 ble=0 gnss=none lat=0.0000000 lon=0.0000000 fix_age=-1`,
       ];

@@ -97,6 +97,50 @@
       #connection { flex: 1 1 100%; }
       #download, #confirm { flex-basis: 100%; }
     }
+    /* Motion that explains: every animation says that something is waiting, arriving or done.
+       Nothing lasts longer than a third of a second, except a pulse that means "still busy". */
+    @keyframes rise { from { opacity: 0; transform: translateY(0.5rem); } }
+    @keyframes pulse-ring { from { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 45%, transparent); } to { box-shadow: 0 0 0 0.8rem transparent; } }
+    @keyframes breathe { 50% { opacity: 0.35; } }
+    @keyframes draw { from { stroke-dashoffset: 1; } }
+    @keyframes flash { from { background: color-mix(in srgb, var(--brand-green-light) 45%, transparent); } }
+    /* Going from Flash to Manage and back, the header stays and the marked tab slides. */
+    @view-transition { navigation: auto; }
+    .logo { view-transition-name: logo; }
+    h1 { view-transition-name: title; }
+    .tabs { view-transition-name: tabs; }
+    .tabs a[aria-current="page"] { view-transition-name: tab-marker; }
+    ::view-transition-group(tab-marker) { animation-duration: 0.25s; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+      @view-transition { navigation: none; }
+    }
+    .card { animation: rise 0.3s ease-out backwards; }
+    main > .card:nth-child(2), #connected > .card:nth-child(2) { animation-delay: 0.05s; }
+    #connected > .card:nth-child(3) { animation-delay: 0.1s; }
+    #connected > .card:nth-child(4) { animation-delay: 0.15s; }
+    button { transition: filter 0.15s, transform 0.1s; }
+    button:active:not(:disabled) { transform: translateY(1px); }
+    /* A button that waits for the browser or the station. */
+    button.busy { animation: pulse-ring 1.1s ease-out infinite; }
+    /* The next thing to press. */
+    button.next { animation: pulse-ring 1.1s ease-out 3; }
+    /* A value that just changed. */
+    dd.changed { animation: flash 0.9s ease-out; border-radius: 0.3rem; }
+    /* What the station is doing: a dot that breathes slowly while it waits and fast while it works. */
+    .dot { display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.45rem; border-radius: 50%; background: var(--primary); vertical-align: 0.05em; }
+    .dot.listening { animation: breathe 2.4s ease-in-out infinite; }
+    .dot.discovered, .dot.linking { background: var(--blue); animation: breathe 0.9s ease-in-out infinite; }
+    .dot.receiving, .dot.finishing { background: var(--blue); animation: breathe 0.45s ease-in-out infinite; }
+    /* Frames coming in. */
+    .progress { height: 0.5rem; margin-top: 0.75rem; border-radius: 999px; background: var(--accent); overflow: hidden; }
+    .progress > div { height: 100%; width: 0; border-radius: inherit; background: var(--primary); transition: width 0.25s ease-out; }
+    /* A tick that draws itself where something was saved or copied. */
+    .tick { width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; vertical-align: -0.2em; }
+    .tick path { stroke-dasharray: 1; animation: draw 0.3s ease-out; }
+    /* The eye's slash draws and undraws. */
+    #key-slash { stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 0.2s ease-out; }
+    #key-show[aria-pressed="true"] #key-slash { stroke-dashoffset: 1; }
     footer { padding: 1.5rem 0 2rem; text-align: center; font-size: 0.85rem; color: var(--muted-foreground); }
     footer a { color: inherit; margin: 0 0.6rem; }
   </style>
@@ -162,7 +206,8 @@
           <button id="download">Download</button>
           <button id="confirm" class="danger" disabled>I have the file: clear the station</button>
         </div>
-        <p id="frames-note">Download saves the frames as a file for Protect. The station keeps them until you confirm.</p>
+        <div class="progress" id="progress" hidden><div></div></div>
+        <p id="frames-note" aria-live="polite">Download saves the frames as a file for Protect. The station keeps them until you confirm.</p>
       </section>
 
       <section class="card" id="lp0" hidden>
@@ -174,7 +219,7 @@
             <button class="icon" id="key-show" type="button" aria-label="Show the key" aria-pressed="false" title="Show or hide the key">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
-                <path id="key-slash" d="M4 4l16 16"/>
+                <path id="key-slash" pathLength="1" d="M4 4l16 16"/>
               </svg>
             </button>
             <button class="icon" id="key-copy" type="button" aria-label="Copy the key" title="Copy the key">
@@ -213,23 +258,43 @@
     let transport = null;
     let station = null;
     let pending = null; // frames that were downloaded and wait for the confirmation
+    let follow = null;  // the timer that keeps the status fresh
+    let reading = false;
+    const FOLLOW_MS = 4000;
 
     const say = (text) => {
       $("message").textContent = text;
       $("message").hidden = !text;
     };
     // Every action shows its error instead of failing silently.
+    // The button that was pressed pulses while its action runs.
     const guard = (action) => async (event) => {
       say("");
+      const button = event?.currentTarget instanceof HTMLButtonElement ? event.currentTarget : null;
+      button?.classList.add("busy");
       try {
         await action(event);
       } catch (error) {
         say(error.message || String(error));
+      } finally {
+        button?.classList.remove("busy");
       }
     };
 
+    // A tick that draws itself in a button for a moment: saved, copied.
+    const TICK = '<svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    const tick = (button) => {
+      if (button.dataset.restore !== undefined) return;
+      button.dataset.restore = button.innerHTML;
+      button.innerHTML = TICK;
+      setTimeout(() => {
+        button.innerHTML = button.dataset.restore;
+        delete button.dataset.restore;
+      }, 1200);
+    };
+
     const LABELS = {
-      mode: "Mode", stored: "Frames stored", time_source: "Time from", battery_mv: "Battery",
+      mode: "Mode", state: "State", stored: "Frames stored", time_source: "Time from", battery_mv: "Battery",
       usb: "USB power", gnss: "GNSS", rx: "Frames heard", fw: "Firmware", build: "Build", eui: "Station EUI",
     };
     const show = (values) => {
@@ -242,21 +307,48 @@
       if (shown.mode) shown.mode = MODES[shown.mode] ?? shown.mode;
       if (shown.time_source === "none") shown.time_source = "not set";
       pairs($("status"), Object.fromEntries(Object.keys(LABELS).filter((key) => key in shown).map((key) => [LABELS[key], shown[key]])));
+      // What the station is doing: the word, and a dot before it that breathes at the pace of the work.
+      const state = $("status").children[1]?.lastChild;
+      if (state && values.state) {
+        const dot = document.createElement("span");
+        dot.className = `dot ${values.state}`;
+        dot.setAttribute("aria-hidden", "true");
+        state.prepend(dot);
+      }
     };
 
     function pairs(list, values) {
-      list.replaceChildren(
-        ...Object.entries(values).map(([label, text]) => {
-          // A label and its value stay together as one cell of the grid.
-          const pair = document.createElement("div");
-          const term = document.createElement("dt");
-          term.textContent = label;
-          const value = document.createElement("dd");
-          value.textContent = text;
-          pair.append(term, value);
-          return pair;
-        }),
-      );
+      const entries = Object.entries(values);
+      const cells = [...list.children];
+      const same = cells.length === entries.length && cells.every((cell, i) => cell.firstChild.textContent === entries[i][0]);
+      if (!same) {
+        list.replaceChildren(
+          ...entries.map(([label, text]) => {
+            // A label and its value stay together as one cell of the grid.
+            const pair = document.createElement("div");
+            const term = document.createElement("dt");
+            term.textContent = label;
+            const value = document.createElement("dd");
+            value.textContent = text;
+            value.dataset.text = text;
+            pair.append(term, value);
+            return pair;
+          }),
+        );
+        return;
+      }
+      // The same list again: only a value that changed is written, and it lights up for a moment.
+      entries.forEach(([, text], i) => {
+        const value = cells[i].lastChild;
+        const changed = value.dataset.text !== text;
+        value.textContent = text;
+        value.dataset.text = text;
+        if (changed) {
+          value.classList.remove("changed");
+          void value.offsetWidth; // start the animation again
+          value.classList.add("changed");
+        }
+      });
     }
 
     // What an LP0 station is set to: the key and the place can be changed, the rest is shown.
@@ -276,14 +368,15 @@
       });
     };
 
-    const refresh = async () => {
+    // `settings: false` leaves the LP0 fields alone: someone may be typing in them.
+    const refresh = async ({ settings = true } = {}) => {
       const info = await station.ok("info");
       const status = await station.ok("status");
       show({ ...info, ...status });
       const isStation = info.build === "lp0_station";
       $("lp0").hidden = !isStation;
       $("mode-station").hidden = !isStation;
-      if (isStation) await showLp0();
+      if (isStation && settings) await showLp0();
     };
 
     // The key is hidden until the eye is pressed.
@@ -291,19 +384,19 @@
       $("key").type = visible ? "text" : "password";
       $("key-show").setAttribute("aria-pressed", String(visible));
       $("key-show").setAttribute("aria-label", visible ? "Hide the key" : "Show the key");
-      $("key-slash").style.display = visible ? "none" : "";
     };
     $("key-show").addEventListener("click", () => showKey($("key").type === "password"));
     $("key-copy").addEventListener("click", guard(async () => {
       if (!$("key").value) throw new Error("There is no key to copy.");
       await navigator.clipboard.writeText($("key").value);
-      say("The key is copied.");
+      tick($("key-copy"));
     }));
 
     const connected = async (made) => {
       transport = made;
       station = new Station(transport);
       transport.onClosed = () => {
+        clearInterval(follow);
         transport = station = pending = null;
         showKey(false);
         $("key").value = "";
@@ -319,13 +412,17 @@
       $("disconnect").hidden = false;
       $("connected").hidden = false;
       await refresh();
+      // Follow the station: its state and its numbers, every few seconds, when nothing else is going on.
+      follow = setInterval(() => {
+        if (station !== null && !reading && document.visibilityState === "visible") refresh({ settings: false }).catch(() => {});
+      }, FOLLOW_MS);
     };
 
     // The demo station is made of JavaScript: it lets the page be tried without a device.
     // The button connects to it, and so does manage.html?demo=1.
     const connectDemo = guard(async () => {
       const { DemoStation } = await import("./station-demo.js");
-      await connected(new DemoStation());
+      await connected(new DemoStation({ live: true }));
       $("connection").textContent = "Demo: a simulated station, no device";
     });
     $("connect-demo").addEventListener("click", connectDemo);
@@ -338,7 +435,7 @@
     $("connect-usb").addEventListener("click", guard(async () => connected(await connectSerial())));
     $("connect-ble").addEventListener("click", guard(async () => connected(await connectBluetooth())));
     $("disconnect").addEventListener("click", guard(() => transport.close()));
-    $("refresh").addEventListener("click", guard(refresh));
+    $("refresh").addEventListener("click", guard(() => refresh()));
     $("set-time").addEventListener("click", guard(async () => {
       await station.ok(`time set ${Math.floor(Date.now() / 1000)}`);
       await refresh();
@@ -351,12 +448,28 @@
     }
 
     $("download").addEventListener("click", guard(async () => {
+      const total = Number((await station.ok("status")).stored);
+      const bar = $("progress").firstElementChild;
+      bar.style.width = "0";
+      $("progress").hidden = false;
+      $("confirm").classList.remove("next");
       $("frames-note").textContent = "Reading…";
-      const frames = await station.readFrames((count) => ($("frames-note").textContent = `Reading… ${count} frames`));
+      reading = true;
+      let frames;
+      try {
+        frames = await station.readFrames((count) => {
+          bar.style.width = total > 0 ? `${Math.min(100, (100 * count) / total)}%` : "100%";
+          $("frames-note").textContent = `Reading… ${count} of ${Math.max(total, count)} frames`;
+        });
+      } finally {
+        reading = false;
+      }
       if (frames === null) {
+        $("progress").hidden = true;
         $("frames-note").textContent = "The station holds no new frames.";
         return;
       }
+      bar.style.width = "100%";
       const file = Station.fileFor(frames, Math.floor(Date.now() / 1000));
       const link = document.createElement("a");
       link.href = URL.createObjectURL(new Blob([file.text], { type: "application/x-ndjson" }));
@@ -365,12 +478,15 @@
       URL.revokeObjectURL(link.href);
       pending = frames;
       $("confirm").disabled = false;
+      $("confirm").classList.add("next"); // the next thing to press
       $("frames-note").textContent = `${frames.lines.length} frames saved as ${file.name}. Check that the file is there, then confirm.`;
     }));
     $("confirm").addEventListener("click", guard(async () => {
       await station.acknowledge(pending.last);
       pending = null;
       $("confirm").disabled = true;
+      $("confirm").classList.remove("next");
+      $("progress").hidden = true;
       $("frames-note").textContent = "Confirmed. The station has let go of those frames.";
       await refresh();
     }));
@@ -380,12 +496,12 @@
       if (!/^[0-9a-fA-F]{32}$/.test(key)) throw new Error("The key is 32 hex digits.");
       await station.ok(`lp0 key ${key}`);
       await refresh();
-      say("The key is stored on the station.");
+      tick($("save-key"));
     }));
     $("save-place").addEventListener("click", guard(async () => {
       await station.ok(`lp0 place ${Number($("place-id").value)} ${Number($("place-count").value)}`);
       await refresh();
-      say("The place is stored on the station.");
+      tick($("save-place"));
     }));
   </script>
 </body>
