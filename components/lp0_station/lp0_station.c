@@ -30,11 +30,8 @@ static const char *TAG = "lp0";
 #define NVS_COUNT          "count"
 #define NVS_TX_END         "tx_end"
 
-/* The discovery channel and its PHY, as in the collar firmware's default settings. */
-#define DISCOVERY_HZ       869150000u
-#define DISCOVERY_SF       7
+#define NVS_RADIO          "radio"
 #define ROLE_STATION       2
-#define REGION_BOUNDS      1
 /* Transmit counters are reserved in flash this many at a time, so a restart never reuses one. */
 #define COUNTER_BLOCK      64u
 
@@ -48,6 +45,17 @@ static uint8_t s_key[16];
 /* The collar firmware's defaults (lp0_node_params): slot 0 of 10 response slots. */
 static uint8_t s_id = 0;
 static uint8_t s_count = 10;
+/* The collar firmware's defaults: EU868, 869.15 MHz both ways, SF7 at 250 kHz, 4/5. */
+static lp0_station_radio_t s_radio = {
+    .region = SMTC_MODEM_REGION_EU_868,
+    .region_bounds = true,
+    .listen_hz = 869150000,
+    .answer_hz = 869150000,
+    .spreading_factor = 7,
+    .bandwidth_khz = 250,
+    .coding_rate = 1,
+    .power_dbm = CONFIG_STATION_LP0_TX_POWER_DBM,
+};
 static uint16_t s_counter;
 static uint16_t s_counter_end;
 
@@ -184,14 +192,19 @@ static const lp0_station_port_t PORT = {
 
 /* ---- settings ---- */
 
-static void fill_settings(struct lp0_settings_snapshot *settings)
+static void fill_settings(struct lp0_settings_snapshot *settings, const lp0_station_radio_t *radio)
 {
+    const uint8_t bandwidth = radio->bandwidth_khz == 125   ? LR11XX_RADIO_LORA_BW_125
+                              : radio->bandwidth_khz == 250 ? LR11XX_RADIO_LORA_BW_250
+                              : radio->bandwidth_khz == 500 ? LR11XX_RADIO_LORA_BW_500
+                                                            : 0;
     *settings = (struct lp0_settings_snapshot){
-        .node = {ROLE_STATION, s_id, s_count, REGION_BOUNDS, 0},
-        .radio = {DISCOVERY_SF, LR11XX_RADIO_LORA_BW_250, LR11XX_RADIO_LORA_CR_4_5, 0},
-        .lr_region = SMTC_MODEM_REGION_EU_868,
-        .tx_hz = DISCOVERY_HZ,
-        .rx_hz = DISCOVERY_HZ,
+        .node = {ROLE_STATION, s_id, s_count, radio->region_bounds ? 1 : 0, 0},
+        .radio = {radio->spreading_factor, bandwidth, radio->coding_rate, 0},
+        .lr_region = radio->region,
+        /* In the LP0 core a station hears on rx_hz and answers on tx_hz. */
+        .tx_hz = radio->answer_hz,
+        .rx_hz = radio->listen_hz,
     };
     memcpy(settings->link.key, s_key, sizeof(s_key));
     /* The station EUI, from its sixteen hex digits. */
@@ -226,7 +239,17 @@ esp_err_t lp0_station_init(lp0_station_stored_t on_stored)
     ESP_RETURN_ON_FALSE(err == ESP_OK || err == ESP_ERR_NVS_NOT_FOUND, err, TAG, "transmit counter");
     s_counter = s_counter_end;
 
-    ESP_LOGI(TAG, "station %u of %u, cluster key %s", s_id, s_count, s_has_key ? "set" : "NOT set");
+    lp0_station_radio_t stored;
+    length = sizeof(stored);
+    err = nvs_get_blob(s_nvs, NVS_RADIO, &stored, &length);
+    ESP_RETURN_ON_FALSE(err == ESP_OK || err == ESP_ERR_NVS_NOT_FOUND, err, TAG, "radio settings");
+    if (err == ESP_OK && length == sizeof(stored)) {
+        s_radio = stored;
+    }
+    ESP_ERROR_CHECK(radio_set_tx_power(s_radio.power_dbm));
+
+    ESP_LOGI(TAG, "station %u of %u, cluster key %s, %lu Hz, SF%u, %u kHz", s_id, s_count, s_has_key ? "set" : "NOT set",
+             (unsigned long)s_radio.listen_hz, s_radio.spreading_factor, s_radio.bandwidth_khz);
     return ESP_OK;
 }
 
@@ -266,16 +289,38 @@ void lp0_station_get_settings(lp0_station_settings_t *settings)
         .has_key = s_has_key,
         .id = s_id,
         .count = s_count,
-        .discovery_hz = DISCOVERY_HZ,
-        .spreading_factor = DISCOVERY_SF,
-        .bandwidth_khz = 250,
-        .power_dbm = CONFIG_STATION_LP0_TX_POWER_DBM,
+        .radio = s_radio,
 #if CONFIG_STATION_LP0_CYCLED_LISTEN
         .cycled_listen = true,
 #endif
     };
     memcpy(settings->key, s_key, sizeof(s_key));
     xSemaphoreGive(s_lock);
+}
+
+esp_err_t lp0_station_set_radio(const lp0_station_radio_t *radio)
+{
+    /* Checked as the station itself would check them at its start, on a station of its own. */
+    struct lp0_settings_snapshot settings;
+    static const uint8_t ANY_KEY[16];
+    ESP_RETURN_ON_FALSE(radio->power_dbm >= -9 && radio->power_dbm <= 22, ESP_ERR_INVALID_ARG, TAG, "power");
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    fill_settings(&settings, radio);
+    memcpy(settings.link.key, ANY_KEY, sizeof(ANY_KEY));
+    xSemaphoreGive(s_lock);
+    struct lp0_handover_policy policy;
+    ESP_RETURN_ON_FALSE(settings.radio[1] != 0 && lp0_handover_prepare(&settings, &policy) == 0, ESP_ERR_INVALID_ARG, TAG,
+                        "the LP0 protocol cannot use these radio settings");
+
+    ESP_RETURN_ON_ERROR(nvs_set_blob(s_nvs, NVS_RADIO, radio, sizeof(*radio)), TAG, "radio settings");
+    ESP_RETURN_ON_ERROR(nvs_commit(s_nvs), TAG, "radio settings");
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    s_radio = *radio;
+    const bool restart = s_active;
+    xSemaphoreGive(s_lock);
+    ESP_RETURN_ON_ERROR(radio_set_tx_power(radio->power_dbm), TAG, "power");
+    /* A station that is answering trackers goes on with the new settings at once. */
+    return restart ? lp0_station_begin() : ESP_OK;
 }
 
 /* ---- running ---- */
@@ -286,13 +331,13 @@ esp_err_t lp0_station_begin(void)
                         "set the cluster key and the station's place first");
     xSemaphoreTake(s_lock, portMAX_DELAY);
     struct lp0_settings_snapshot settings;
-    fill_settings(&settings);
+    fill_settings(&settings, &s_radio);
     const int err = lp0_station_start(&s_station, &settings, &PORT, now_ms());
     s_active = err == 0;
     xSemaphoreGive(s_lock);
     ESP_RETURN_ON_FALSE(err == 0, ESP_FAIL, TAG, "the station settings are refused (%d)", err);
-    ESP_LOGI(TAG, "station mode: answering trackers on %lu Hz, at %d dBm", (unsigned long)DISCOVERY_HZ,
-             CONFIG_STATION_LP0_TX_POWER_DBM);
+    ESP_LOGI(TAG, "station mode: hearing trackers on %lu Hz, answering on %lu Hz at %d dBm",
+             (unsigned long)s_radio.listen_hz, (unsigned long)s_radio.answer_hz, (int)s_radio.power_dbm);
     return ESP_OK;
 }
 

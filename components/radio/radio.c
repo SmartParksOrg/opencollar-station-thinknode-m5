@@ -96,8 +96,6 @@ static const char *TAG = "radio";
 #define TCXO_3V3                    0x07
 #define TCXO_STARTUP_STEPS          320    /* 5 ms in steps of 15.625 us */
 #define CALIBRATE_ALL               0x7F
-#define IMAGE_863_870_MHZ_LOW       0xD7
-#define IMAGE_863_870_MHZ_HIGH      0xDB
 #define LORA_CR_4_5                 0x01
 #define LORA_HEADER_EXPLICIT        0x00
 #define LORA_CRC_ON                 0x01
@@ -162,6 +160,9 @@ static struct {
 #endif
 } s_request;
 static radio_profile_t s_current; /* what the chip is set to; the radio task's own */
+#if CONFIG_STATION_RADIO_TX_ENABLE
+static atomic_int s_tx_power_dbm = CONFIG_STATION_LP0_TX_POWER_DBM;
+#endif
 static bool s_cycled;             /* the chip sleeps between listens and must be woken for a command */
 static atomic_uint s_frame_count, s_crc_errors, s_header_errors, s_dropped;
 
@@ -322,8 +323,6 @@ static esp_err_t configure_chip(void)
     ESP_RETURN_ON_ERROR(command(CMD_CLEAR_DEVICE_ERRORS, (const uint8_t[]){0x00, 0x00}, 2), TAG, "clear errors");
     ESP_RETURN_ON_ERROR(command(CMD_SET_DIO2_AS_RF_SWITCH, (const uint8_t[]){0x01}, 1), TAG, "RF switch");
     ESP_RETURN_ON_ERROR(command(CMD_SET_PACKET_TYPE, (const uint8_t[]){PACKET_TYPE_LORA}, 1), TAG, "packet type");
-    ESP_RETURN_ON_ERROR(command(CMD_CALIBRATE_IMAGE, (const uint8_t[]){IMAGE_863_870_MHZ_LOW, IMAGE_863_870_MHZ_HIGH}, 2),
-                        TAG, "image calibration");
     ESP_RETURN_ON_ERROR(command(CMD_SET_BUFFER_BASE_ADDRESS, (const uint8_t[]){0x00, 0x00}, 2), TAG, "buffer base");
     ESP_RETURN_ON_ERROR(write_register(REG_LORA_SYNC_WORD,
                                        (const uint8_t[]){LORA_SYNC_WORD_PUBLIC_HIGH, LORA_SYNC_WORD_PUBLIC_LOW}, 2),
@@ -354,6 +353,37 @@ static esp_err_t wake(void)
     return wait_while_busy();
 }
 
+/*
+ * The chip rejects the mirror image of a signal best when it was calibrated for the band in
+ * use. The two bytes per band are those of the datasheet, section 9.2.1.
+ */
+static esp_err_t calibrate_image(uint32_t frequency_hz)
+{
+    static const struct {
+        uint32_t from_hz, to_hz;
+        uint8_t low, high;
+    } BANDS[] = {
+        {430000000, 440000000, 0x6B, 0x6F}, {470000000, 510000000, 0x75, 0x81}, {779000000, 787000000, 0xC1, 0xC5},
+        {863000000, 870000000, 0xD7, 0xDB}, {902000000, 928000000, 0xE1, 0xE9},
+    };
+    static uint8_t s_calibrated_low;
+    /* Outside the listed bands: the pair for the 4 MHz steps around the frequency itself. */
+    uint8_t low = (uint8_t)(frequency_hz / 4000000u);
+    uint8_t high = (uint8_t)(low + 1u);
+    for (size_t i = 0; i < sizeof(BANDS) / sizeof(BANDS[0]); i++) {
+        if (frequency_hz >= BANDS[i].from_hz && frequency_hz <= BANDS[i].to_hz) {
+            low = BANDS[i].low;
+            high = BANDS[i].high;
+        }
+    }
+    if (low == s_calibrated_low) {
+        return ESP_OK;
+    }
+    ESP_RETURN_ON_ERROR(command(CMD_CALIBRATE_IMAGE, (const uint8_t[]){low, high}, 2), TAG, "image calibration");
+    s_calibrated_low = low;
+    return ESP_OK;
+}
+
 /* Frequency, modulation and packet shape of a setting; the chip is left in standby. */
 static esp_err_t apply_setting(const radio_profile_t *profile, uint8_t payload_bytes)
 {
@@ -364,6 +394,7 @@ static esp_err_t apply_setting(const radio_profile_t *profile, uint8_t payload_b
                         ESP_ERR_INVALID_ARG, TAG, "setting %s is outside what the radio is set up for", profile->name);
 
     ESP_RETURN_ON_ERROR(command(CMD_SET_STANDBY, (const uint8_t[]){STANDBY_RC}, 1), TAG, "standby");
+    ESP_RETURN_ON_ERROR(calibrate_image(profile->frequency_hz), TAG, "image calibration");
     const uint32_t steps = (uint32_t)(((uint64_t)profile->frequency_hz << 25) / XTAL_HZ);
     ESP_RETURN_ON_ERROR(command(CMD_SET_RF_FREQUENCY,
                                 (const uint8_t[]){steps >> 24, (steps >> 16) & 0xFF, (steps >> 8) & 0xFF, steps & 0xFF}, 4),
@@ -514,7 +545,7 @@ static esp_err_t transmit(const radio_profile_t *profile, const uint8_t *frame, 
     ESP_RETURN_ON_ERROR(command(CMD_SET_PA_CONFIG, (const uint8_t[]){0x04, 0x07, 0x00, 0x01}, 4), TAG, "PA");
     ESP_RETURN_ON_ERROR(write_register(REG_OCP, (const uint8_t[]){OCP_140_MA}, 1), TAG, "current limit");
     ESP_RETURN_ON_ERROR(command(CMD_SET_TX_PARAMS,
-                                (const uint8_t[]){(uint8_t)(int8_t)CONFIG_STATION_LP0_TX_POWER_DBM, PA_RAMP_200_US}, 2),
+                                (const uint8_t[]){(uint8_t)(int8_t)atomic_load(&s_tx_power_dbm), PA_RAMP_200_US}, 2),
                         TAG, "power");
     /* Datasheet 15.1 and 15.2: two registers the chip needs corrected before it sends. */
     ESP_RETURN_ON_ERROR(read_register(REG_TX_MODULATION, 1), TAG, "modulation register");
@@ -704,6 +735,13 @@ esp_err_t radio_set_profile(radio_profile_id_t profile)
 }
 
 #if CONFIG_STATION_RADIO_TX_ENABLE
+esp_err_t radio_set_tx_power(int8_t power_dbm)
+{
+    ESP_RETURN_ON_FALSE(power_dbm >= -9 && power_dbm <= 22, ESP_ERR_INVALID_ARG, TAG, "power outside -9 to 22 dBm");
+    atomic_store(&s_tx_power_dbm, power_dbm);
+    return ESP_OK;
+}
+
 esp_err_t radio_transmit(const radio_profile_t *setting, const uint8_t *frame, size_t length, int64_t at_uptime_us)
 {
     ESP_RETURN_ON_FALSE(setting != NULL && frame != NULL && length > 0 && length <= RADIO_FRAME_MAX_BYTES,

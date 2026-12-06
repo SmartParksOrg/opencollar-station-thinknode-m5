@@ -37,16 +37,29 @@ esp_err_t lp0_station_set_key(const uint8_t key[16]);
 /** This station's id and the number of stations in the cluster; the id is below the count. */
 esp_err_t lp0_station_set_place(uint8_t id, uint8_t count);
 
-/** What the station is set to. The radio settings are fixed in this firmware. */
+/**
+ * The radio side of an LP0 cluster. Every tracker and station of a cluster holds the same
+ * values, except the power, which is each device's own. The defaults are those of the collar
+ * firmware.
+ */
+typedef struct {
+    uint8_t region;           /**< the Semtech modem's region number; 1 is EU868 */
+    bool region_bounds;       /**< offload channels inside the region's band; false: 863 to 923 MHz */
+    uint32_t listen_hz;       /**< where the station hears a DISCOVER: the trackers' transmit frequency */
+    uint32_t answer_hz;       /**< where the station answers: the trackers' receive frequency */
+    uint8_t spreading_factor; /**< 5 to 12 */
+    uint16_t bandwidth_khz;   /**< 125, 250 or 500 */
+    uint8_t coding_rate;      /**< 1 to 4 for 4/5 to 4/8 */
+    int8_t power_dbm;         /**< -9 to 22 */
+} lp0_station_radio_t;
+
+/** What the station is set to. */
 typedef struct {
     bool has_key;
     uint8_t key[16];          /**< the cluster master key, when has_key */
     uint8_t id;
     uint8_t count;
-    uint32_t discovery_hz;
-    uint8_t spreading_factor;
-    uint16_t bandwidth_khz;
-    int8_t power_dbm;
+    lp0_station_radio_t radio;
     bool cycled_listen;       /**< the radio sleeps between listens while waiting for a tracker */
 } lp0_station_settings_t;
 
@@ -55,6 +68,13 @@ typedef struct {
  * Bluetooth with the code on the screen, may read what it may also write (D68).
  */
 void lp0_station_get_settings(lp0_station_settings_t *settings);
+
+/**
+ * Keep new radio settings. They are checked as a whole first, with the channel plan and the
+ * timing of the LP0 core: a combination the protocol cannot use is refused and nothing
+ * changes. A station in station mode starts again with the new settings.
+ */
+esp_err_t lp0_station_set_radio(const lp0_station_radio_t *radio);
 
 /** Start the station mode: listen on the discovery channel and answer trackers. */
 esp_err_t lp0_station_begin(void);
