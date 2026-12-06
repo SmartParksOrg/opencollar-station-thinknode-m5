@@ -16,7 +16,7 @@ There is no release yet. After the first release, only the latest tagged release
 | --- | --- | --- |
 | Received frames | Not stored; printed over USB serial | Stored in flash, each inner frame still encrypted under the tracker's own keys |
 | DevAddr of trackers in range | In clear text in every frame | The same |
-| Cluster master key | Not present in the default firmware | In the LP0 station variant: in the `cfg` partition, in the clear. It is set over the cable in the clear, or over a paired Bluetooth link |
+| Cluster master key | Not present in the default firmware | In the LP0 station variant: in the `cfg` partition, in the clear. It is set and can be read back over the cable in the clear, or over a paired Bluetooth link (D68) |
 | The station's own GNSS track | Not present | Stored with the frames from M5 |
 | Device keys of trackers, LP1 session keys | Never | Never; they do not leave the server |
 
@@ -24,7 +24,7 @@ A station cannot decrypt the frames it carries. A person who holds a station can
 
 ## Bluetooth
 
-Bluetooth is off until someone switches it on at the station, and it switches itself off again. A host must pair with a six-digit code that the station shows on its screen; only then does the station take commands, which include setting the cluster key, erasing frames and installing firmware. The pairing keys are kept in flash, in the clear until flash encryption.
+Bluetooth is off until someone switches it on at the station, and it switches itself off again. A host must pair with a six-digit code that the station shows on its screen; only then does the station take commands, which include reading and setting the cluster key, erasing frames and installing firmware. The pairing keys are kept in flash, in the clear until flash encryption.
 
 A person who holds the station can switch Bluetooth on and read the code: holding the station is holding its commands, as it is with the cable.
 
