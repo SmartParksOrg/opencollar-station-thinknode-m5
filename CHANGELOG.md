@@ -10,6 +10,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - The compile-time option `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. A build with the option on stops with an error, because the tree has no transmit code.
 - The documents: architecture, roadmap, decisions, licensing with a provenance table, the security policy, the hardware facts of the ThinkNode M5, the station line format and the serial protocol.
 - Host tests that parse synthetic station lines with the parser of Smart Parks Protect, pinned by commit.
+- The time from the PCF8563 clock chip at start and from GNSS; a better time is written back to the chip. The station's GNSS position in `status`. Not run on a device.
 - On-device controls: a status screen on the e-paper after the logo, button A to show it now, button B for the next mode, and the battery voltage with USB power. Not run on a device.
 - A command protocol over USB serial (`protocol/serial.md`): framed lines with a checksum, `info`, `status`, `time set`, `radio get/set`, `frames read`, `frames ack`, `diag`. A host confirms frames before the station erases them. `tools/station.py` speaks it.
 - The station keeps the time a host gives it and stamps frames with it.

@@ -22,6 +22,7 @@
 #include "frame_log.h"
 #include "lp0_station.h"
 #include "radio.h"
+#include "timekeeping.h"
 #include "transfer_serial.h"
 #include "ui.h"
 
@@ -123,6 +124,8 @@ void app_main(void)
         ESP_LOGW(TAG, "no cluster key or place yet: listening only. Set them with \"lp0 key\" and \"lp0 place\"");
     }
 #endif
+    /* The clock chip and GNSS, when they are there. */
+    timekeeping_start();
     /* The screen and the buttons last: they show what the others do. */
     ESP_ERROR_CHECK(ui_start());
     if (xTaskCreate(frame_task, "frames", FRAME_TASK_STACK_BYTES, NULL, tskIDLE_PRIORITY + 3, NULL) != pdPASS) {
