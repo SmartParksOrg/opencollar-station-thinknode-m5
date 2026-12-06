@@ -121,3 +121,7 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 | Battery voltage against a multimeter (divider 2); USB power sense | | | |
 | Status screen readable, 20 columns by 11 rows | | | |
 | Station app, Flash: port found, bootloader entered without a button, firmware boots | | | |
+| Station app, Flash: after Connect the installer opens with the picked port at step 3; also from Chrome on an Android phone with a USB cable | | | |
+| GNSS accuracy: `accuracy_m` in `status` against the distance to a known point, under an open sky | | | |
+| `heard`: an LP1 tracker in LP1 monitor mode and a tracker's offload in LP0 station mode appear with the right address or EUI, count and signal | | | |
+| Station app, Manage: settings exported from one station and imported on the other; both then answer `lp0 get` alike | | | |
