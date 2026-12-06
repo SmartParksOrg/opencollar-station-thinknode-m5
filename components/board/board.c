@@ -51,6 +51,14 @@ static const board_display_bus_t s_display_bus = {
     .busy = BOARD_EPAPER_PIN_BUSY,
 };
 
+static const board_ui_pins_t s_ui_pins = {
+    .button_a = BOARD_BUTTON_PIN_1,
+    .button_b = BOARD_BUTTON_PIN_2,
+    .usb_detect = BOARD_USB_DETECT_PIN,
+    .battery_adc_channel = BOARD_BATTERY_ADC_CHANNEL,
+    .battery_divider = BOARD_BATTERY_DIVIDER,
+};
+
 static i2c_master_dev_handle_t s_expander;
 static board_pcb_revision_t s_revision;
 
@@ -143,6 +151,11 @@ const board_radio_bus_t *board_radio_bus(void)
 const board_display_bus_t *board_display_bus(void)
 {
     return &s_display_bus;
+}
+
+const board_ui_pins_t *board_ui_pins(void)
+{
+    return &s_ui_pins;
 }
 
 board_pcb_revision_t board_pcb_revision(void)

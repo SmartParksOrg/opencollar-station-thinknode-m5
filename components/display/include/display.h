@@ -6,6 +6,8 @@
 
 #pragma once
 
+#include <stdint.h>
+
 #include "esp_err.h"
 
 #ifdef __cplusplus
@@ -21,6 +23,13 @@ esp_err_t display_init(void);
  * wait.
  */
 esp_err_t display_show_logo(void);
+
+/**
+ * Show a picture of 200 x 200 pixels with one full refresh, then put the panel to sleep.
+ * `picture` holds 5000 bytes, rows from the top, one bit per pixel, 1 for black. Blocks
+ * for the refresh.
+ */
+esp_err_t display_show(const uint8_t *picture);
 
 #ifdef __cplusplus
 }

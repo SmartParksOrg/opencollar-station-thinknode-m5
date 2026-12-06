@@ -1,0 +1,59 @@
+/*
+ * What the e-paper shows: the status of the station, drawn into a 200 x 200 picture of
+ * one bit per pixel.
+ *
+ * C library only: the host tests draw the same screen and look at it.
+ */
+
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define SCREEN_WIDTH      200
+#define SCREEN_HEIGHT     200
+#define SCREEN_ROW_BYTES  (SCREEN_WIDTH / 8)
+#define SCREEN_BYTES      (SCREEN_ROW_BYTES * SCREEN_HEIGHT)
+
+/* The font: 95 characters from the space on, 10 x 18 pixels each, 19 to a row, as one bit
+   per pixel with 1 for black. */
+#define SCREEN_FONT_WIDTH     10
+#define SCREEN_FONT_HEIGHT    18
+#define SCREEN_FONT_PER_ROW   19
+#define SCREEN_FONT_ROW_BYTES 24
+#define SCREEN_FONT_BYTES     (SCREEN_FONT_ROW_BYTES * 5 * SCREEN_FONT_HEIGHT)
+#define SCREEN_COLUMNS        (SCREEN_WIDTH / SCREEN_FONT_WIDTH)
+#define SCREEN_ROWS           (SCREEN_HEIGHT / SCREEN_FONT_HEIGHT)
+
+typedef struct {
+    const char *mode;         /**< "LP1 monitor", "LP0 listen" or "LP0 station" */
+    const char *state;        /**< what the station is doing, a few words */
+    uint32_t stored;          /**< frames in flash */
+    bool log_full;
+    uint32_t heard;           /**< frames received since start */
+    bool has_last;            /**< a frame was heard: the three fields below count */
+    uint32_t last_address;    /**< DevAddr of the last LoRaWAN frame, or of the tracker in a visit */
+    int16_t rssi_dbm;
+    int8_t snr_db;
+    uint16_t battery_mv;      /**< 0 when not measured */
+    bool usb_power;
+    int64_t unix_seconds;
+    const char *time_source;  /**< "none", "host", "rtc" or "gnss" */
+    const char *eui;          /**< sixteen hex digits */
+    const char *version;
+    bool may_transmit;        /**< the LP0 station variant */
+} screen_status_t;
+
+/**
+ * Draw the status screen. `font` is the font picture without its file header;
+ * `picture` gets SCREEN_BYTES, rows from the top, 1 for black.
+ */
+void screen_draw_status(const screen_status_t *status, const uint8_t *font, uint8_t *picture);
+
+#ifdef __cplusplus
+}
+#endif

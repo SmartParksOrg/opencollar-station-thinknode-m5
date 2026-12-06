@@ -40,7 +40,8 @@ The station EUI is derived from the ESP32-S3 base MAC: `FF FE` is inserted in th
 | `main` | Start order, and the one task that joins radio, capture and serial | M2 |
 | `components/board` | ThinkNode M5 pins, I/O expander, power rails, PCB revision detection | M1: expander, peripheral and radio power, revision. Not run on a device yet |
 | `components/radio` | SX1262 with a receive-only command set, the two profiles, the radio task | M2: continuous reception. Not run on a device yet |
-| `components/display` | E-paper (SSD1681). Shows the Smart Parks logo at start, from a low-priority task; a display error is logged and does not stop the station | Logo only. Status screen in M5. Not run on a device yet |
+| `components/display` | E-paper (SSD1681): shows a 200 x 200 picture with one full refresh | Not run on a device yet |
+| `components/ui` | The station's own controls: the logo at start, then the status screen; two buttons; the battery voltage and USB power. The screen is drawn by plain C that the host tests run. Lowest priority; a display error is logged and does not stop the station | Not run on a device yet |
 | `components/frame_log` | Received frames kept in the `frames` partition until a host has taken them: an append-only log of checksummed records. The log itself is plain C and runs in the host tests on a simulated flash, power cuts included | Built; filled by the LP0 station (M4). Not run on a device yet |
 | `components/lp0_station` | What a station does in an LP0 visit: OFFER in its slot, ACCEPT with its channel, the switch, LINK_READY, DATA windows with reassembly, storage, receipts, FINISH. Plain C behind a small port; tested on the host against a simulated tracker | Logic built and tested on the host. Joined to the radio, the frame log and the settings in the LP0 station variant; that part has not run on a device |
 | `components/capture` | A frame and its metadata to a station line; the station EUI. The line writer is plain C and also runs in the host tests | M2 |
@@ -56,7 +57,7 @@ Dependencies go one way: `radio` and `board` know nothing of `capture` or the tr
 
 ## Task model
 
-In M2 there are four tasks: `radio` (highest priority), `frames` (takes frames from the radio's queue, makes lines, writes them), `serial` (reads commands) and `display` (lowest, ends after the logo).
+There are four tasks: `radio` (highest priority), `frames` (takes the radio's events, runs the LP0 station, makes lines), `serial` (reads commands) and `ui` (lowest: buttons, battery, screen).
 
 - **The radio task has the highest application priority and is the sole owner of the radio's SPI host.** No other task talks to the SX1262. LP0 timing depends on it.
 - **The display has its own SPI host** on its own pins, so a slow e-paper refresh never delays the radio.

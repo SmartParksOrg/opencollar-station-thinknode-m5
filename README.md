@@ -148,6 +148,15 @@ idf.py -p /dev/ttyUSB0 flash monitor
 
 The console is UART0 through the board's USB-UART bridge, at 921600 baud. `protocol/serial.md` says what the station prints and which two commands it takes. Keep backups out of the repository; `*.bin` is ignored by git and refused by the pre-commit hook.
 
+## On the device
+
+After the Smart Parks logo the screen shows the station's status: mode, state, frames saved and heard, the last sender with its signal, battery, time, EUI and firmware version. It refreshes on a button, and otherwise at most once a minute.
+
+- **Button A:** show the status now.
+- **Button B:** the next mode: LP1 monitor, LP0 listen, and LP0 station when the firmware is the station variant and has its key and place.
+
+Everything else is set over the cable, see `protocol/serial.md`.
+
 ## Capture a file for Protect
 
 Frames of an LP0 offload are stored on the station. `tools/station.py` reads them over the command protocol of `protocol/serial.md`, writes a file with the name Protect expects, and confirms them to the station only when the file is on disk:
