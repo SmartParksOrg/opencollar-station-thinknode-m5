@@ -37,6 +37,10 @@ esp_err_t capture_line(const radio_frame_t *frame, char *out, size_t out_size)
     ESP_RETURN_ON_FALSE(s_station_eui[0] != '\0', ESP_ERR_INVALID_STATE, TAG, "capture_init() comes first");
     timekeeping_source_t source;
     const int64_t unix_seconds = timekeeping_unix_at(frame->uptime_us, &source);
+    /* Where the station is, when a fix is not older than an hour. */
+    int32_t latitude = 0, longitude = 0;
+    int64_t fix_age = 0;
+    const bool has_position = timekeeping_position(&latitude, &longitude, &fix_age) && fix_age <= 3600;
     const station_line_t line = {
         .station_eui = s_station_eui,
         /* Without a clock the time counts from start, and the line says so. */
@@ -51,6 +55,9 @@ esp_err_t capture_line(const radio_frame_t *frame, char *out, size_t out_size)
         .snr_db = frame->snr_db,
         .data = frame->data,
         .size = frame->size,
+        .has_position = has_position,
+        .latitude_e7 = latitude,
+        .longitude_e7 = longitude,
     };
     ESP_RETURN_ON_FALSE(station_line_format(&line, out, out_size) > 0, ESP_ERR_INVALID_SIZE, TAG,
                         "a frame of %u bytes gives no line", (unsigned)frame->size);

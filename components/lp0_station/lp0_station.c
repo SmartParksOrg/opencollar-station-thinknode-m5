@@ -112,6 +112,10 @@ static bool port_store(void *context, const lp0_station_frame_t *frame)
     source[STATION_EUI_CHARS] = '\0';
     timekeeping_source_t time_source;
     const int64_t unix_seconds = timekeeping_unix_at(frame->received_ms * 1000, &time_source);
+    /* Where the station is, when a fix is not older than an hour. */
+    int32_t latitude = 0, longitude = 0;
+    int64_t fix_age = 0;
+    const bool has_position = timekeeping_position(&latitude, &longitude, &fix_age) && fix_age <= 3600;
     const station_line_t fields = {
         .station_eui = capture_station_eui(),
         /* Without a clock the time counts from start, and the line says so. */
@@ -131,6 +135,9 @@ static bool port_store(void *context, const lp0_station_frame_t *frame)
         .lp0_session = frame->session_id,
         .lp0_window = frame->window,
         .lp0_slot = frame->slot,
+        .has_position = has_position,
+        .latitude_e7 = latitude,
+        .longitude_e7 = longitude,
     };
     const int length = station_line_format(&fields, line, sizeof(line));
     if (length <= 0 || frame_log_store(line, (size_t)length) != ESP_OK) {

@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -33,6 +34,10 @@ typedef struct {
     int8_t snr_db;
     const uint8_t *data;
     size_t size;
+    /* Where the station was when it received the frame, when it knows. */
+    bool has_position;
+    int32_t latitude_e7;        /**< degrees times ten million, north positive */
+    int32_t longitude_e7;       /**< east positive */
     /* A frame received inside an LP0 session, or carried by an LP0 STATUS frame, also gets
        an `lp0` object. Leave lp0_version at 0 for any other frame. */
     uint8_t lp0_version;        /**< the protocol's own version number; 0 writes no object */

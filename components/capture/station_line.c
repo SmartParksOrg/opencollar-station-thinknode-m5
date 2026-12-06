@@ -59,16 +59,25 @@ int station_line_format(const station_line_t *line, char *out, size_t out_size)
         strftime(time_text, sizeof(time_text), "%Y-%m-%dT%H:%M:%SZ", &utc) != sizeof(time_text) - 1) {
         return -1;
     }
+    /* The station's own position, in degrees with seven decimals, when it has a fix. */
+    char position[64] = "";
+    if (line->has_position) {
+        const int64_t latitude = line->latitude_e7, longitude = line->longitude_e7;
+        snprintf(position, sizeof(position), ", \"lat\": %s%" PRId64 ".%07" PRId64 ", \"lon\": %s%" PRId64 ".%07" PRId64,
+                 latitude < 0 ? "-" : "", (latitude < 0 ? -latitude : latitude) / 10000000,
+                 (latitude < 0 ? -latitude : latitude) % 10000000, longitude < 0 ? "-" : "",
+                 (longitude < 0 ? -longitude : longitude) / 10000000, (longitude < 0 ? -longitude : longitude) % 10000000);
+    }
     /* Every text field comes from the firmware itself and holds nothing JSON must escape. */
     const int length = snprintf(
         out, out_size,
         "{\"gatewayEui\": \"%s\", \"rxpk\": {\"time\": \"%s\", \"tmst\": %" PRId64 ", \"freq\": %" PRIu32 ".%06" PRIu32
         ", \"chan\": 0, \"rfch\": 0, \"stat\": 1, \"modu\": \"LORA\", \"datr\": \"SF%uBW%u\", \"codr\": \"4/5\""
         ", \"rssi\": %d, \"lsnr\": %d, \"size\": %u, \"data\": \"%s\"}"
-        ", \"station\": {\"v\": 1, \"seq\": %" PRIu32 ", \"time_source\": \"%s\", \"mode\": \"%s\"}",
+        ", \"station\": {\"v\": 1, \"seq\": %" PRIu32 ", \"time_source\": \"%s\", \"mode\": \"%s\"%s}",
         line->station_eui, time_text, line->unix_seconds, line->frequency_hz / 1000000, line->frequency_hz % 1000000,
         (unsigned)line->spreading_factor, (unsigned)line->bandwidth_khz, (int)line->rssi_dbm, (int)line->snr_db,
-        (unsigned)line->size, data, line->sequence, line->time_source, line->mode);
+        (unsigned)line->size, data, line->sequence, line->time_source, line->mode, position);
     if (length < 0 || (size_t)length >= out_size) {
         return -1;
     }
