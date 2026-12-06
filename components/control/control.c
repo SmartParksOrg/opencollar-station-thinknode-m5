@@ -215,8 +215,18 @@ static void on_lp0(const context_t *context, const char *arguments)
             }
             key[i] = (uint8_t)byte;
         }
-        /* The key is stored and never shown again, in a reply or in the log. */
+        /* The key never goes to the log; "lp0 get" gives it back to a host. */
         respond(context, lp0_station_set_key(key) == ESP_OK ? "ok" : "err flash");
+    } else if (strcmp(arguments, "get") == 0) {
+        lp0_station_settings_t settings;
+        lp0_station_get_settings(&settings);
+        char key[33] = "none";
+        for (int i = 0; settings.has_key && i < 16; i++) {
+            snprintf(key + 2 * i, 3, "%02X", settings.key[i]);
+        }
+        respond(context, "ok key=%s id=%u count=%u region=EU868 hz=%" PRIu32 " sf=%u bw=%u power=%d cycled=%d active=%d", key,
+                settings.id, settings.count, settings.discovery_hz, settings.spreading_factor, settings.bandwidth_khz,
+                (int)settings.power_dbm, (int)settings.cycled_listen, (int)lp0_station_active());
     } else if (sscanf(arguments, "place %u %u", &id, &count) == 2) {
         respond(context, count > 0 && count <= 255 && id < count && lp0_station_set_place((uint8_t)id, (uint8_t)count) == ESP_OK
                              ? "ok"
@@ -227,7 +237,7 @@ static void on_lp0(const context_t *context, const char *arguments)
         lp0_station_end();
         respond(context, radio_set_profile(RADIO_PROFILE_LP1_MONITOR) == ESP_OK ? "ok mode=lp1_monitor" : "err radio");
     } else {
-        respond(context, "err usage lp0 key <32 hex digits> | lp0 place <id> <count> | lp0 start | lp0 stop");
+        respond(context, "err usage lp0 get | lp0 key <32 hex digits> | lp0 place <id> <count> | lp0 start | lp0 stop");
     }
 }
 #endif
