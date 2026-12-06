@@ -41,14 +41,15 @@
 #define BOARD_EPAPER_PIN_MOSI     45
 
 /* Not used before M5; listed so the board file is complete. */
+#define BOARD_RTC_I2C_PORT        I2C_NUM_1
 #define BOARD_RTC_PIN_SCL         1
 #define BOARD_RTC_PIN_SDA         2
 #define BOARD_RTC_ADDRESS         0x51
 #define BOARD_GNSS_PIN_UART_A     19  /* RX and TX swap between PCB revisions */
 #define BOARD_GNSS_PIN_UART_B     20
 #define BOARD_GNSS_PIN_CORE_EN    10  /* PCB v2.0: high for the 0.8 V core rail */
-#define BOARD_GNSS_PIN_RESET      13
-#define BOARD_GNSS_PIN_STANDBY    11
+#define BOARD_GNSS_PIN_RESET      13  /* v1.0: low resets; v2.0: high resets */
+#define BOARD_GNSS_PIN_STANDBY    11  /* v1.0: high keeps the receiver awake; v2.0: an interrupt, left alone */
 #define BOARD_BUTTON_PIN_1        21
 #define BOARD_BUTTON_PIN_2        14
 #define BOARD_BUZZER_PIN          9

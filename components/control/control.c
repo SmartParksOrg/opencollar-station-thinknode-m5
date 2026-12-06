@@ -7,6 +7,7 @@
 #include <inttypes.h>
 #include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "esp_app_desc.h"
@@ -91,14 +92,20 @@ static void on_status(const context_t *context)
     radio_counters(&radio);
     timekeeping_source_t source;
     const int64_t now = timekeeping_now(&source);
+    int32_t latitude = 0, longitude = 0;
+    int64_t fix_age = 0;
+    const bool has_fix = timekeeping_position(&latitude, &longitude, &fix_age);
     respond(context,
             "ok mode=%s stored=%" PRIu32 " first_unacked=%" PRIu32 " next_seq=%" PRIu32
             " full=%d time=%lld time_source=%s uptime=%lld rx=%" PRIu32 " crc_errors=%" PRIu32 " dropped=%" PRIu32
-            " battery_mv=%u usb=%d",
+            " battery_mv=%u usb=%d gnss=%s lat=%s%ld.%07ld lon=%s%ld.%07ld fix_age=%lld",
             lp0_active() ? "lp0_station" : radio_profile()->name, log.records, log.first_unacknowledged,
             log.next_sequence, log.free_bytes == 0, (long long)now, timekeeping_source_name(source),
             (long long)(esp_timer_get_time() / 1000000), radio.frames, radio.crc_errors, radio.dropped,
-            (unsigned)ui_battery_mv(), (int)ui_usb_power());
+            (unsigned)ui_battery_mv(), (int)ui_usb_power(), has_fix ? "fix" : "none", latitude < 0 ? "-" : "",
+            labs(latitude) / 10000000, labs(latitude) % 10000000, longitude < 0 ? "-" : "", labs(longitude) / 10000000,
+            labs(longitude) % 10000000,
+            (long long)(has_fix ? fix_age : -1));
 }
 
 static void on_time(const context_t *context, const char *arguments)

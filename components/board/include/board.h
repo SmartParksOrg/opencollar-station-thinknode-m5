@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include <stdint.h>
+
 #include "driver/gpio.h"
 #include "driver/spi_master.h"
 #include "esp_err.h"
@@ -45,6 +47,20 @@ typedef struct {
     int battery_divider;       /**< the pin sees the battery voltage divided by this */
 } board_ui_pins_t;
 
+/** The clock chip, on an I2C bus of its own. The timekeeping component is the only user. */
+typedef struct {
+    int i2c_port;
+    gpio_num_t scl;
+    gpio_num_t sda;
+    uint8_t address;
+} board_rtc_bus_t;
+
+/** The GNSS receiver's serial lines, as seen from the processor, for this PCB revision. */
+typedef struct {
+    gpio_num_t rx; /**< bits from the receiver */
+    gpio_num_t tx; /**< bits to the receiver */
+} board_gnss_uart_t;
+
 /** The PCB revision, told by the GNSS revision input of the I/O expander. */
 typedef enum {
     BOARD_PCB_V1_0, /**< GNSS L76K */
@@ -67,6 +83,15 @@ const board_display_bus_t *board_display_bus(void);
 
 /** The buttons, the battery measurement and the USB power sense. */
 const board_ui_pins_t *board_ui_pins(void);
+
+/** The clock chip's bus and address. */
+const board_rtc_bus_t *board_rtc_bus(void);
+
+/**
+ * Power the GNSS receiver and take it out of reset, in the way of this PCB revision, and
+ * give its serial lines. Call after board_init().
+ */
+esp_err_t board_gnss_power_on(board_gnss_uart_t *uart);
 
 /** The PCB revision read by board_init(). */
 board_pcb_revision_t board_pcb_revision(void);

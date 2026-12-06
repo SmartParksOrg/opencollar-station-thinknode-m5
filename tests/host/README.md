@@ -15,6 +15,7 @@ python3 -m unittest discover -s tests/host -v
 | `test_station_tool.py` | `tools/station.py` against a station made of Python that loses and damages lines: frames are confirmed only once they are on disk, and an interrupted pull loses nothing |
 | `test_capture_station_file.py` | The capture tool keeps the right lines, names the file as Protect expects, writes the computer's time only where the station had none, and never changes a frame |
 | `test_frame_log.py` | Builds and runs `components/frame_log/tests/test_frame_log.c`: the frame log on a simulated flash, with a power cut at every byte of a write and a flipped bit |
+| `test_time_formats.py` | Builds and runs `components/timekeeping/tests/test_time_formats.c`: the clock chip's registers and the GNSS RMC sentence, with a stopped clock, a missing fix and bad checksums |
 | `test_screen.py` | Builds and runs `components/ui/tests/test_screen.c`: the status screen drawn with the embedded font, where the ink is, and that a changed value changes only its row |
 | `test_lp0_station.py` | Builds and runs `components/lp0_station/tests/test_lp0_station.c`: whole LP0 visits against a tracker made of the same codec, with lost storage, changed bits, replays and deadlines |
 | `test_lp0_core.py` | Builds and runs `third_party/lp0_core/tests/test_lp0_core.c`: the CMAC against RFC 4493 and the time on air against known LoRa figures, then the ported LP0 crypto, codec, timing, profile and channel plan |

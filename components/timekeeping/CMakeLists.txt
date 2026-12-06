@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "timekeeping.c"
+    SRCS "timekeeping.c" "time_formats.c"
     INCLUDE_DIRS "include"
-    PRIV_REQUIRES esp_timer
+    PRIV_REQUIRES board esp_timer esp_driver_i2c esp_driver_uart
 )

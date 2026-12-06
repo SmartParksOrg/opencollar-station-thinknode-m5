@@ -87,6 +87,8 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 | Frames received in `lp0_discovery`: DISCOVER pings of a tracker | | | |
 | Serial at 921600 baud through the USB-UART bridge, no lost characters | | | |
 | E-paper: the logo shows, upright and not mirrored, after one refresh | | | |
+| Clock chip answers; a time set by `time set` is still there after a restart | | | |
+| GNSS: receiver heard, at which speed; a fix outdoors; GPIO19 and 20 usable as a serial port | | | |
 | Buttons: which is A (GPIO21) and which is B (GPIO14); pressed reads low | | | |
 | Battery voltage against a multimeter (divider 2); USB power sense | | | |
 | Status screen readable, 20 columns by 11 rows | | | |

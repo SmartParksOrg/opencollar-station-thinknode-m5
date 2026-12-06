@@ -42,7 +42,7 @@ station  #7 ok count=2 next=42 more=0*77AE
 | Command | Reply | Meaning |
 | --- | --- | --- |
 | `info` | `ok eui= fw= proto= build= pcb=` | Station EUI, firmware version, protocol version (1), `receive_only` or `lp0_station`, PCB revision |
-| `status` | `ok mode= stored= first_unacked= next_seq= full= time= time_source= uptime= rx= crc_errors= dropped= battery_mv= usb=` | What the station is doing and holds |
+| `status` | `ok mode= stored= first_unacked= next_seq= full= time= time_source= uptime= rx= crc_errors= dropped= battery_mv= usb= gnss= lat= lon= fix_age=` | What the station is doing and holds. `gnss` is `fix` or `none`; `lat` and `lon` are degrees, `fix_age` seconds since the last fix, -1 without one |
 | `time set <unix seconds>` | `ok time= time_source=host` | Give the station the time. Refused for a date before 2024, or when the station has a better clock |
 | `radio get` | `ok mode= hz= sf= bw=` | What the radio listens to |
 | `radio set lp1`, `radio set lp0` | `ok mode=` | Listen in `lp1_monitor` (868.1 MHz, SF9, 125 kHz) or `lp0_discovery` (869.15 MHz, SF7, 250 kHz) |

@@ -59,6 +59,13 @@ static const board_ui_pins_t s_ui_pins = {
     .battery_divider = BOARD_BATTERY_DIVIDER,
 };
 
+static const board_rtc_bus_t s_rtc_bus = {
+    .i2c_port = BOARD_RTC_I2C_PORT,
+    .scl = BOARD_RTC_PIN_SCL,
+    .sda = BOARD_RTC_PIN_SDA,
+    .address = BOARD_RTC_ADDRESS,
+};
+
 static i2c_master_dev_handle_t s_expander;
 static board_pcb_revision_t s_revision;
 
@@ -156,6 +163,39 @@ const board_display_bus_t *board_display_bus(void)
 const board_ui_pins_t *board_ui_pins(void)
 {
     return &s_ui_pins;
+}
+
+const board_rtc_bus_t *board_rtc_bus(void)
+{
+    return &s_rtc_bus;
+}
+
+esp_err_t board_gnss_power_on(board_gnss_uart_t *uart)
+{
+    /* The two revisions cross the serial lines the other way, and reset with opposite levels. */
+    const bool v2 = s_revision == BOARD_PCB_V2_0;
+    uart->rx = v2 ? BOARD_GNSS_PIN_UART_B : BOARD_GNSS_PIN_UART_A;
+    uart->tx = v2 ? BOARD_GNSS_PIN_UART_A : BOARD_GNSS_PIN_UART_B;
+
+    gpio_config_t outputs = {
+        .pin_bit_mask = 1ULL << BOARD_GNSS_PIN_RESET,
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    if (v2) {
+        /* AG3352: its 0.8 V core rail is switched on here; a high level on reset resets. */
+        outputs.pin_bit_mask |= 1ULL << BOARD_GNSS_PIN_CORE_EN;
+        ESP_RETURN_ON_ERROR(gpio_config(&outputs), TAG, "GNSS pins");
+        ESP_RETURN_ON_ERROR(gpio_set_level(BOARD_GNSS_PIN_CORE_EN, 1), TAG, "GNSS core rail");
+        ESP_RETURN_ON_ERROR(gpio_set_level(BOARD_GNSS_PIN_RESET, 0), TAG, "GNSS out of reset");
+    } else {
+        /* L76K: a low level on reset resets, and a high level on standby keeps it awake.
+           GPIO10 senses the GPS switch on this revision and must stay an input. */
+        outputs.pin_bit_mask |= 1ULL << BOARD_GNSS_PIN_STANDBY;
+        ESP_RETURN_ON_ERROR(gpio_config(&outputs), TAG, "GNSS pins");
+        ESP_RETURN_ON_ERROR(gpio_set_level(BOARD_GNSS_PIN_STANDBY, 1), TAG, "GNSS awake");
+        ESP_RETURN_ON_ERROR(gpio_set_level(BOARD_GNSS_PIN_RESET, 1), TAG, "GNSS out of reset");
+    }
+    return ESP_OK;
 }
 
 board_pcb_revision_t board_pcb_revision(void)

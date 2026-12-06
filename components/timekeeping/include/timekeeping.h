@@ -34,6 +34,16 @@ int64_t timekeeping_unix_at(int64_t uptime_us, timekeeping_source_t *source);
 
 int64_t timekeeping_now(timekeeping_source_t *source);
 
+/**
+ * Start the board's time sources: read the clock chip, and listen to the GNSS receiver.
+ * From then on a time taken from a host or from GNSS is also written to the clock chip.
+ * A source that does not answer is logged and left out; the station works without it.
+ */
+void timekeeping_start(void);
+
+/** Where the station is, by GNSS. Returns false when there has been no fix since start. */
+bool timekeeping_position(int32_t *latitude_e7, int32_t *longitude_e7, int64_t *age_seconds);
+
 /** "none", "host", "rtc" or "gnss", as written in a station line. */
 const char *timekeeping_source_name(timekeeping_source_t source);
 
