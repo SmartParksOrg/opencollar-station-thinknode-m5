@@ -4,6 +4,8 @@ The fake station speaks the command protocol of `protocol/serial.md` and can los
 lines, so the tool's retries and its rule "confirm only what is safely on disk" are tested.
 """
 
+import base64
+import hashlib
 import importlib.util
 import sys
 import tempfile
@@ -42,6 +44,10 @@ class FakeStation:
         self.lose_next_replies = 0
         self.damage_next_reply = False
         self.requests: list[str] = []
+        self.update: bytearray | None = None
+        self.update_size = 0
+        self.update_sha256 = ""
+        self.installed: bytes | None = None
 
     def write(self, data: bytes) -> None:
         parsed = self.tool.parse_line(data)
@@ -76,6 +82,24 @@ class FakeStation:
             if self.first_unacked >= self.next_seq:
                 self.frames.clear()
             return [f"ok stored={len(self.frames)} first_unacked={self.first_unacked}"]
+        if words[:2] == ["ota", "begin"]:
+            self.update, self.update_size, self.update_sha256 = bytearray(), int(words[2]), words[3]
+            return ["ok written=0 chunk=384"]
+        if words[:2] == ["ota", "data"] and self.update is not None:
+            offset, piece = int(words[2]), base64.b64decode(words[3])
+            if offset + len(piece) == len(self.update):
+                return [f"ok written={len(self.update)}"]  # sent again after a lost reply
+            if offset != len(self.update):
+                return ["err offset"]
+            self.update.extend(piece)
+            return [f"ok written={len(self.update)}"]
+        if text == "ota end" and self.update is not None:
+            if len(self.update) != self.update_size:
+                return ["err incomplete"]
+            if hashlib.sha256(self.update).hexdigest() != self.update_sha256:
+                return ["err sha256"]
+            self.installed = bytes(self.update)
+            return ["ok restarting"]
         return ["err unknown_command"]
 
     def read_line(self, timeout: float) -> bytes | None:
@@ -143,6 +167,32 @@ class StationToolTest(unittest.TestCase):
             path, count = client.pull(Path(folder), 7)
             self.assertEqual(count, 4)
             self.assertEqual(len(list(Path(folder).iterdir())), 1)
+
+    def test_update_sends_the_whole_image_and_survives_lost_replies(self) -> None:
+        image = bytes(range(256)) * 5 + b"tail"  # not a multiple of the chunk size
+        fake = self.station(0)
+        client = self.tool.Station(fake.read_line, fake.write)
+        original_write = fake.write
+        sent = {"count": 0}
+
+        def flaky_write(data: bytes) -> None:
+            sent["count"] += 1
+            if sent["count"] in (3, 4):
+                fake.lose_next_replies = 1  # the chunk arrives, its reply does not
+            original_write(data)
+
+        client._write = flaky_write
+        self.tool.update(client, image)
+        self.assertEqual(fake.installed, image)
+
+    def test_update_reports_a_refused_image(self) -> None:
+        fake = self.station(0)
+        client = self.tool.Station(fake.read_line, fake.write)
+        original_answer = fake.answer
+        fake.answer = lambda text: ["err image"] if text == "ota end" else original_answer(text)
+        with self.assertRaises(RuntimeError):
+            self.tool.update(client, b"not a firmware" * 40)
+        self.assertIsNone(fake.installed)
 
     def test_no_new_frames(self) -> None:
         fake = self.station(0)

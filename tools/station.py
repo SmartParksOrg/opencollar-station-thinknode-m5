@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Talks to a station over its serial port with the command protocol of protocol/serial.md.
 
-Usage: station.py PORT info | status | time | pull OUT_DIR | send COMMAND...
+Usage: station.py PORT info | status | time | pull OUT_DIR | update FIRMWARE.bin | send COMMAND...
 
 - `info`, `status`: what the station is and how it is doing.
 - `time`: give the station this computer's time.
 - `pull OUT_DIR`: read every stored frame the station has not been told is safe, write them
   to `OUT_DIR/STATIONEUI_unixseconds.jsonl`, and only then confirm them to the station, which
   erases its log once everything is confirmed. Interrupted, it loses nothing: run it again.
+- `update FIRMWARE.bin`: install a firmware over the cable. The file is the application image
+  of a build, `build/opencollar-station-thinknode-m5.bin`. The station checks its size and
+  SHA-256, restarts into it, and goes back to the old firmware if the new one does not start.
 - `send`: any other command, for example `send radio set lp0`.
 
 Linux and macOS, standard library only. On Linux the port is something like /dev/ttyUSB0.
@@ -15,6 +18,8 @@ Captured files hold real device addresses: keep them out of the repository.
 """
 
 import argparse
+import base64
+import hashlib
 import os
 import sys
 import time
@@ -127,6 +132,24 @@ class Station:
         return path, len(lines)
 
 
+def update(station: Station, image: bytes, progress: Callable[[int, int], None] | None = None) -> None:
+    """Send a firmware image in chunks; every chunk is confirmed before the next goes out."""
+    digest = hashlib.sha256(image).hexdigest()
+    chunk = int(station.ok(f"ota begin {len(image)} {digest}")["chunk"])
+    offset = 0
+    while offset < len(image):
+        piece = image[offset : offset + chunk]
+        written = int(station.ok(f"ota data {offset} {base64.b64encode(piece).decode()}")["written"])
+        if written != offset + len(piece):
+            raise RuntimeError(f"the station has {written} bytes, not {offset + len(piece)}")
+        offset = written
+        if progress is not None:
+            progress(offset, len(image))
+    final = station.request("ota end")[-1]
+    if not final.startswith("ok"):
+        raise RuntimeError(f"the station refused the firmware: {final}")
+
+
 def open_port(path: str) -> tuple[Callable[[float], bytes | None], Callable[[bytes], None]]:
     """The serial port as a line reader and a writer, raw, at the station's speed."""
     import select
@@ -158,7 +181,7 @@ def open_port(path: str) -> tuple[Callable[[float], bytes | None], Callable[[byt
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("port", help="the station's serial port, for example /dev/ttyUSB0")
-    parser.add_argument("command", choices=["info", "status", "time", "pull", "send"])
+    parser.add_argument("command", choices=["info", "status", "time", "pull", "update", "send"])
     parser.add_argument("arguments", nargs="*")
     args = parser.parse_args()
 
@@ -168,6 +191,12 @@ def main() -> int:
             parser.error("pull needs a folder")
         path, count = station.pull(Path(args.arguments[0]), int(time.time()))
         print(f"{count} frames in {path}" if path else "no new frames")
+    elif args.command == "update":
+        if len(args.arguments) != 1:
+            parser.error("update needs a firmware file")
+        image = Path(args.arguments[0]).read_bytes()
+        update(station, image, lambda done, total: print(f"\r{100 * done // total} %", end="", flush=True))
+        print("\rinstalled; the station restarts into the new firmware")
     else:
         text = {"info": "info", "status": "status", "time": f"time set {int(time.time())}"}.get(
             args.command, " ".join(args.arguments)

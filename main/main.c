@@ -19,6 +19,7 @@
 #include "board.h"
 #include "capture.h"
 #include "control.h"
+#include "control_ota.h"
 #include "frame_log.h"
 #include "lp0_station.h"
 #include "radio.h"
@@ -128,6 +129,8 @@ void app_main(void)
     timekeeping_start();
     /* The screen and the buttons last: they show what the others do. */
     ESP_ERROR_CHECK(ui_start());
+    /* Everything started: a firmware that was just installed has proven itself. */
+    control_ota_confirm_running_firmware();
     if (xTaskCreate(frame_task, "frames", FRAME_TASK_STACK_BYTES, NULL, tskIDLE_PRIORITY + 3, NULL) != pdPASS) {
         ESP_ERROR_CHECK(ESP_ERR_NO_MEM);
     }

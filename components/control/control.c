@@ -19,6 +19,7 @@
 #include "board.h"
 #include "capture.h"
 #include "control_line.h"
+#include "control_ota.h"
 #include "frame_log.h"
 #include "lp0_station.h"
 #include "radio.h"
@@ -262,6 +263,9 @@ void control_handle_line(char *line, control_reply_t reply, void *arg)
     } else if (strncmp(text, "lp0 ", 4) == 0) {
         on_lp0(&context, text + 4);
 #endif
+    } else if (strncmp(text, "ota ", 4) == 0) {
+        static char reply_text[64];
+        respond(&context, "%s", control_ota_command(text + 4, reply_text, sizeof(reply_text)));
     } else if (strcmp(text, "diag") == 0) {
         on_diag(&context);
     } else {

@@ -21,3 +21,6 @@ CONFIG_MBEDTLS_CMAC_C=y
 
 # A tick of one millisecond: the LP0 station keeps slots of a few tens of milliseconds.
 CONFIG_FREERTOS_HZ=1000
+
+# A new firmware that does not start is replaced by the previous one (protocol/serial.md, ota).
+CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y

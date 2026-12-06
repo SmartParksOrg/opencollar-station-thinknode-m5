@@ -22,8 +22,8 @@
 static const char *TAG = "serial";
 
 #define CONSOLE_UART        ((uart_port_t)CONFIG_ESP_CONSOLE_UART_NUM)
-#define RX_BUFFER_BYTES     1024
-#define COMMAND_MAX_CHARS   256
+#define RX_BUFFER_BYTES     2048
+#define COMMAND_MAX_CHARS   640 /* an "ota data" line carries 384 bytes as base64 */
 #define TASK_STACK_BYTES    4096
 
 static SemaphoreHandle_t s_write_lock;
