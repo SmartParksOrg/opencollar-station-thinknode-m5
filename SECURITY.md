@@ -22,6 +22,12 @@ There is no release yet. After the first release, only the latest tagged release
 
 A station cannot decrypt the frames it carries. A person who holds a station can read which DevAddr was heard, when and how strong, and from M5 where the station was.
 
+## Bluetooth
+
+Bluetooth is off until someone switches it on at the station, and it switches itself off again. A host must pair with a six-digit code that the station shows on its screen; only then does the station take commands, which include setting the cluster key, erasing frames and installing firmware. The pairing keys are kept in flash, in the clear until flash encryption.
+
+A person who holds the station can switch Bluetooth on and read the code: holding the station is holding its commands, as it is with the cable.
+
 ## A lost or stolen station
 
 From M4 a station holds the cluster master key. When a station is lost, rotate the cluster key on the trackers and on the other stations of that cluster. Frames already on the lost station stay encrypted under the trackers' own keys.

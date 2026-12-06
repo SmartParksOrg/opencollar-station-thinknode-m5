@@ -1,6 +1,6 @@
 # Serial protocol
 
-How a host reads a station over USB serial. The port is UART0 of the ESP32-S3 through the board's USB-UART bridge; the board has no native USB.
+How a host talks to a station: over USB serial, and with the same lines over Bluetooth (see "Over Bluetooth"). The port is UART0 of the ESP32-S3 through the board's USB-UART bridge; the board has no native USB.
 
 ## M2: plain lines
 
@@ -42,7 +42,7 @@ station  #7 ok count=2 next=42 more=0*77AE
 | Command | Reply | Meaning |
 | --- | --- | --- |
 | `info` | `ok eui= fw= proto= build= pcb=` | Station EUI, firmware version, protocol version (1), `receive_only` or `lp0_station`, PCB revision |
-| `status` | `ok mode= stored= first_unacked= next_seq= full= time= time_source= uptime= rx= crc_errors= dropped= battery_mv= usb= gnss= lat= lon= fix_age=` | What the station is doing and holds. `gnss` is `fix` or `none`; `lat` and `lon` are degrees, `fix_age` seconds since the last fix, -1 without one |
+| `status` | `ok mode= stored= first_unacked= next_seq= full= time= time_source= uptime= rx= crc_errors= dropped= battery_mv= usb= ble= gnss= lat= lon= fix_age=` | What the station is doing and holds. `gnss` is `fix` or `none`; `lat` and `lon` are degrees, `fix_age` seconds since the last fix, -1 without one |
 | `time set <unix seconds>` | `ok time= time_source=host` | Give the station the time. Refused for a date before 2024, or when the station has a better clock |
 | `radio get` | `ok mode= hz= sf= bw=` | What the radio listens to |
 | `radio set lp1`, `radio set lp0` | `ok mode=` | Listen in `lp1_monitor` (868.1 MHz, SF9, 125 kHz) or `lp0_discovery` (869.15 MHz, SF7, 250 kHz) |
@@ -89,6 +89,21 @@ Once a minute the station logs its counters: frames, CRC errors, header errors a
 The running firmware is never overwritten: the image goes into the other slot. A new firmware that does not get through its start is replaced by the previous one at the next start. The image is the application of a build, `build/opencollar-station-thinknode-m5.bin`; `tools/station.py update` sends it.
 
 The image is not signed yet. Whoever holds the cable can install any firmware of this project, as they could with the flasher. Signed images come with Secure Boot.
+
+## Over Bluetooth
+
+The same lines travel over Bluetooth LE, framed or bare, with the same replies. Only the carrier differs.
+
+- **Service:** the Nordic UART Service, `6E400001-B5A3-F393-E0A9-E50E24DCCA9E`. The host writes to `6E400002-...` and gets notifications on `6E400003-...`.
+- **Lines:** a line may be split over several writes and several notifications; a newline ends it. A notification carries at most the connection's MTU minus 3 bytes.
+- **Name:** `OpenCollar` and the last four digits of the station EUI.
+- **Off by default.** Bluetooth is switched on at the station: hold button A for a second and a half, or send `ble on` over the cable. It switches itself off after ten minutes without a host; `ble on <minutes>` sets another time.
+- **Pairing:** a host must pair. The station shows a six-digit code on its screen and the host types it. The keys are kept, so a host pairs once. Without an encrypted link from such a pairing the station takes no line and sends none.
+
+| Command | Reply | Meaning |
+| --- | --- | --- |
+| `ble on [minutes]` | `ok ble=1` | Switch Bluetooth on and make the station visible, for ten minutes or the minutes given |
+| `ble off` | `ok ble=0` | Switch Bluetooth off; a connected host is dropped |
 
 ## Still to come
 
