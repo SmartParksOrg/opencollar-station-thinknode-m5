@@ -56,6 +56,19 @@ A step that fails prints an error with its reason and the firmware restarts, so 
 | `display: ... the station continues without it` | Wrong e-paper pins or another panel; the station works without its display |
 | `no SX126x in standby answers on SPI` | Wrong SPI pins; status 0x00 or 0xff means MISO is stuck |
 
+## What the M2 firmware adds
+
+After the lines above, at 921600 baud:
+
+```text
+I (...) capture: station EUI ................
+I (...) radio: listening: lp1_monitor, 868100000 Hz, SF9, 125 kHz
+{"gatewayEui": "...", "rxpk": {...}, "station": {...}}      one per received frame
+I (...) main: lp1_monitor: 12 frames, 0 CRC errors, 0 header errors, 0 dropped      once a minute
+```
+
+Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V, DIO2 as RF switch, and the regulator in LDO mode. No frames at all with a tracker next to the station points at one of these, or at the DIO1 pin.
+
 ## Results
 
 | Check | Unit | Date | Result |
@@ -70,5 +83,8 @@ A step that fails prints an error with its reason and the firmware restarts, so 
 | I/O expander answers, inputs byte | | | |
 | PCB revision as the firmware reads it, against the print on the PCB | | | |
 | SX1262 answers on SPI: status byte and version string | | | |
+| Frames received in `lp1_monitor` next to a tracker; RSSI and SNR plausible | | | |
+| Frames received in `lp0_discovery`: DISCOVER pings of a tracker | | | |
+| Serial at 921600 baud through the USB-UART bridge, no lost characters | | | |
 | E-paper: the logo shows, upright and not mirrored, after one refresh | | | |
 | Web flasher: port found, bootloader entered without a button, firmware boots | | | |

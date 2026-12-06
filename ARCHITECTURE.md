@@ -37,12 +37,12 @@ The station EUI is derived from the ESP32-S3 base MAC: `FF FE` is inserted in th
 
 | Component | Responsibility | State |
 | --- | --- | --- |
-| `main` | Start order, nothing else | Skeleton |
+| `main` | Start order, and the one task that joins radio, capture and serial | M2 |
 | `components/board` | ThinkNode M5 pins, I/O expander, power rails, PCB revision detection | M1: expander, peripheral and radio power, revision. Not run on a device yet |
-| `components/radio` | SX1262 HAL, radio profiles, the RX task | M1: reset, status and version string over SPI. Profiles and RX task in M2 |
+| `components/radio` | SX1262 with a receive-only command set, the two profiles, the radio task | M2: continuous reception. Not run on a device yet |
 | `components/display` | E-paper (SSD1681). Shows the Smart Parks logo at start, from a low-priority task; a display error is logged and does not stop the station | Logo only. Status screen in M5. Not run on a device yet |
-| `components/capture` | A frame and its metadata to a station line | Stub, M2 |
-| `components/transfer_serial` | Line output over USB serial; later the framed command set of `protocol/serial.md` | Stub, M2 |
+| `components/capture` | A frame and its metadata to a station line; the station EUI. The line writer is plain C and also runs in the host tests | M2 |
+| `components/transfer_serial` | Station lines out over USB serial and text commands in; later the framed command set of `protocol/serial.md` | M2 |
 
 Added later, as milestones need them: `lp0_station`, `frame_log`, `gnss`, `timekeeping`, `input`, `battery`, `transfer_ble`, `ota`, and `third_party/lp0_core` (the portable LP0 library taken from the collar firmware).
 
@@ -50,16 +50,16 @@ Dependencies go one way: `radio` and `board` know nothing of `capture` or the tr
 
 ## Task model
 
-This is the design for M2 and later; the skeleton has only the main task.
+In M2 there are four tasks: `radio` (highest priority), `frames` (takes frames from the radio's queue, makes lines, writes them), `serial` (reads commands) and `display` (lowest, ends after the logo).
 
 - **The radio task has the highest application priority and is the sole owner of the radio's SPI host.** No other task talks to the SX1262. LP0 timing depends on it.
 - **The display has its own SPI host** on its own pins, so a slow e-paper refresh never delays the radio.
 - **Storage comes before any receipt.** In an LP0 session the station writes a frame to flash, and only then confirms it to the tracker. A tracker may delete what the station confirmed, so a frame that is confirmed and not stored is lost for good.
-- The radio task hands frames to the other tasks through a queue and never waits for a transport, a display or a host.
+- The radio task hands frames to the other tasks through a queue and never waits for a transport, a display or a host. When the queue is full the frame is dropped and counted.
 
 ## No transmit
 
-The radio component has one option, `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. In M1 to M3 there is no transmit code, and `components/radio/radio.c` stops the build when the option is on. CI checks the option in the built configuration. From M4, all transmit code is compiled only with the option on and lives in the LP0 station protocol; the LP1 monitor has no transmit path.
+The radio component has one option, `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. In M1 to M3 there is no transmit code: the radio's command set holds no SetTx, no power amplifier setting and no write to the data buffer (D23). `components/radio/radio.c` also stops the build when the option is on. CI checks the option in the built configuration. From M4, all transmit code is compiled only with the option on and lives in the LP0 station protocol; the LP1 monitor has no transmit path.
 
 ## Partition table
 

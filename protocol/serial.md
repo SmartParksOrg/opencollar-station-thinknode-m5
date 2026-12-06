@@ -4,10 +4,23 @@ How a host reads a station over USB serial. The port is UART0 of the ESP32-S3 th
 
 ## M2: plain lines
 
-- 921600 baud, 8 data bits, no parity, 1 stop bit. The skeleton still runs at the ESP-IDF default of 115200 baud; M2 sets the speed.
+- 921600 baud, 8 data bits, no parity, 1 stop bit. The chip's ROM boot loader prints its first lines at 115200 baud; a host ignores them.
 - The station prints every received frame as one station line, as defined in `station-line.md`. A station line starts with `{` and ends with `\n`.
-- Log output shares the port. Every log line carries a prefix that cannot start a station line, so a host keeps the lines that start with `{` and treats the rest as log. The exact prefix is fixed in M2 and recorded here.
-- The host sends nothing. There is no flow control and no acknowledgement: a line that is lost is lost. That is acceptable for M2, which studies reception; it is not acceptable for an offload.
+- Log output shares the port. A log line starts with its level letter (`E`, `W`, `I`, `D` or `V`) and a time in brackets, for example `I (1234) radio: listening`. A host keeps the lines that start with `{` and treats the rest as log.
+- There is no flow control and no acknowledgement: a line that is lost is lost. That is acceptable for M2, which studies reception; it is not acceptable for an offload.
+
+### Commands in M2
+
+The host may send a line of text, ended by CR, LF or both.
+
+| Line | Effect |
+| --- | --- |
+| `radio lp1` | Listen in the `lp1_monitor` profile: 868.1 MHz, SF9, 125 kHz. The profile at start |
+| `radio lp0` | Listen in the `lp0_discovery` profile: 869.15 MHz, SF7, 250 kHz |
+
+The station answers in the log with a `listening:` line. An unknown line gives a warning in the log. No command makes the station transmit.
+
+Once a minute the station logs its counters: frames, CRC errors, header errors and frames dropped because the host did not keep up.
 
 ## Later: a framed command set
 

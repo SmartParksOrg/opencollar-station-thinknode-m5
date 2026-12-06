@@ -12,7 +12,7 @@ Milestones M1 to M3. The LP0 station protocol (M4) waits for the released protoc
 - **M2 Passive reception:** continuous RX with two switchable profiles, frames printed as station lines over USB serial.
 - **M3 End to end:** a captured file is accepted by Protect on the dev server. This step is done by Tim, not by the firmware.
 
-State today: the M1 code is written and builds, and has not run on a device. `capture` and `transfer_serial` are stubs.
+State today: M1 and M2 are written and build, and have not run on a device. M3 needs a device and Tim.
 
 Allowed in parallel, only if Tim asks for it: preparing the portable LP0 core (`lp0_codec`, `lp0_crypto`, `lp0_security`, `lp0_channel_plan`, frame timing, `lorawan_tools`) as a library without Zephyr or LR11xx dependencies, with the firmware's own fixtures as tests. Take it from the branch and commit Tim names, and expect to re-sync when the release version lands.
 
@@ -53,7 +53,7 @@ docker run --rm -v "$PWD":/project -w /project espressif/idf:v5.5.6 idf.py build
 # Image size gate: the application must stay under 90 % of the ota_0 partition
 python3 tools/check_image_size.py build/opencollar-station-thinknode-m5.bin partitions.csv
 
-# Host tests, Python 3.11 or newer, no packages
+# Host tests, Python 3.11 or newer and a C compiler, no packages
 tools/fetch_protect_parser.sh
 python3 -m unittest discover -s tests/host -v
 
