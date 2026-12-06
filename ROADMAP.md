@@ -31,6 +31,7 @@ Preparation that needs no device:
 | The station joined to the radio: transmit in the radio driver behind the build option, the cluster key and the transmit counter in flash, stored frames with their `lp0` object | Done as the LP0 station variant (D41 to D43). Not run on a device, not tried against a tracker |
 | The LP0 core: the command window on port 34 (`lp0_security`) | Open (D34, D39) |
 | M5, on-device controls: status screen, two buttons, battery and USB power | Done (D48, D49). Not run on a device |
+| A station web app over USB and Bluetooth: status, time, mode, LP0 settings, stored frames as a file | Done (D64). Tried against a simulated station only |
 | M6: the command protocol over Bluetooth LE, off until asked, with pairing by a code on the screen | Done (D53, D54). Not run on a device |
 | M7: firmware update over the cable with a checksum and rollback | Done (D51). Not run on a device |
 | M7: signed images, Secure Boot, flash encryption | Not done and not planned (D60). A PIN for connecting may come later (D61) |

@@ -29,6 +29,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "flasher" / "index.html"
 BRAND = ROOT / "assets" / "brand"
+#: The station web app: a page and two modules, served beside the flasher.
+STATION_APP_FILES = ("station.html", "station-protocol.js", "station-transports.js", "station-demo.js")
 BRAND_FILES = ("logo-landscape.webp", "logo-landscape-white.webp")
 
 ESP_WEB_TOOLS_VERSION = "10.5.2"
@@ -118,6 +120,8 @@ def main() -> int:
         raise FileExistsError(f"{args.out_dir} exists; remove it first")
     args.out_dir.mkdir(parents=True)
     shutil.copyfile(PAGE, args.out_dir / "index.html")
+    for name in STATION_APP_FILES:
+        shutil.copyfile(PAGE.parent / name, args.out_dir / name)
     (args.out_dir / "brand").mkdir()
     for name in BRAND_FILES:
         shutil.copyfile(BRAND / name, args.out_dir / "brand" / name)

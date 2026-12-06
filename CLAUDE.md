@@ -65,7 +65,10 @@ python3 tools/check_image_size.py build/opencollar-station-thinknode-m5.bin part
 tools/fetch_protect_parser.sh
 python3 -m unittest discover -s tests/host -v
 
-# Web flasher, served on localhost for Chrome or Edge
+# Web app tests, Node 20 or newer, no packages
+node --test tests/web/*.test.mjs
+
+# Web flasher and station web app, served on localhost for Chrome or Edge
 python3 tools/build_flasher_site.py build flasher-site
 python3 -m http.server 8000 --bind 127.0.0.1 --directory flasher-site
 

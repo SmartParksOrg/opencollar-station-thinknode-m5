@@ -72,6 +72,7 @@ A station file can also be uploaded to Protect by hand, without Protect Go.
 | Station line format (`protocol/station-line.md`) | The contract with Protect: one JSON line per frame, parsed by Protect's own parser without change | Defined, tested in CI against Protect's parser |
 | Serial protocol (`protocol/serial.md`) | How Protect Go reads a station over USB | Plain lines defined for M2; the command set comes later |
 | Web flasher (`flasher/`) | Puts the firmware on a ThinkNode M5 from the browser | Public, with a development build; not yet tried on a device |
+| Station web app (`flasher/station.html`) | Sets up and reads out a station from the browser, over USB or Bluetooth | Public; tried only against a simulated station |
 
 The station is a carrier and nothing more. It holds no tracker keys and cannot read what it carries, so a lost station gives away no animal's data. `ARCHITECTURE.md` describes the inside of the firmware.
 
@@ -121,6 +122,7 @@ The target (`esp32s3`), the flash size and the partition table come from `sdkcon
 ```bash
 tools/fetch_protect_parser.sh
 python3 -m unittest discover -s tests/host -v
+node --test tests/web/*.test.mjs
 ```
 
 The host tests need Python 3.11 or newer, a C compiler (`cc`) and no packages. They parse station lines with Protect's own parser, pinned by commit.
@@ -158,6 +160,12 @@ After the Smart Parks logo the screen shows the station's status: mode, state, f
 - **Button B:** the next mode: LP1 monitor, LP0 listen, and LP0 station when the firmware is the station variant and has its key and place.
 
 Everything else is set over the cable, see `protocol/serial.md`.
+
+## Station web app
+
+**https://smartparksorg.github.io/opencollar-station-thinknode-m5/station.html** talks to a station from Chrome or Edge, over the USB cable or over Bluetooth: status, the time, the mode, the LP0 key and place, and the stored frames as a file for Protect. Add `?demo=1` to try it against a simulated station, without a device.
+
+For Bluetooth, hold button A on the station until the screen shows `BT`; the first time, type the code from its screen.
 
 ## Capture a file for Protect
 
