@@ -57,7 +57,7 @@ Only in the LP0 station variant (see the README):
 | --- | --- | --- |
 | `lp0 get` | `ok key= id= count= region= hz= sf= bw= power= cycled= active=` | What the station is set to: the cluster master key as 32 hex digits or `none`, its id and the number of stations, the discovery channel and its PHY, the transmit power in dBm, whether the radio sleeps between listens, and whether the station mode is on |
 | `lp0 key <32 hex digits>` | `ok` | Store the cluster master key. It never goes to the station's log |
-| `lp0 place <id> <count>` | `ok` | This station's id and the number of stations in the cluster; the id is below the count, and the count is what the trackers are set to |
+| `lp0 place <id> <count>` | `ok` | This station's id and the number of reply slots, by default 0 and 10 as in the collar firmware. The id is the slot in which the station answers a tracker: stations near each other need different ids, below the count. The count must be the same on every tracker and station |
 | `lp0 start`, `radio set station` | `ok mode=lp0_station` | Start the station mode. A station that has its key and place starts in it by itself |
 | `lp0 stop` | `ok mode=lp1_monitor` | Leave the station mode |
 

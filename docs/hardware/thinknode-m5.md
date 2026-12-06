@@ -25,7 +25,7 @@ Nothing in this firmware has run on a ThinkNode M5. Work through this list in or
 Only when all of this works, on a bench, with an antenna on the radio:
 
 12. **Build and flash the LP0 station variant** (the README has the command), or update to it with `tools/station.py PORT update build-lp0/opencollar-station-thinknode-m5.bin`. This firmware transmits.
-13. **Give it its key and place:** `python3 tools/station.py PORT send lp0 key <32 hex digits>` and `send lp0 place <id> <count>`, with the cluster key and station count of the test tracker. The station then starts in station mode.
+13. **Give it its key:** `python3 tools/station.py PORT send lp0 key <32 hex digits>`, or the Manage page of the station app, with the cluster key of the test tracker. The station then starts in station mode, as id 0 of 10 reply slots. With a second station nearby, give that one another id: `send lp0 place 1 10`.
 14. **Let a tracker offload.** Do it once with Bluetooth off and once with it on: the station's answers must stay in their slots. The log shows the station's phases; the screen shows the frames saved.
 15. **Pull the frames:** `python3 tools/station.py PORT pull captures`, and upload the file to Protect on the dev server.
 
