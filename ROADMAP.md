@@ -18,6 +18,15 @@ The sequence proves the radio link and the Protect round trip with the least cod
 
 M4 waits for the released LP0 protocol version (decision D5), not for a licence. Passive reception needs none of it.
 
+Preparation that needs no device:
+
+| Step | State |
+| --- | --- |
+| A tool that turns the station's serial output into a station file for Protect (for M3) | Done: `tools/capture_station_file.py` |
+| The LP0 core as a portable library: codec and crypto, without Zephyr, with host tests | Done locally, from development version 6 (D28). Not in this repository yet (D29) |
+| The rest of the LP0 core: security and counters, channel plan, frame timing | Open |
+| The LP0 core synced to the released protocol version | Open, waits for the release |
+
 In M1 to M3 the radio does not transmit.
 
 ## Web flasher
