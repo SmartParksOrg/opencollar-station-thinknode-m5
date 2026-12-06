@@ -39,6 +39,7 @@ typedef struct {
     uint32_t last_address;    /**< DevAddr of the last LoRaWAN frame, or of the tracker in a visit */
     int16_t rssi_dbm;
     int8_t snr_db;
+    const char *gnss;         /**< a few words on the GNSS receiver: "fix 8 sat", "searching", "no receiver" */
     uint16_t battery_mv;      /**< 0 when not measured */
     bool usb_power;
     int64_t unix_seconds;

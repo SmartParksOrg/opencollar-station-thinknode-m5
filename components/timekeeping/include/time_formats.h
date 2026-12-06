@@ -42,6 +42,19 @@ typedef struct {
  */
 bool nmea_parse_rmc(const char *sentence, gnss_fix_t *fix);
 
+typedef struct {
+    bool has_fix;          /**< the receiver's fix quality is not zero */
+    uint8_t satellites;    /**< satellites used in the fix */
+    uint16_t hdop_tenths;  /**< horizontal dilution of precision times ten; lower is better, 0 when not given */
+} gnss_quality_t;
+
+/**
+ * Read one NMEA sentence. Returns true for a GGA sentence with a correct checksum, from any
+ * constellation, and fills `quality`: how many satellites the receiver uses and how precise
+ * its fix is. Any other line gives false.
+ */
+bool nmea_parse_gga(const char *sentence, gnss_quality_t *quality);
+
 /** True for any NMEA sentence with a correct checksum: the receiver talks at this speed. */
 bool nmea_checksum_ok(const char *sentence);
 

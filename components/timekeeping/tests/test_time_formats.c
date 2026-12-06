@@ -86,6 +86,16 @@ int main(void)
     CHECK(nmea_parse_rmc(with_checksum("$GPRMC,123519,A,4807.038,N,01131.000,E,0,0,320126,,"), &fix) && !fix.valid);
     CHECK(nmea_parse_rmc(with_checksum("$GPRMC,123519,A,4860.000,N,01131.000,E,0,0,021226,,"), &fix) && !fix.valid);
 
+    /* How well the receiver sees the sky: the GGA sentence. */
+    gnss_quality_t quality;
+    CHECK(nmea_parse_gga(with_checksum("$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,"), &quality));
+    CHECK(quality.has_fix && quality.satellites == 8 && quality.hdop_tenths == 9);
+    CHECK(nmea_parse_gga(with_checksum("$GNGGA,000001.00,,,,,0,03,99.99,,,,,,"), &quality));
+    CHECK(!quality.has_fix && quality.satellites == 3 && quality.hdop_tenths == 1000);
+    CHECK(nmea_parse_gga(with_checksum("$GNGGA,,,,,,0,00,,,,,,,"), &quality) && quality.satellites == 0 && quality.hdop_tenths == 0);
+    CHECK(!nmea_parse_gga(with_checksum("$GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,021226,003.1,W"), &quality));
+    CHECK(!nmea_parse_gga("$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*00", &quality));
+
     printf("%d checks, %d failures\n", s_checks, s_failures);
     return s_failures == 0 ? 0 : 1;
 }

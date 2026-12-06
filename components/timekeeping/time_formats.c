@@ -184,3 +184,37 @@ bool nmea_parse_rmc(const char *sentence, gnss_fix_t *fix)
     fix->valid = true;
     return true;
 }
+
+bool nmea_parse_gga(const char *sentence, gnss_quality_t *quality)
+{
+    /* $ttGGA,hhmmss.ss,ddmm.mmmm,N,dddmm.mmmm,E,quality,satellites,hdop,altitude,M,... */
+    if (!nmea_checksum_ok(sentence) || strlen(sentence) < 7 || strncmp(sentence + 3, "GGA,", 4) != 0) {
+        return false;
+    }
+    char copy[100];
+    strncpy(copy, sentence + 7, sizeof(copy) - 1);
+    copy[sizeof(copy) - 1] = '\0';
+    copy[strcspn(copy, "*")] = '\0';
+    const char *fields[9] = {0};
+    size_t count = 0;
+    char *cursor = copy;
+    while (count < 9) {
+        fields[count++] = cursor;
+        char *comma = strchr(cursor, ',');
+        if (comma == NULL) {
+            break;
+        }
+        *comma = '\0';
+        cursor = comma + 1;
+    }
+    *quality = (gnss_quality_t){0};
+    if (count < 8) {
+        return true; /* a GGA sentence, with nothing in it yet */
+    }
+    const long satellites = strtol(fields[6], NULL, 10);
+    const double hdop = strtod(fields[7], NULL);
+    quality->has_fix = fields[5][0] >= '1' && fields[5][0] <= '9';
+    quality->satellites = satellites < 0 ? 0 : satellites > 255 ? 255 : (uint8_t)satellites;
+    quality->hdop_tenths = hdop <= 0 ? 0 : hdop > 6000 ? 60000 : (uint16_t)(hdop * 10.0 + 0.5);
+    return true;
+}

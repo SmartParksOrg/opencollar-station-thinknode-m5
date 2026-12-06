@@ -64,6 +64,17 @@ export class DemoStation {
     });
   }
 
+  // The receiver as a station reports it. A live demo has a fix, with a made-up position
+  // in the middle of a city; otherwise it has heard no receiver, as a bare board would.
+  gnss() {
+    if (!this.live) return "gnss=absent gnss_age=321 sats=0 hdop=0.0 lat=0.0000000 lon=0.0000000 fix_age=-1";
+    const asleep = this.beat % 12 >= 8;
+    const age = (this.beat % 12) * 4;
+    return asleep
+      ? `gnss=asleep gnss_age=${age - 28} sats=9 hdop=0.9 lat=52.0907000 lon=5.1214000 fix_age=${age - 28}`
+      : `gnss=fix gnss_age=${age} sats=${8 + (this.beat % 3)} hdop=0.9 lat=52.0907000 lon=5.1214000 fix_age=0`;
+  }
+
   close() {
     this.onClosed();
   }
@@ -85,7 +96,7 @@ export class DemoStation {
       return [
         `ok mode=${this.mode} state=${state} stored=${this.frames.size} first_unacked=${this.firstUnacked} next_seq=${this.nextSeq} full=0 ` +
           `time=${this.time} time_source=${this.time ? "host" : "none"} uptime=321 rx=${this.nextSeq} crc_errors=0 dropped=0 ` +
-          `battery_mv=3987 usb=1 ble=0 gnss=none lat=0.0000000 lon=0.0000000 fix_age=-1`,
+          `battery_mv=3987 usb=1 ble=0 ${this.gnss()}`,
       ];
     }
     if (words[0] === "frames" && words[1] === "read") {

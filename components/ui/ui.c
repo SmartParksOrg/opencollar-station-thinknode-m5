@@ -147,12 +147,32 @@ static void fill_status(screen_status_t *status)
     const bool station = station_active();
     const bool lp0 = strcmp(radio_profile()->mode, "lp0") == 0;
 
+    /* The GNSS receiver in a few words. */
+    static char gnss_text[SCREEN_COLUMNS];
+    timekeeping_gnss_t gnss;
+    timekeeping_gnss(&gnss);
+    switch (gnss.state) {
+    case TIMEKEEPING_GNSS_ABSENT:
+        snprintf(gnss_text, sizeof(gnss_text), "no receiver");
+        break;
+    case TIMEKEEPING_GNSS_FIX:
+        snprintf(gnss_text, sizeof(gnss_text), "fix %u sat", gnss.satellites);
+        break;
+    case TIMEKEEPING_GNSS_ASLEEP:
+        snprintf(gnss_text, sizeof(gnss_text), "asleep %um", (unsigned)(gnss.state_seconds / 60 % 1000));
+        break;
+    default:
+        snprintf(gnss_text, sizeof(gnss_text), "%s %u sat", timekeeping_gnss_state_name(gnss.state), gnss.satellites);
+        break;
+    }
+
     *status = (screen_status_t){
         .mode = station ? "LP0 station" : lp0 ? "LP0 listen" : "LP1 monitor",
         .state = "listening",
         .stored = log.records,
         .log_full = log.free_bytes == 0,
         .heard = radio.frames,
+        .gnss = gnss_text,
         .battery_mv = ui_battery_mv(),
         .usb_power = ui_usb_power(),
         .unix_seconds = now,
@@ -178,11 +198,14 @@ static void fill_status(screen_status_t *status)
 }
 
 /* True when the screen would show something else than it does. The clock alone does not count. */
+static char gnss_shown[SCREEN_COLUMNS]; /* the GNSS words on the screen; a status only points at them */
+
 static bool differs(const screen_status_t *a, const screen_status_t *b)
 {
     return strcmp(a->mode, b->mode) != 0 || strcmp(a->state, b->state) != 0 || a->stored != b->stored ||
            a->log_full != b->log_full || a->heard != b->heard || a->has_last != b->has_last ||
            a->last_address != b->last_address || a->usb_power != b->usb_power || a->bluetooth != b->bluetooth ||
+           strncmp(a->gnss, gnss_shown, 6) != 0 ||
            strcmp(a->time_source, b->time_source) != 0;
 }
 
@@ -274,6 +297,7 @@ static void ui_task(void *arg)
                 ESP_LOGE(TAG, "the display did not take the status screen");
             }
             shown = now;
+            snprintf(gnss_shown, sizeof(gnss_shown), "%s", now.gnss);
             first = false;
             last_refresh_ms = esp_timer_get_time() / 1000;
         }

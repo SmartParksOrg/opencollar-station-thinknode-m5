@@ -44,6 +44,27 @@ void timekeeping_start(void);
 /** Where the station is, by GNSS. Returns false when there has been no fix since start. */
 bool timekeeping_position(int32_t *latitude_e7, int32_t *longitude_e7, int64_t *age_seconds);
 
+/** How the GNSS receiver is doing. */
+typedef enum {
+    TIMEKEEPING_GNSS_ABSENT,    /**< no receiver has been heard on its serial lines */
+    TIMEKEEPING_GNSS_SEARCHING, /**< the receiver talks, and has no fix yet */
+    TIMEKEEPING_GNSS_FIX,       /**< time and position are fresh */
+    TIMEKEEPING_GNSS_ASLEEP,    /**< it had a fix and sleeps to save power; the position ages */
+    TIMEKEEPING_GNSS_LOST,      /**< it had a fix, woke up, and found none in its search time */
+} timekeeping_gnss_state_t;
+
+typedef struct {
+    timekeeping_gnss_state_t state;
+    int64_t state_seconds;  /**< how long it has been in this state */
+    uint8_t satellites;     /**< used in the fix, by the receiver's last report */
+    uint16_t hdop_tenths;   /**< precision of the fix times ten, lower is better; 0 when not known */
+} timekeeping_gnss_t;
+
+void timekeeping_gnss(timekeeping_gnss_t *gnss);
+
+/** "absent", "searching", "fix", "asleep" or "lost". */
+const char *timekeeping_gnss_state_name(timekeeping_gnss_state_t state);
+
 /** "none", "host", "rtc" or "gnss", as written in a station line. */
 const char *timekeeping_source_name(timekeeping_source_t source);
 

@@ -50,8 +50,10 @@ void screen_draw_status(const screen_status_t *status, const uint8_t *font, uint
     snprintf(text[0], sizeof(text[0]), " OpenCollar station");
     snprintf(text[1], sizeof(text[1]), "Mode  %s", status->mode);
     snprintf(text[2], sizeof(text[2]), "State %s", status->state);
-    snprintf(text[3], sizeof(text[3]), "Saved %" PRIu32 "%s", status->stored, status->log_full ? " FULL" : "");
-    snprintf(text[4], sizeof(text[4]), "Heard %" PRIu32, status->heard);
+    /* Frames kept in flash, and frames heard since start, on one row. */
+    snprintf(text[3], sizeof(text[3]), "Saved %" PRIu32 "%s Heard %" PRIu32, status->stored, status->log_full ? " FULL" : "",
+             status->heard);
+    snprintf(text[4], sizeof(text[4]), "GNSS  %s", status->gnss != NULL ? status->gnss : "-");
     if (status->has_last) {
         snprintf(text[5], sizeof(text[5]), "Last  %08" PRIX32, status->last_address);
         snprintf(text[6], sizeof(text[6]), "RSSI %d SNR %d", (int)status->rssi_dbm, (int)status->snr_db);

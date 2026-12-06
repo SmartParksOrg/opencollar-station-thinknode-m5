@@ -51,7 +51,7 @@ int main(int argc, char **argv)
 
     screen_status_t status = {
         .mode = "LP0 station", .state = "receiving", .stored = 123, .heard = 4567, .has_last = true,
-        .last_address = 0x0A0B0C0D, .rssi_dbm = -80, .snr_db = 9, .battery_mv = 3987, .usb_power = true,
+        .last_address = 0x0A0B0C0D, .rssi_dbm = -80, .snr_db = 9, .gnss = "fix 8 sat", .battery_mv = 3987, .usb_power = true,
         .unix_seconds = 1796208136, .time_source = "host", .eui = "012345FFFE6789AB", .version = "0.1.0-dev",
         .may_transmit = true,
     };
