@@ -6,6 +6,28 @@ Verify each row on the device in M1 and fill in the last column: the date, the u
 
 Unit A stays on its original firmware until the backup and restore procedure is proven on unit B.
 
+## The first hour with a unit
+
+Nothing in this firmware has run on a ThinkNode M5. Work through this list in order on unit B, and write what you see in the results table at the end. Stop at the first step that fails; the tables of errors below say what it most likely means.
+
+1. **Back up, before any write.** The four commands under "First actions on unit B". Check in the output: 4 MB flash, and that Secure Boot and flash encryption are off.
+2. **Restore the backup once** and see the original firmware start. Only then go on.
+3. **Flash the receive-only firmware**, with the web flasher or `idf.py -p PORT flash`. It cannot transmit.
+4. **Read the log** at 921600 baud (`idf.py -p PORT monitor`). A good start prints the lines under "What the M1 firmware checks" and "What the M2 firmware adds".
+5. **Look at the screen:** the Smart Parks logo, upright, and after a few seconds the status screen.
+6. **Press the buttons:** A refreshes the screen, B changes the mode. Note which is which.
+7. **Talk to it:** `python3 tools/station.py PORT info`, then `time`, then `status`. The status shows the battery voltage and, outdoors after a while, a GNSS fix.
+8. **Restart it** and ask `status` again: the time must still be there, from the clock chip.
+9. **Hear a tracker:** with a tracker nearby, station lines appear in the log. `radio set lp0` shows the tracker's DISCOVER frames on the discovery channel.
+10. **Update over the cable:** `python3 tools/station.py PORT update build/opencollar-station-thinknode-m5.bin`. The station restarts into the same version.
+
+Only when all of this works, on a bench, with an antenna on the radio:
+
+11. **Build and flash the LP0 station variant** (the README has the command), or update to it with `tools/station.py PORT update build-lp0/opencollar-station-thinknode-m5.bin`. This firmware transmits.
+12. **Give it its key and place:** `python3 tools/station.py PORT send lp0 key <32 hex digits>` and `send lp0 place <id> <count>`, with the cluster key and station count of the test tracker. The station then starts in station mode.
+13. **Let a tracker offload.** The log shows the station's phases; the screen shows the frames saved.
+14. **Pull the frames:** `python3 tools/station.py PORT pull captures`, and upload the file to Protect on the dev server.
+
 ## Facts
 
 | Item | Value | Verified on device |
