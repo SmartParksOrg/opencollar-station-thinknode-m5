@@ -65,12 +65,26 @@ int station_line_format(const station_line_t *line, char *out, size_t out_size)
         "{\"gatewayEui\": \"%s\", \"rxpk\": {\"time\": \"%s\", \"tmst\": %" PRId64 ", \"freq\": %" PRIu32 ".%06" PRIu32
         ", \"chan\": 0, \"rfch\": 0, \"stat\": 1, \"modu\": \"LORA\", \"datr\": \"SF%uBW%u\", \"codr\": \"4/5\""
         ", \"rssi\": %d, \"lsnr\": %d, \"size\": %u, \"data\": \"%s\"}"
-        ", \"station\": {\"v\": 1, \"seq\": %" PRIu32 ", \"time_source\": \"%s\", \"mode\": \"%s\"}}\n",
+        ", \"station\": {\"v\": 1, \"seq\": %" PRIu32 ", \"time_source\": \"%s\", \"mode\": \"%s\"}",
         line->station_eui, time_text, line->unix_seconds, line->frequency_hz / 1000000, line->frequency_hz % 1000000,
         (unsigned)line->spreading_factor, (unsigned)line->bandwidth_khz, (int)line->rssi_dbm, (int)line->snr_db,
         (unsigned)line->size, data, line->sequence, line->time_source, line->mode);
     if (length < 0 || (size_t)length >= out_size) {
         return -1;
     }
-    return length;
+    /* The keys of the `lp0` object are those the collar firmware's station writes. */
+    int tail;
+    if (line->lp0_version != 0) {
+        tail = snprintf(out + length, out_size - (size_t)length,
+                        ", \"lp0\": {\"version\": %u, \"source_eui\": \"%s\", \"session\": %" PRIu32
+                        ", \"window\": %u, \"slot\": %u}}\n",
+                        (unsigned)line->lp0_version, line->lp0_source_eui, line->lp0_session, (unsigned)line->lp0_window,
+                        (unsigned)line->lp0_slot);
+    } else {
+        tail = snprintf(out + length, out_size - (size_t)length, "}\n");
+    }
+    if (tail < 0 || (size_t)(length + tail) >= out_size) {
+        return -1;
+    }
+    return length + tail;
 }
