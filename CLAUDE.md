@@ -41,7 +41,8 @@ Out of scope until told otherwise: LP0 discovery replies and sessions on the air
 - Commits, tags, pull requests and issues carry the human author only, from the local git configuration. An assistant is never author, committer or co-author. No `Co-Authored-By` trailers, no "generated with" lines, no session links (D10).
 - Install the hooks once per clone: `git config core.hooksPath .githooks`. Never bypass them with `--no-verify`.
 - Commit messages: a short imperative first line, a blank line, then why the change is needed.
-- A branch whose name ends in `-local` is never pushed; the `pre-push` hook refuses it. The LP0 core from the collar firmware lives on such a branch until Tim confirms its notice and licence (D29). Do not copy that code into a pull request, an issue or a public page.
+- A branch whose name ends in `-local` is never pushed; the `pre-push` hook refuses it. Use such a name for work that must not be published yet.
+- The LP0 core from the collar firmware may be published (D31). Keep the firmware's files as close to their source as possible, record every file in `LICENSING.md`, and leave their copyright notices alone.
 - Small logical commits. Ask Tim before pushing to `main`, opening a branch or opening a GitHub issue.
 
 ## Build and test

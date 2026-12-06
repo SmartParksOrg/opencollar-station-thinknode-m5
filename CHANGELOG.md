@@ -10,6 +10,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - The compile-time option `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. A build with the option on stops with an error, because the tree has no transmit code.
 - The documents: architecture, roadmap, decisions, licensing with a provenance table, the security policy, the hardware facts of the ThinkNode M5, the station line format and the serial protocol.
 - Host tests that parse synthetic station lines with the parser of Smart Parks Protect, pinned by commit.
+- The LP0 codec and crypto from the collar firmware as a portable library in `third_party/lp0_core`, with a port layer (mbedTLS on the station) and host tests against RFC 4493. Development version 6 of the protocol; not used by the firmware before M4.
 - `tools/capture_station_file.py`: turns a station's serial output into a station file for Protect.
 - A `pre-push` hook that refuses branches whose name ends in `-local`.
 - M2 passive reception, not yet run on a device: continuous reception in two profiles (`lp1_monitor` at 868.1 MHz SF9 125 kHz, `lp0_discovery` at 869.15 MHz SF7 250 kHz), every frame with a correct CRC printed as a station line at 921600 baud, the station EUI from the base MAC, and the serial commands `radio lp1` and `radio lp0`. The radio's command set is receive-only.
