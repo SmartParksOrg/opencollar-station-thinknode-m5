@@ -44,7 +44,9 @@ The station EUI is derived from the ESP32-S3 base MAC: `FF FE` is inserted in th
 | `components/capture` | A frame and its metadata to a station line; the station EUI. The line writer is plain C and also runs in the host tests | M2 |
 | `components/transfer_serial` | Station lines out over USB serial and text commands in; later the framed command set of `protocol/serial.md` | M2 |
 
-Added later, as milestones need them: `lp0_station`, `frame_log`, `gnss`, `timekeeping`, `input`, `battery`, `transfer_ble`, `ota`, and `third_party/lp0_core` (the portable LP0 library taken from the collar firmware).
+`third_party/lp0_core` holds the portable LP0 library taken from the collar firmware: so far the codec and the crypto. It is compiled into the firmware and called by nothing; it has no access to the radio.
+
+Added later, as milestones need them: `lp0_station`, `frame_log`, `gnss`, `timekeeping`, `input`, `battery`, `transfer_ble` and `ota`.
 
 Dependencies go one way: `radio` and `board` know nothing of `capture` or the transports, and `capture` knows nothing of the transports. `radio` gets its SPI host and pins from `board`; pin numbers are in `components/board/board_pins.h` only.
 

@@ -1,4 +1,5 @@
 idf_component_register(
     SRCS "main.c"
-    PRIV_REQUIRES board radio display capture transfer_serial esp_app_format
+    # lp0_core is required so that CI compiles it for the station; nothing calls it before M4.
+    PRIV_REQUIRES lp0_core board radio display capture transfer_serial esp_app_format
 )
