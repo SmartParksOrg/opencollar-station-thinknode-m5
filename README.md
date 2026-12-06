@@ -27,7 +27,8 @@ flowchart LR
     end
 
     subgraph repo["This repository"]
-        M5["ThinkNode M5 station<br/>handheld"]
+        FL["Web flasher<br/>in the browser"]
+        M5["ThinkNode M5 station<br/>handheld, with the<br/>station firmware"]
     end
 
     GO["Protect Go<br/>laptop in the field,<br/>works offline"]
@@ -39,10 +40,17 @@ flowchart LR
     T -- "LP0: flash log offload" --> RE
     T -- "LP0: flash log offload" --> M5
     T -. "LP1: heard passively,<br/>receive only" .-> M5
+    FL -- "installs the firmware<br/>over USB, once" --> M5
     RE -- "station files<br/>on the SD card" --> GO
     M5 -- "station lines over<br/>USB serial, later BLE" --> GO
     GO -- "upload of<br/>station files" --> P
+
+    classDef ours fill:#52735e,stroke:#2f4638,stroke-width:2px,color:#ffffff
+    class FL,M5 ours
+    style repo fill:none,stroke:#52735e,stroke-width:2px,stroke-dasharray:6 4
 ```
+
+Green is what this repository builds: the firmware on the station and the web flasher that puts it there. Everything else exists already.
 
 | Part | What it does | Where it lives |
 | --- | --- | --- |
@@ -50,6 +58,7 @@ flowchart LR
 | LoRaWAN gateway and network server | The live path for LP1 uplinks | Existing infrastructure, not here |
 | RangerEdge station | Fixed LP0 offload station that writes station files to an SD card | Not here |
 | **ThinkNode M5 station** | Handheld LP0 offload station, and a passive listener for LP1 uplinks nearby. Keeps every frame encrypted and unchanged | **This repository** |
+| **Web flasher** | A web page that installs the station firmware on a ThinkNode M5 from the browser, over the USB cable. Needed once per device, and for updates | **This repository**, public at [smartparksorg.github.io/opencollar-station-thinknode-m5](https://smartparksorg.github.io/opencollar-station-thinknode-m5/) |
 | Protect Go | Reads a station or an SD card in the field, shows the result on an offline map, uploads to Protect later | [smartparks-protect-go](https://github.com/SmartParksOrg/smartparks-protect-go) |
 | Smart Parks Protect | Verifies, decrypts and decodes the frames, links them to animals, shows maps, runs rules | [smartparks-protect](https://github.com/SmartParksOrg/smartparks-protect) |
 
