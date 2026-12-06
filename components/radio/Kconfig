@@ -1,0 +1,13 @@
+menu "OpenCollar station radio"
+
+    config STATION_RADIO_TX_ENABLE
+        bool "Allow the radio to transmit (LP0 station protocol only)"
+        default n
+        help
+            Off in milestones M1 to M3: the station only receives. While the tree has no
+            transmit code, a build with this option on stops with an error.
+
+            From M4 the option compiles the transmit path of the LP0 station protocol.
+            The station never transmits on LP1, with or without this option.
+
+endmenu
