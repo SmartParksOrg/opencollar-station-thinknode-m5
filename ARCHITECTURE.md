@@ -104,7 +104,7 @@ A web app of two static pages, hosted on GitHub Pages and not on the station.
 
 **Flash.** `station-app/index.html` is a static page that installs the firmware over Web Serial with ESP Web Tools. The page asks the browser for the USB port itself, as its step 1, and opens the installer's dialog with that port at step 3; the order of the steps is in `flash-flow.js`. `tools/build_station_app.py` puts it together with the parts of one build and a manifest. The page flashes the bootloader, the partition table, the OTA data and the application at the offsets of the build's `flasher_args.json`, as `idf.py flash` does. It does not write `nvs`, `cfg` or `frames`, so an update keeps a station's settings and stored frames unless the user chooses to erase.
 
-**Manage.** `station-app/manage.html` is the second page. `station-protocol.js` holds the command protocol and the hand-over of frames, with no browser API in it, so the tests run it in Node. `station-transports.js` carries the lines over Web Serial or Web Bluetooth. `station-demo.js` is a station made of JavaScript, for the demo mode and the tests.
+**Manage.** `station-app/manage.html` is the second page. `station-protocol.js` holds the command protocol and the hand-over of frames, with no browser API in it, so the tests run it in Node. `station-settings.js` holds what the page offers for the settings and the settings file, tested the same way. `station-transports.js` carries the lines over Web Serial or Web Bluetooth. `station-demo.js` is a station made of JavaScript, for the demo mode and the tests.
 
 ## Deliberately not on the station
 
