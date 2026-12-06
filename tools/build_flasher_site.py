@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Assembles the web flasher: the page, the firmware of one build and ESP Web Tools.
+
+Usage: build_flasher_site.py BUILD_DIR OUT_DIR
+
+The firmware parts and their offsets are read from the build's own `flasher_args.json`, so
+the page flashes exactly what `idf.py flash` would. The parts are flashed one by one and not
+as one merged image: a merged image would overwrite the `nvs` partition between them.
+
+ESP Web Tools (Apache-2.0) is fetched from the npm registry at a pinned version and checked
+by its SHA-512; it is not copied into this repository (docs/decisions.md, D16).
+"""
+
+import argparse
+import base64
+import hashlib
+import io
+import json
+import shutil
+import sys
+import tarfile
+import urllib.request
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PAGE = ROOT / "flasher" / "index.html"
+
+ESP_WEB_TOOLS_VERSION = "10.5.2"
+ESP_WEB_TOOLS_URL = (
+    f"https://registry.npmjs.org/esp-web-tools/-/esp-web-tools-{ESP_WEB_TOOLS_VERSION}.tgz"
+)
+#: The `dist.integrity` of that version in the npm registry.
+ESP_WEB_TOOLS_SHA512 = (
+    "i5qsHv1bnrb/9gmKEN7qIaDTMOMy6OctrgFVXStrU2s79erY2Z7IKydveNk0eDhQTarfwyR4eXspOUIF6kYawg=="
+)
+BUNDLE_PREFIX = "package/dist/web/"
+
+CHIP_FAMILIES: dict[str, str] = {"esp32s3": "ESP32-S3"}
+
+
+def firmware_parts(build_dir: Path, out_dir: Path) -> tuple[str, list[dict[str, object]]]:
+    """Copies the build's flash files to `out_dir/firmware`; returns the chip and the parts."""
+    args = json.loads((build_dir / "flasher_args.json").read_text(encoding="utf-8"))
+    chip = str(args["extra_esptool_args"]["chip"])
+    target = out_dir / "firmware"
+    target.mkdir(parents=True)
+    parts: list[dict[str, object]] = []
+    for offset, relative in sorted(args["flash_files"].items(), key=lambda item: int(item[0], 0)):
+        source = build_dir / relative
+        shutil.copyfile(source, target / source.name)
+        parts.append({"path": f"firmware/{source.name}", "offset": int(offset, 0)})
+    if not parts:
+        raise ValueError("flasher_args.json names no flash files")
+    return chip, parts
+
+
+def manifest(build_dir: Path, chip: str, parts: list[dict[str, object]]) -> dict[str, object]:
+    project = json.loads((build_dir / "project_description.json").read_text(encoding="utf-8"))
+    return {
+        "name": "OpenCollar station (ThinkNode M5)",
+        "version": str(project["project_version"]),
+        # The user chooses: erase on a first install, keep settings and frames on an update.
+        "new_install_prompt_erase": True,
+        # The firmware does not speak Improv; do not wait for it after flashing.
+        "new_install_improv_wait_time": 0,
+        "builds": [{"chipFamily": CHIP_FAMILIES[chip], "parts": parts}],
+    }
+
+
+def fetch_esp_web_tools(out_dir: Path) -> None:
+    """Downloads the pinned package, checks it, and unpacks its browser bundle."""
+    with urllib.request.urlopen(ESP_WEB_TOOLS_URL, timeout=60) as response:
+        archive = response.read()
+    digest = base64.b64encode(hashlib.sha512(archive).digest()).decode("ascii")
+    if digest != ESP_WEB_TOOLS_SHA512:
+        raise ValueError(f"esp-web-tools {ESP_WEB_TOOLS_VERSION}: SHA-512 is {digest}, not the pinned one")
+    target = out_dir / "esp-web-tools"
+    target.mkdir(parents=True)
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as tar:
+        for member in tar.getmembers():
+            name = member.name
+            if name == "package/LICENSE":
+                relative = "LICENSE"
+            elif name.startswith(BUNDLE_PREFIX) and member.isfile():
+                relative = name[len(BUNDLE_PREFIX) :]
+            else:
+                continue
+            if "/" in relative or relative.startswith("."):
+                raise ValueError(f"unexpected file in the package: {name}")
+            source = tar.extractfile(member)
+            if source is None:
+                raise ValueError(f"cannot read {name} from the package")
+            (target / relative).write_bytes(source.read())
+    if not (target / "install-button.js").is_file():
+        raise ValueError("the package has no dist/web/install-button.js")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("build_dir", type=Path, help="the ESP-IDF build directory")
+    parser.add_argument("out_dir", type=Path, help="where the site is written; must not exist")
+    args = parser.parse_args()
+
+    if args.out_dir.exists():
+        raise FileExistsError(f"{args.out_dir} exists; remove it first")
+    args.out_dir.mkdir(parents=True)
+    shutil.copyfile(PAGE, args.out_dir / "index.html")
+    chip, parts = firmware_parts(args.build_dir, args.out_dir)
+    document = manifest(args.build_dir, chip, parts)
+    (args.out_dir / "manifest.json").write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    fetch_esp_web_tools(args.out_dir)
+    print(f"flasher site for version {document['version']} in {args.out_dir}: {len(parts)} parts")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

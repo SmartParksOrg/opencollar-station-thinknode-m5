@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenCollar station flasher</title>
+  <script type="module" src="esp-web-tools/install-button.js"></script>
+  <style>
+    :root { color-scheme: light dark; --accent: #2e7d32; }
+    body { font-family: system-ui, sans-serif; line-height: 1.5; max-width: 40rem; margin: 0 auto; padding: 1.5rem; }
+    h1 { font-size: 1.6rem; margin-bottom: 0.2rem; }
+    h2 { font-size: 1.1rem; margin-top: 2rem; }
+    .sub { margin-top: 0; opacity: 0.75; }
+    .card { border: 1px solid color-mix(in srgb, currentColor 25%, transparent); border-radius: 0.6rem; padding: 1rem 1.2rem; margin: 1.2rem 0; }
+    .warn { border-color: #c77700; }
+    .warn strong { color: #c77700; }
+    ol { padding-left: 1.3rem; }
+    li { margin: 0.3rem 0; }
+    button[slot="activate"] { font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 0.5rem; padding: 0.7rem 1.4rem; cursor: pointer; }
+    button[slot="activate"]:hover { filter: brightness(1.1); }
+    code { font-size: 0.95em; }
+    footer { margin-top: 2.5rem; font-size: 0.85rem; opacity: 0.75; }
+  </style>
+</head>
+<body>
+  <h1>OpenCollar station flasher</h1>
+  <p class="sub">Firmware <strong id="version">unknown</strong> for the Elecrow ThinkNode M5</p>
+
+  <p>This page puts the OpenCollar station firmware on an Elecrow ThinkNode M5, from the browser, over the USB cable. Nothing is installed on your computer.</p>
+
+  <div class="card warn">
+    <strong>This replaces the firmware that is on the device.</strong>
+    A ThinkNode M5 comes with Meshtastic. After flashing it is an OpenCollar station and no longer a Meshtastic node. To be able to go back, make a backup first: see
+    <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5#flash-and-recovery">Flash and recovery</a>.
+    Use this page for the ThinkNode M5 only; the firmware fits no other board.
+  </div>
+
+  <h2>Steps</h2>
+  <ol>
+    <li>Connect the ThinkNode M5 to this computer with a USB cable that carries data.</li>
+    <li>Press <em>Install</em> below and pick the serial port of the device.</li>
+    <li>First time on this device: choose to erase the device when asked. For an update of a station that is in use: do <strong>not</strong> erase, so its settings and stored frames stay.</li>
+    <li>Wait until the installer says it is done. Do not unplug the cable before that.</li>
+  </ol>
+
+  <div class="card">
+    <esp-web-install-button manifest="manifest.json">
+      <button slot="activate">Install</button>
+      <span slot="unsupported">This browser cannot reach a serial port. Use Chrome or Edge on a computer.</span>
+      <span slot="not-allowed">The installer needs a secure page: open it over HTTPS or from localhost.</span>
+    </esp-web-install-button>
+  </div>
+
+  <h2>When it does not work</h2>
+  <ul>
+    <li><strong>No port in the list:</strong> try another cable; many USB cables only charge. On Windows and macOS the USB-serial chip of the board may need a driver, and the installer links to it.</li>
+    <li><strong>The installer cannot connect:</strong> close every other program that uses the port, such as a serial monitor, and try again.</li>
+    <li><strong>Something else:</strong> the command-line way always works, see the
+      <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5#flash-and-recovery">README</a>.</li>
+  </ul>
+
+  <footer>
+    <a href="https://github.com/SmartParksOrg/opencollar-station-thinknode-m5">Source code</a>, MIT.
+    The installer is <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a>, Apache-2.0.
+  </footer>
+
+  <script type="module">
+    // Show the version of the firmware this page installs.
+    const response = await fetch("manifest.json");
+    if (!response.ok) throw new Error(`manifest.json: ${response.status}`);
+    document.getElementById("version").textContent = (await response.json()).version;
+  </script>
+</body>
+</html>

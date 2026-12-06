@@ -1,0 +1,83 @@
+"""The web flasher's manifest, as `tools/build_flasher_site.py` writes it. No network."""
+
+import importlib.util
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import ModuleType
+
+ROOT = Path(__file__).resolve().parents[2]
+TOOL = ROOT / "tools" / "build_flasher_site.py"
+
+FLASH_FILES: dict[str, str] = {
+    "0x0": "bootloader/bootloader.bin",
+    "0x10000": "station.bin",
+    "0x8000": "partition_table/partition-table.bin",
+    "0xd000": "ota_data_initial.bin",
+}
+
+
+def load_tool() -> ModuleType:
+    spec = importlib.util.spec_from_file_location("build_flasher_site", TOOL)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"cannot load {TOOL}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def fake_build(folder: Path) -> Path:
+    """A build directory with the two JSON files of ESP-IDF and empty flash files."""
+    build = folder / "build"
+    for relative in FLASH_FILES.values():
+        path = build / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"\xff" * 16)
+    args = {"flash_files": FLASH_FILES, "extra_esptool_args": {"chip": "esp32s3"}}
+    (build / "flasher_args.json").write_text(json.dumps(args), encoding="utf-8")
+    project = {"project_version": "1.2.3"}
+    (build / "project_description.json").write_text(json.dumps(project), encoding="utf-8")
+    return build
+
+
+class FlasherManifestTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tool = load_tool()
+        cls.folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.folder.cleanup)
+        root = Path(cls.folder.name)
+        build = fake_build(root)
+        cls.out = root / "site"
+        cls.out.mkdir()
+        chip, parts = cls.tool.firmware_parts(build, cls.out)
+        cls.manifest = cls.tool.manifest(build, chip, parts)
+
+    def test_one_build_for_the_esp32_s3(self) -> None:
+        self.assertEqual([build["chipFamily"] for build in self.manifest["builds"]], ["ESP32-S3"])
+
+    def test_version_comes_from_the_build(self) -> None:
+        self.assertEqual(self.manifest["version"], "1.2.3")
+
+    def test_parts_are_those_of_the_build_in_flash_order(self) -> None:
+        parts = self.manifest["builds"][0]["parts"]
+        self.assertEqual([part["offset"] for part in parts], [0x0, 0x8000, 0xD000, 0x10000])
+        for part in parts:
+            self.assertTrue((self.out / part["path"]).is_file())
+
+    def test_nothing_is_written_over_the_nvs_partition(self) -> None:
+        """Parts are flashed one by one; a merged image would cover nvs at 0x9000."""
+        for part in self.manifest["builds"][0]["parts"]:
+            size = (self.out / part["path"]).stat().st_size
+            end = part["offset"] + size
+            self.assertFalse(part["offset"] < 0xD000 and end > 0x9000, part["path"])
+
+    def test_the_user_is_asked_before_an_erase(self) -> None:
+        self.assertIs(self.manifest["new_install_prompt_erase"], True)
+
+
+if __name__ == "__main__":
+    unittest.main()
