@@ -23,4 +23,6 @@ python3 -m unittest discover -s tests/host -v
 | `test_logo_bitmap.py` | The embedded logo has the size and format the firmware expects, and the tool that makes it sets the right bits |
 | `test_image_size.py` | The image size gate reads `partitions.csv` and fails at the limit |
 
+`tests/web/` holds the tests of the station web app, run with `node --test tests/web/*.test.mjs` (Node 20 or newer, no packages): its protocol logic against the simulated station, with lost and damaged replies.
+
 `fixtures/synthetic.jsonl` is written by hand, as the example of the format. Its EUI, addresses and payloads are made up, as are the frames of the harness; no line comes from a device.

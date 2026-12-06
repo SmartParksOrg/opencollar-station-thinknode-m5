@@ -87,3 +87,6 @@ jobs:
 
       - name: Host tests and line-format test
         run: python -m unittest discover -s tests/host -v
+
+      - name: Web app tests
+        run: node --test tests/web/*.test.mjs
