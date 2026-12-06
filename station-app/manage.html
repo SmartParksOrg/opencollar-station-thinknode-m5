@@ -46,7 +46,7 @@
     @media (prefers-color-scheme: dark) { .logo .day { display: none; } .logo .night { display: block; } }
     h1 { margin: 1.75rem 0 0; font-size: clamp(1.6rem, 4vw, 2.3rem); line-height: 1.15; letter-spacing: -0.02em; }
     .lead { margin: 1.1rem 0 0; color: var(--muted-foreground); }
-    .rule { width: min(32rem, 100%); height: 1px; margin: 2rem auto; border: 0; background: linear-gradient(90deg, transparent, var(--brand-green-light), transparent); }
+    .rule { width: min(32rem, 70vw); height: 1px; margin: 2rem auto; border: 0; background: linear-gradient(90deg, transparent, var(--brand-green-light), transparent); }
     .tabs { display: inline-flex; gap: 0.25rem; margin-top: 1.25rem; padding: 0.25rem; border-radius: 999px; background: var(--accent); }
     .tabs a { padding: 0.4rem 1.2rem; border-radius: 999px; font-weight: 600; text-decoration: none; color: var(--muted-foreground); }
     .tabs a[aria-current="page"] { color: var(--primary-foreground); background: var(--primary); }
@@ -79,6 +79,24 @@
     dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
     p { margin: 0.5rem 0 0; color: var(--muted-foreground); }
     .message { margin-top: 0.75rem; padding: 0.6rem 0.9rem; border-radius: var(--radius); background: var(--warning-surface); color: var(--warning); }
+    /* On a phone: less room around things, buttons a thumb can hit, and values two to a row. */
+    @media (max-width: 34rem) {
+      .wrap { padding: 0 0.9rem; }
+      header.wrap { padding-top: 1.5rem; }
+      .logo img { height: 5rem; }
+      h1 { margin-top: 1.25rem; }
+      .rule { margin: 1.5rem auto; }
+      .card { padding: 1rem; border-radius: 1rem; }
+      dl { grid-template-columns: 1fr 1fr; gap: 0.7rem 0.9rem; }
+      .row > button:not(.icon) { flex: 1 1 8rem; min-height: 2.9rem; }
+      .row > .field { flex: 1 1 6rem; }
+      input { min-height: 2.9rem; }
+      input.small { width: 100%; }
+      input.key { flex: 1 1 100%; min-width: 0; }
+      button.icon { width: 2.9rem; height: 2.9rem; flex: none; }
+      #connection { flex: 1 1 100%; }
+      #download, #confirm { flex-basis: 100%; }
+    }
     footer { padding: 1.5rem 0 2rem; text-align: center; font-size: 0.85rem; color: var(--muted-foreground); }
     footer a { color: inherit; margin: 0 0.6rem; }
   </style>
@@ -167,16 +185,16 @@
         </div>
         <div class="row" style="margin-top: 0.9rem; align-items: flex-end">
           <div class="field">
-            <label for="place-id">Station id</label>
+            <label for="place-id">Station id (reply slot)</label>
             <input class="small" id="place-id" type="number" min="0" max="254">
           </div>
           <div class="field">
-            <label for="place-count">Stations in the cluster</label>
+            <label for="place-count">Reply slots</label>
             <input class="small" id="place-count" type="number" min="1" max="255">
           </div>
           <button id="save-place">Save place</button>
         </div>
-        <p>The id is this station's reply slot, below the number of stations. The number must match what the trackers are set to.</p>
+        <p>The station id is not given out by the protocol: you set it. It is the slot in which this station answers a tracker, so stations near each other need different ids, starting at 0. Keep the number of slots at 10, as on the trackers and the other stations.</p>
         <dl class="facts" id="lp0-facts"></dl>
         <p>The radio settings are fixed in this firmware.</p>
       </section>
