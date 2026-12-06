@@ -30,6 +30,8 @@ Preparation that needs no device:
 | The LP0 station's protocol logic, tested through whole visits against a simulated tracker | Done, in `components/lp0_station` (D38 to D40) |
 | The station joined to the radio: transmit in the radio driver behind the build option, the cluster key and the transmit counter in flash, stored frames with their `lp0` object | Done as the LP0 station variant (D41 to D43). Not run on a device, not tried against a tracker |
 | The LP0 core: the command window on port 34 (`lp0_security`) | Open (D34, D39) |
+| M5, on-device controls: status screen, two buttons, battery and USB power | Done (D48, D49). Not run on a device |
+| M5: the clock chip and GNSS for time and position | Open |
 | The LP0 core synced to the released protocol version | Open, waits for the release |
 
 In M1 to M3 the radio does not transmit.
