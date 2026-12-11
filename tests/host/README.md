@@ -18,6 +18,7 @@ python3 -m unittest discover -s tests/host -v
 | `test_time_formats.py` | Builds and runs `components/timekeeping/tests/test_time_formats.c`: the clock chip's registers and the GNSS RMC sentence, with a stopped clock, a missing fix and bad checksums |
 | `test_screen.py` | Builds and runs `components/ui/tests/test_screen.c`: the status screen drawn with the embedded font, where the ink is, and that a changed value changes only its row |
 | `test_lp0_station.py` | Builds and runs `components/lp0_station/tests/test_lp0_station.c`: whole LP0 visits against a tracker made of the same codec, with lost storage, changed bits, replays and deadlines |
+| `test_lp0_tracker.py` | Builds and runs the two C tests of `components/lp0_tracker/tests/`: whole LP0 visits between the test tracker and this repository's station logic over a simulated radio, with lost frames, a lost receipt, a full station and a station that goes away; and the tracker's messages, flash log records and LoRaWAN frames against the examples of the OpenCollar documentation |
 | `test_lp0_core.py` | Builds and runs `third_party/lp0_core/tests/test_lp0_core.c`: the CMAC against RFC 4493 and the time on air against known LoRa figures, then the ported LP0 crypto, codec, timing, profile and channel plan |
 | `test_station_app_site.py` | The Flash page's manifest names the build's own parts, in order, and never covers the `nvs` partition |
 | `test_logo_bitmap.py` | The embedded logo has the size and format the firmware expects, and the tool that makes it sets the right bits |
