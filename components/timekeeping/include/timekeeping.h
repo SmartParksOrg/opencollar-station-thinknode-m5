@@ -72,6 +72,13 @@ void timekeeping_gnss(timekeeping_gnss_t *gnss);
 bool timekeeping_gnss_always_on(void);
 esp_err_t timekeeping_gnss_set_always_on(bool always_on);
 
+/**
+ * Ask for a new fix now: a receiver that sleeps wakes up, looks for a fix, and sleeps again
+ * when it has one. The fix shows in timekeeping_position() with a small age. A receiver that
+ * is awake already needs no asking.
+ */
+void timekeeping_gnss_wake(void);
+
 /** "absent", "searching", "fix", "asleep" or "lost". */
 const char *timekeeping_gnss_state_name(timekeeping_gnss_state_t state);
 

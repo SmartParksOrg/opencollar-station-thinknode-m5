@@ -211,7 +211,10 @@ static void gnss_task(void *arg)
             /* Asleep after a fix; "lost" stays in view while the receiver rests after a search that found nothing. */
             gnss_state(fixed ? TIMEKEEPING_GNSS_ASLEEP : TIMEKEEPING_GNSS_LOST);
             board_gnss_sleep(true);
-            /* Until its time is over, or until someone sets the receiver to stay awake. */
+            if (fixed) {
+                ulTaskNotifyTake(pdTRUE, 0); /* a fix that was asked for is this one */
+            }
+            /* Until its time is over, or until someone asks for a fix or sets the receiver to stay awake. */
             ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(GNSS_SLEEP_S * 1000));
             board_gnss_sleep(false);
             uart_flush_input(GNSS_UART);
@@ -262,6 +265,13 @@ static void gnss_start(void)
         uart_set_pin(GNSS_UART, pins.tx, pins.rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) != ESP_OK ||
         xTaskCreate(gnss_task, "gnss", GNSS_TASK_STACK, NULL, tskIDLE_PRIORITY + 1, &s_gnss_task) != pdPASS) {
         ESP_LOGW(TAG, "GNSS could not be started; the station works without it");
+    }
+}
+
+void timekeeping_gnss_wake(void)
+{
+    if (s_gnss_task != NULL) {
+        xTaskNotifyGive(s_gnss_task);
     }
 }
 

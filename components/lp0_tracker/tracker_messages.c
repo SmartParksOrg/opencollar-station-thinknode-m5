@@ -52,6 +52,16 @@ void tracker_message_position(uint32_t fix_unix_seconds, int32_t latitude_e7, in
     sys_put_le16(accuracy_m, out + 14);
 }
 
+tracker_fix_t tracker_fix_check(int64_t asked_ms, int64_t now_ms, bool has_fix, int64_t fix_age_seconds,
+                                int64_t allowed_ms)
+{
+    /* The age comes in whole seconds, rounded down: a fix of the same second counts. */
+    if (has_fix && fix_age_seconds >= 0 && fix_age_seconds * 1000 <= now_ms - asked_ms) {
+        return TRACKER_FIX_NEW;
+    }
+    return now_ms - asked_ms >= allowed_ms ? TRACKER_FIX_NONE : TRACKER_FIX_WAIT;
+}
+
 bool tracker_queue_add(tracker_queue_t *queue, uint8_t port, const uint8_t message[TRACKER_MESSAGE_BYTES],
                        uint32_t unix_seconds)
 {

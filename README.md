@@ -91,7 +91,7 @@ Its radio settings are those of the collar firmware by default (EU868, 869.15 MH
 
 ### The LP0 tracker mode
 
-The LP0 station firmware has one more mode, **LP0 tracker**: the M5 is a tracker itself (D91 to D93, D97 in `docs/decisions.md`). It makes a status message (port 4) and a position from its GNSS fix (port 13) at their intervals, as a collar does, keeps them until a station is in range, and offloads them over LP0. With two units, one is the tracker and the other the station, and no collar or RangerEdge is needed. It has not run on a device yet.
+The LP0 station firmware has one more mode, **LP0 tracker**: the M5 is a tracker itself (D91 to D93, D97 in `docs/decisions.md`). It makes a status message (port 4) at its interval, and at its position interval wakes the GNSS receiver for a new fix and makes a position from it (port 13), as a collar does. It keeps them until a station is in range, and offloads them over LP0. With two units, one is the tracker and the other the station, and no collar or RangerEdge is needed. It has not run on a device yet.
 
 Set it up on the Manage page, in the card "Tracker settings", or with `tracker set`: a device address, a network and an application session key. It needs the cluster key, reply slots and radio settings of its stations. Then choose the mode LP0 tracker. In this mode the Manage page shows the tracker: what it is doing, where it is on a small map, and its last reports with whether a station has confirmed them. What a station stores are LoRaWAN uplinks on port 29 under the tracker's address and keys; register a device with those in Protect to see them decoded.
 

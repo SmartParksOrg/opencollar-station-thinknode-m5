@@ -53,6 +53,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 
 ### Changed
 
+- The tracker's position interval is its GNSS fix interval (D98): it wakes the receiver for a new fix each time and reports only that fix. Before, positions between two fixes repeated the last one.
 - The mode is called LP0 tracker, not test tracker, in the app, the documents and the code (D97).
 
 - A short press on button B no longer changes the mode: the mode is chosen in the menu (D94). Every press lights the screen.
