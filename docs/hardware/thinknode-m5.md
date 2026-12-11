@@ -15,7 +15,7 @@ Nothing in this firmware has run on a ThinkNode M5. Work through this list in or
 3. **Flash the receive-only firmware**, with the Flash page of the station app or `idf.py -p PORT flash`. It cannot transmit.
 4. **Read the log** at 921600 baud (`idf.py -p PORT monitor`). A good start prints the lines under "What the M1 firmware checks" and "What the M2 firmware adds".
 5. **Look at the screen:** the Smart Parks logo, upright, and after a few seconds the status screen.
-6. **Press the buttons:** A refreshes the screen, B changes the mode. Note which is which.
+6. **Press the buttons:** A (">") lights the screen for 30 seconds, B ("O") changes the mode.
 7. **Talk to it:** `python3 tools/station.py PORT info`, then `time`, then `status`. The status shows the battery voltage and, outdoors after a while, a GNSS fix.
 8. **Restart it** and ask `status` again: the time must still be there, from the clock chip.
 9. **Hear a tracker:** with a tracker nearby, station lines appear in the log. `radio set lp0` shows the tracker's DISCOVER frames on the discovery channel.
@@ -120,6 +120,7 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 | Bluetooth: visible after a long press, pairing with the code, `status` answered; an LP0 offload still works while it is on | | | |
 | Buttons: which is A (GPIO21) and which is B (GPIO14); pressed reads low | B | 2026-12-11 | A is ">", B is "O"; both work |
 | Battery voltage against a multimeter (divider 2); USB power sense | | | |
+| Front light: off after start, on for 30 s after a short press on A, dimmed by the knob | B | 2026-12-11 | Yes; a second press restarts the 30 s; a press on a current screen does not refresh it |
 | Status screen readable, 20 columns by 11 rows | B | 2026-12-11 | Readable. The GNSS line is cut off: `searching 0 sats` is too long |
 | Station app, Flash: port found, bootloader entered without a button, firmware boots | B | 2026-12-11 | Yes, on Windows with Chrome. The port picker also offers the laptop's own serial port; picking that one gives "Failed to initialize" |
 | Station app, Flash: after Connect the installer opens with the picked port at step 3; also from Chrome on an Android phone with a USB cable | | | |

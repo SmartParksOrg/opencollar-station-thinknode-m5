@@ -2,8 +2,7 @@
  * Board support for the Elecrow ThinkNode M5: pins, I/O expander, power rails and
  * PCB revision detection.
  *
- * M1: what the radio needs. LEDs, backlight, GNSS, display, buttons, buzzer and battery
- * are left alone until their milestone.
+ * The LEDs and the buzzer are left alone.
  */
 
 #include "board.h"
@@ -67,6 +66,7 @@ static const board_rtc_bus_t s_rtc_bus = {
 };
 
 static i2c_master_dev_handle_t s_expander;
+static uint8_t s_expander_levels; /* what the expander's output register holds */
 static board_pcb_revision_t s_revision;
 
 static esp_err_t expander_write(uint8_t reg, uint8_t value)
@@ -110,11 +110,13 @@ static esp_err_t expander_init(void)
 
 static esp_err_t peripheral_power_on(void)
 {
-    /* The level first, then the direction, so the pin never drives low. Every other
-       pin stays an input, as after reset. */
+    /* The levels first, then the direction, so the power pin never drives low. The front
+       light's supply starts off. Every other pin stays an input, as after reset. */
     const uint8_t power = 1u << BOARD_EXPANDER_IO_PERIPH_POWER;
+    const uint8_t outputs = power | 1u << BOARD_EXPANDER_IO_BACKLIGHT;
     ESP_RETURN_ON_ERROR(expander_write(PCA9557_REG_OUTPUT, power), TAG, "expander output");
-    ESP_RETURN_ON_ERROR(expander_write(PCA9557_REG_CONFIG, (uint8_t)~power), TAG, "expander config");
+    ESP_RETURN_ON_ERROR(expander_write(PCA9557_REG_CONFIG, (uint8_t)~outputs), TAG, "expander config");
+    s_expander_levels = power;
     return ESP_OK;
 }
 
@@ -206,6 +208,15 @@ esp_err_t board_gnss_sleep(bool sleep)
     }
     /* L76K: a low level on standby lets it sleep and keeps its memory. */
     return gpio_set_level(BOARD_GNSS_PIN_STANDBY, sleep ? 0 : 1);
+}
+
+esp_err_t board_front_light(bool on)
+{
+    const uint8_t light = 1u << BOARD_EXPANDER_IO_BACKLIGHT;
+    const uint8_t levels = on ? s_expander_levels | light : s_expander_levels & (uint8_t)~light;
+    ESP_RETURN_ON_ERROR(expander_write(PCA9557_REG_OUTPUT, levels), TAG, "front light");
+    s_expander_levels = levels;
+    return ESP_OK;
 }
 
 board_pcb_revision_t board_pcb_revision(void)

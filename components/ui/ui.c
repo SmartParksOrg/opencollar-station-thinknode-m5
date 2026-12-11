@@ -36,6 +36,7 @@ static const char *TAG = "ui";
 #define DEBOUNCE_POLLS       3       /* a button counts after 60 ms */
 #define LONG_PRESS_POLLS     75      /* held for a second and a half */
 #define BLUETOOTH_MINUTES    10
+#define LIGHT_MS             30000   /* the front light stays on this long after button A */
 #define SPLASH_MS            8000    /* the logo stays this long after start */
 /* An e-paper refresh takes seconds and flashes. The screen follows changes slowly, and a
    button at once. */
@@ -197,7 +198,8 @@ static void fill_status(screen_status_t *status)
     portEXIT_CRITICAL(&s_last_lock);
 }
 
-/* True when the screen would show something else than it does. The clock alone does not count. */
+/* True when the screen would show something else than it does. The clock and the battery voltage
+   alone do not count. */
 static char gnss_shown[SCREEN_COLUMNS]; /* the GNSS words on the screen; a status only points at them */
 
 static bool differs(const screen_status_t *a, const screen_status_t *b)
@@ -225,6 +227,13 @@ static press_t button_press(gpio_num_t pin, uint8_t *count)
     return *count == LONG_PRESS_POLLS ? PRESS_LONG : PRESS_NONE;
 }
 
+static void front_light(bool on)
+{
+    if (board_front_light(on) != ESP_OK) {
+        ESP_LOGE(TAG, "the front light did not switch %s", on ? "on" : "off");
+    }
+}
+
 static void ui_task(void *arg)
 {
     static uint8_t picture[SCREEN_BYTES];
@@ -232,6 +241,7 @@ static void ui_task(void *arg)
     const uint8_t *font = font_pbm_start + strlen(FONT_PBM_HEADER);
     uint8_t held_a = 0, held_b = 0;
     int64_t last_refresh_ms = 0, last_battery_ms = -BATTERY_EVERY_MS, last_second_ms = 0;
+    int64_t light_off_ms = 0; /* when the front light goes off again; 0 while it is off */
     bool display_ok = display_init() == ESP_OK && display_show_logo() == ESP_OK;
     bool first = true;
     if (!display_ok) {
@@ -243,10 +253,15 @@ static void ui_task(void *arg)
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
         const int64_t now_ms = esp_timer_get_time() / 1000;
         bool refresh = false;
+        bool refresh_if_stale = false; /* a look at the screen: no flash when it is up to date */
         const press_t press_a = button_press(s_pins->button_a, &held_a);
         if (press_a == PRESS_SHORT) {
-            ESP_LOGI(TAG, "button A: show the status");
-            refresh = true;
+            ESP_LOGI(TAG, "button A: the light on, and the status if it is out of date");
+            if (light_off_ms == 0) {
+                front_light(true);
+            }
+            light_off_ms = now_ms + LIGHT_MS;
+            refresh_if_stale = true;
         } else if (press_a == PRESS_LONG) {
             ESP_LOGI(TAG, "button A held: Bluetooth %s", transfer_ble_is_on() ? "off" : "on");
             if (transfer_ble_is_on()) {
@@ -260,6 +275,10 @@ static void ui_task(void *arg)
             ESP_LOGI(TAG, "button B: next mode");
             next_mode();
             refresh = true;
+        }
+        if (light_off_ms != 0 && now_ms >= light_off_ms) {
+            front_light(false);
+            light_off_ms = 0;
         }
         if (now_ms - last_second_ms >= 1000) {
             last_second_ms = now_ms;
@@ -286,6 +305,9 @@ static void ui_task(void *arg)
         fill_status(&now);
         if (first && now_ms >= SPLASH_MS) {
             refresh = true; /* the logo had its time */
+        }
+        if (refresh_if_stale && (first || differs(&now, &shown))) {
+            refresh = true;
         }
         if (!first && differs(&now, &shown) && now_ms - last_refresh_ms >= REFRESH_MIN_MS) {
             refresh = true;

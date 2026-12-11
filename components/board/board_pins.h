@@ -28,7 +28,7 @@
 #define BOARD_EXPANDER_IO_LED_SUPPLY     2
 #define BOARD_EXPANDER_IO_LED_RED        3
 #define BOARD_EXPANDER_IO_PERIPH_POWER   4  /* high before radio, GNSS or display work */
-#define BOARD_EXPANDER_IO_BACKLIGHT      5
+#define BOARD_EXPANDER_IO_BACKLIGHT      5  /* the front light's supply; the knob dims it in hardware */
 #define BOARD_EXPANDER_IO_GNSS_REVISION  7  /* input: high on PCB v2.0 (AG3352) */
 
 /* E-paper GDEY0154D67 (controller SSD1681), 200 x 200, on its own SPI host. */

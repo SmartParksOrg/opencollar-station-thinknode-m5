@@ -153,10 +153,12 @@ The console is UART0 through the board's USB-UART bridge, at 921600 baud. `proto
 
 ## On the device
 
-After the Smart Parks logo the screen shows the station's status: mode, state, frames saved and heard, the last sender with its signal, battery, time, EUI and firmware version. It refreshes on a button, and otherwise at most once a minute.
+After the Smart Parks logo the screen shows the station's status: mode, state, frames saved and heard, the last sender with its signal, battery, time, EUI and firmware version. It refreshes at most once a minute, and on a button when it is out of date. The clock alone does not count, so the time shown can be a minute old.
 
-- **Button A:** show the status now. Held for a second and a half: Bluetooth on for ten minutes, or off. A host that connects must type the six-digit code the screen shows.
-- **Button B:** the next mode: LP1 monitor, LP0 listen, and LP0 station when the firmware is the station variant and has its key and place.
+- **Button A** (">"): the front light on for 30 seconds, and the status shown again when it is out of date; the knob on top sets the brightness. Held for a second and a half: Bluetooth on for ten minutes, or off. A host that connects must type the six-digit code the screen shows.
+- **Button B** ("O"): the next mode: LP1 monitor, LP0 listen, and LP0 station when the firmware is the station variant and has its key and place.
+
+The knob on top also switches the station off and on.
 
 Everything else is set over the cable, see `protocol/serial.md`.
 
