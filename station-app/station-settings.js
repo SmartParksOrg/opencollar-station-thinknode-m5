@@ -145,7 +145,7 @@ export function readSettingsFile(text) {
   return { commands, hasKey, hasPlace, station: typeof file.station === "string" ? file.station : "" };
 }
 
-// What the page offers for the test tracker's intervals, in seconds. 0 is never.
+// What the page offers for the tracker's intervals, in seconds. 0 is never.
 export const TRACKER_INTERVALS = {
   status: [0, 60, 300, 900, 3600],
   position: [0, 30, 60, 300, 900],
@@ -178,4 +178,56 @@ export function trackerCommand({ devaddr, eui, nwkskey, appskey, status_s, posit
   seconds("position_s", "The position interval", position_s, 0);
   seconds("visit_s", "The time between visits", visit_s, 30);
   return `tracker set ${parts.join(" ")}`;
+}
+
+// ---- a tracker's reports: its messages as an OpenCollar device sends them ----
+
+const bytesOf = (hex) => (String(hex).match(/../g) ?? []).map((pair) => parseInt(pair, 16));
+const u32 = (bytes, at) => (bytes[at] | (bytes[at + 1] << 8) | (bytes[at + 2] << 16) | (bytes[at + 3] << 24)) >>> 0;
+const i32 = (bytes, at) => u32(bytes, at) | 0;
+// A byte of 0 to 255 on the firmware's scale of -100 to +100.
+const scaled = (byte) => (byte * 200) / 255 - 100;
+
+/**
+ * What a report says, from its port and its 16 bytes in hex. A position of port 13 gives the
+ * time of the fix, the place in degrees and how far it may be off; a status of port 4 the
+ * battery, the temperature and the days since the start. Null for anything else.
+ */
+export function decodeReport(port, hex) {
+  const bytes = bytesOf(hex);
+  if (bytes.length !== 16 || bytes[1] !== 14) return null;
+  if (Number(port) === 13 && bytes[0] === 0x93) {
+    return { kind: "position", fixTime: u32(bytes, 2), lat: i32(bytes, 6) / 1e7, lon: i32(bytes, 10) / 1e7, accuracy: bytes[14] | (bytes[15] << 8) };
+  }
+  if (Number(port) === 4 && bytes[0] === 0xf4) {
+    return {
+      kind: "status", reset: bytes[2], errors: bytes[3], batteryMv: bytes[4] === 0 ? 0 : bytes[4] * 10 + 2500,
+      temperature: Math.round(scaled(bytes[6]) * 10) / 10, uptimeDays: bytes[7],
+    };
+  }
+  return null;
+}
+
+/** A report in a few words, for a list: its title and what it holds. */
+export function reportText(report) {
+  if (report?.kind === "position") {
+    const accuracy = report.accuracy > 0 ? ` · ±${report.accuracy} m` : "";
+    return { title: "Position", detail: `${report.lat.toFixed(5)}, ${report.lon.toFixed(5)}${accuracy}` };
+  }
+  if (report?.kind === "status") {
+    const battery = report.batteryMv > 0 ? `${(report.batteryMv / 1000).toFixed(2)} V` : "no battery reading";
+    return { title: "Status", detail: `${battery} · ${report.temperature.toFixed(1)} °C · up ${report.uptimeDays} d` };
+  }
+  return { title: "Message", detail: "not one this page reads" };
+}
+
+/**
+ * The address of a small OpenStreetMap picture with a marker at a position, a few hundred
+ * metres around it. Shown in a frame: the position goes to openstreetmap.org to draw it.
+ */
+export function mapUrl(lat, lon) {
+  const tall = 0.004;
+  const wide = tall / Math.max(0.2, Math.cos((lat * Math.PI) / 180));
+  const box = [lon - wide, lat - tall, lon + wide, lat + tall].map((value) => value.toFixed(5)).join(",");
+  return `https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${lat.toFixed(5)},${lon.toFixed(5)}`;
 }

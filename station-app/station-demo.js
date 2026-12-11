@@ -13,7 +13,7 @@ const FRAME =
   '"lp0": {"version": 6, "source_eui": "A0A1A2A3A4A5A6A7", "session": 1, "window": 1, "slot": 0}}';
 
 export class DemoStation {
-  constructor({ frames = 5, perRead = 2, lines = null, build = "lp0_station", provisioned = true, live = false, code = null } = {}) {
+  constructor({ frames = 5, perRead = 2, lines = null, build = "lp0_station", provisioned = true, live = false, code = null, tracker = false, asTracker = false } = {}) {
     // A station reached over Bluetooth wants the code on its screen first; `code` is that code.
     this.code = code;
     this.wrongCodes = 0;
@@ -44,8 +44,18 @@ export class DemoStation {
     this.mode = this.provisioned ? "lp0_station" : "lp1_monitor";
     // The collar firmware's default radio settings.
     this.radio = { region: 1, bounds: 1, listen_hz: 869150000, answer_hz: 869150000, sf: 7, bw: 250, cr: 1, power: 22 };
-    // The test tracker of the same firmware: no address and no keys until someone gives them.
+    // The tracker of the same firmware: no address and no keys until someone gives them.
     this.tracker = { devaddr: null, nwkskey: null, appskey: null, eui: "012345FFFE6789AB", status_s: 300, position_s: 60, visit_s: 60, queued: 0 };
+    // `tracker`: a station that is also set up as a tracker, with a made-up address and keys.
+    if (tracker) Object.assign(this.tracker, { devaddr: "260B1C2D", nwkskey: "000102030405060708090A0B0C0D0E0F", appskey: "F0E1D2C3B4A5968778695A4B3C2D1E0F" });
+    this.reports = [];
+    this.reportId = 0;
+    this.confirmed = 0;
+    // `asTracker`: it starts in tracker mode, with a first report waiting.
+    if (tracker && asTracker && this.provisioned) {
+      this.mode = "lp0_tracker";
+      this.report();
+    }
     this.clockOffset = null; // seconds between the station's clock and this computer's; null: not set
     // For the tests: lose this many replies, or damage the next one.
     this.loseReplies = 0;
@@ -107,6 +117,14 @@ export class DemoStation {
     if (text === "info") return [`ok eui=${EUI} fw=0.1.0-dev proto=1 build=${this.build} pcb=1.0`];
     if (text === "status") {
       let state = "listening";
+      if (this.mode === "lp0_tracker") {
+        // Six beats: wait, wait, a station is found, the link, the messages go out, and it is done.
+        state = this.live ? ["waiting", "waiting", "discovering", "linking", "sending", "finishing"][this.beat++ % 6] : "waiting";
+        if (state === "finishing") this.confirm();
+        // A new round starts with a new report, unless one waits already.
+        if (this.live && this.beat % 6 === 1 && this.tracker.queued === 0) this.report();
+        this.trackerState = state;
+      }
       if (this.live && this.mode === "lp0_station") {
         // Six beats: wait, wait, a tracker is found, the link, two beats of frames coming in.
         state = ["listening", "listening", "discovered", "linking", "receiving", "receiving"][this.beat++ % 6];
@@ -204,8 +222,8 @@ export class DemoStation {
       return [
         `ok devaddr=${t.devaddr ?? "none"} nwkskey=${t.nwkskey ?? "none"} appskey=${t.appskey ?? "none"} eui=${t.eui} ` +
           `status_s=${t.status_s} position_s=${t.position_s} visit_s=${t.visit_s} active=${active ? 1 : 0} ` +
-          `state=${active ? "waiting" : "off"} queued=${t.queued} refused=0 discovers=0 unanswered=0 complete=0 partial=0 lost=0 ` +
-          "frames_confirmed=0 messages_confirmed=0",
+          `state=${active ? (this.trackerState ?? "waiting") : "off"} queued=${t.queued} refused=0 discovers=0 unanswered=0 complete=0 partial=0 lost=0 ` +
+          `frames_confirmed=0 messages_confirmed=${this.confirmed} next_visit_s=${active && t.queued > 0 ? 20 : 0}`,
       ];
     }
     if (this.build === "lp0_station" && text.startsWith("tracker set ")) {
@@ -237,10 +255,40 @@ export class DemoStation {
     }
     if (this.build === "lp0_station" && text === "tracker send") {
       if (this.mode !== "lp0_tracker") return ["err not_active"];
-      this.tracker.queued += 1;
+      this.report();
       return ["ok"];
     }
+    if (this.build === "lp0_station" && text === "tracker reports") {
+      const newest = [...this.reports].reverse();
+      return [
+        ...newest.map((r) => `report id=${r.id} port=${r.port} time=${r.time} confirmed=${r.confirmed ? 1 : 0} message=${r.message}`),
+        `ok count=${newest.length}`,
+      ];
+    }
     return ["err unknown_command"];
+  }
+
+  /** The tracker makes a status message and a position, as `tracker send` does. Both wait for a station. */
+  report() {
+    const now = Math.floor(Date.now() / 1000);
+    const le32 = (value) => [0, 8, 16, 24].map((shift) => ((value >>> shift) & 0xff).toString(16).padStart(2, "0")).join("");
+    // Where the demo station says it is, a few metres apart each time.
+    const lat = Math.round((52.0907 + (this.reportId % 5) * 0.00004) * 1e7);
+    const lon = Math.round((5.1214 + (this.reportId % 3) * 0.00006) * 1e7);
+    const made = [
+      { port: 4, message: "F40E0000950095007F7F7F1001550000" },
+      { port: 13, message: `930E${le32(now - 3)}${le32(lat)}${le32(lon)}0400`.toUpperCase() },
+    ];
+    for (const one of made) this.reports.push({ id: ++this.reportId, time: now, confirmed: false, ...one });
+    this.reports = this.reports.slice(-20);
+    this.tracker.queued += made.length;
+  }
+
+  /** A station has taken everything that waited. */
+  confirm() {
+    for (const report of this.reports) report.confirmed = true;
+    this.confirmed += this.tracker.queued;
+    this.tracker.queued = 0;
   }
 
   /** A tracker needs the cluster key, its device address and its two keys. */

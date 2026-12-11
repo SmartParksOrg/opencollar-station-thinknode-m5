@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { bandFor, BANDS, idChoices, milliwatts, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand } from "../../station-app/station-settings.js";
+import { bandFor, BANDS, idChoices, milliwatts, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand, decodeReport, mapUrl, reportText } from "../../station-app/station-settings.js";
 
 test("every region the page offers has a band", () => {
   for (const region of [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13]) {
@@ -141,7 +141,7 @@ test("the settings of one station arrive on another", async () => {
   assert.deepEqual(got, sent);
 });
 
-// ---- the test tracker ----
+// ---- the tracker ----
 
 const TRACKER = {
   devaddr: "260b1c2d", eui: "012345FFFE6789AB", nwkskey: "000102030405060708090a0b0c0d0e0f",
@@ -177,10 +177,57 @@ test("the demo station becomes a tracker once it has its address and keys", asyn
   assert.equal((await station.ok("status")).mode, "lp0_tracker");
   await station.ok("tracker send");
   const tracker = await station.ok("tracker get");
-  assert.deepEqual([tracker.devaddr, tracker.active, tracker.queued, tracker.visit_s], ["260B1C2D", "1", "1", "60"]);
+  assert.deepEqual([tracker.devaddr, tracker.active, tracker.queued, tracker.visit_s], ["260B1C2D", "1", "2", "60"]);
   await assert.rejects(station.ok("tracker set visit_s=5"), /refused/);
   assert.equal((await station.ok("tracker stop")).mode, "lp1_monitor");
   // The receive-only firmware has no tracker.
   const passive = new Station(new DemoStation({ frames: 0, build: "receive_only" }), { timeoutMs: 20 });
   await assert.rejects(passive.ok("tracker get"), /unknown_command/);
+});
+
+test("a report is read as an OpenCollar device sends it", () => {
+  // The examples of the OpenCollar documentation.
+  const position = decodeReport(13, "930ef9636865aba50d1f8e090e031500");
+  assert.deepEqual(position, { kind: "position", fixTime: 1701340153, lat: 52.0988075, lon: 5.1251598, accuracy: 21 });
+  assert.deepEqual(reportText(position), { title: "Position", detail: "52.09881, 5.12516 · ±21 m" });
+  const status = decodeReport(4, "F40E0400A00095007F7F721444550000");
+  assert.deepEqual(status, { kind: "status", reset: 4, errors: 0, batteryMv: 4100, temperature: 16.9, uptimeDays: 0 });
+  assert.deepEqual(reportText(status), { title: "Status", detail: "4.10 V · 16.9 °C · up 0 d" });
+  // South and west are negative; no accuracy is not shown.
+  const south = decodeReport("13", "930E01000000FFFFFFFFFEFFFFFF0000");
+  assert.deepEqual([south.lat, south.lon], [-1e-7, -2e-7]);
+  assert.equal(reportText(south).detail, "-0.00000, -0.00000");
+  // What is no such message is not guessed at.
+  assert.equal(decodeReport(13, "F40E0400A00095007F7F721444550000"), null);
+  assert.equal(decodeReport(4, "F40E"), null);
+  assert.equal(reportText(null).title, "Message");
+});
+
+test("the map shows a few hundred metres around the position", () => {
+  const url = new URL(mapUrl(52.0907, 5.1214));
+  assert.equal(url.origin + url.pathname, "https://www.openstreetmap.org/export/embed.html");
+  assert.equal(url.searchParams.get("marker"), "52.09070,5.12140");
+  const [west, south, east, north] = url.searchParams.get("bbox").split(",").map(Number);
+  assert.ok(west < 5.1214 && east > 5.1214 && south < 52.0907 && north > 52.0907);
+  assert.ok(Math.abs(north - south - 0.008) < 1e-6 && east - west > north - south);
+});
+
+test("the demo tracker reports, and a station confirms what waited", async () => {
+  const fake = new DemoStation({ frames: 0, tracker: true });
+  const station = new Station(fake, { timeoutMs: 20 });
+  assert.deepEqual(await station.trackerReports(), []);
+  await station.ok("radio set tracker");
+  await station.ok("tracker send");
+  let reports = await station.trackerReports();
+  assert.deepEqual(reports.map((r) => [r.id, r.port, r.confirmed]), [[2, 13, false], [1, 4, false]]);
+  assert.equal(decodeReport(reports[0].port, reports[0].message).kind, "position");
+  assert.equal(decodeReport(reports[1].port, reports[1].message).kind, "status");
+  assert.equal((await station.ok("tracker get")).queued, "2");
+  fake.confirm();
+  reports = await station.trackerReports();
+  assert.ok(reports.every((r) => r.confirmed));
+  const tracker = await station.ok("tracker get");
+  assert.deepEqual([tracker.queued, tracker.messages_confirmed, tracker.next_visit_s], ["0", "2", "0"]);
+  // A firmware without a tracker has no reports to give.
+  assert.equal(await new Station(new DemoStation({ frames: 0, build: "receive_only" }), { timeoutMs: 20 }).trackerReports(), null);
 });
