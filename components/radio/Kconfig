@@ -7,8 +7,8 @@ menu "OpenCollar station radio"
             Off by default: the firmware then holds no transmit command and only receives.
 
             On, the firmware compiles the transmit path of the radio, the LP0 station
-            mode, which answers trackers inside the LP0 protocol, and the LP0 test tracker
-            mode, which plays a tracker to test another station and sends by itself.
+            mode, which answers trackers inside the LP0 protocol, and the LP0 tracker
+            mode, in which the device is a tracker and sends by itself.
             Nothing transmits on LP1, with or without this option.
 
             Not validated on a device yet.

@@ -1,7 +1,7 @@
 /*
- * The LP0 test tracker on the device: the protocol logic of lp0_tracker_core.c joined to the
- * radio, with messages of its own to offload. A second ThinkNode M5 in this mode stands in
- * for a collar when an LP0 station is tested.
+ * The LP0 tracker on the device: the protocol logic of lp0_tracker_core.c joined to the
+ * radio, with messages of its own to offload. A ThinkNode M5 in this mode is a tracker; with
+ * a second one as the station, an offload needs no collar and no RangerEdge.
  *
  * It makes a status message (port 4) and a position from its GNSS receiver (port 13) at
  * their intervals, keeps them as a collar keeps its flash log, and offloads them to a
@@ -16,12 +16,14 @@
 #pragma once
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #include "esp_err.h"
 #include "sdkconfig.h"
 
 #include "radio.h"
+#include "tracker_messages.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -54,7 +56,20 @@ typedef struct {
     uint32_t visits_lost;
     uint32_t frames_confirmed;
     uint32_t messages_confirmed;
+    uint32_t next_visit_seconds; /**< until it looks for a station again; 0 when it does so now or has nothing to offload */
 } lp0_tracker_counts_t;
+
+/** How many of its last messages the tracker remembers, for a host that shows them. */
+#define LP0_TRACKER_REPORTS 20
+
+/** One message the tracker made, as it would go on the air. */
+typedef struct {
+    uint32_t id;                 /**< counts up from 1 since the device started */
+    uint8_t port;
+    uint8_t message[TRACKER_MESSAGE_BYTES];
+    uint32_t unix_seconds;       /**< when it was made */
+    bool confirmed;              /**< a station has stored the frame that carried it */
+} lp0_tracker_report_t;
 
 /** Read the tracker's settings. `battery_mv` gives the battery voltage for the status message. Call after lp0_station_init(). */
 esp_err_t lp0_tracker_init(uint16_t (*battery_mv)(void));
@@ -82,6 +97,9 @@ bool lp0_tracker_active(void);
 const char *lp0_tracker_state(void);
 
 void lp0_tracker_get_counts(lp0_tracker_counts_t *counts);
+
+/** The tracker's last messages, the newest first, into `reports` of LP0_TRACKER_REPORTS. Returns how many. */
+size_t lp0_tracker_reports(lp0_tracker_report_t reports[LP0_TRACKER_REPORTS]);
 
 /** Make a status message and a position now, and look for a station at once. */
 esp_err_t lp0_tracker_send_now(void);

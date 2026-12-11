@@ -357,7 +357,7 @@ static void format_hex(char *out, const uint8_t *bytes, size_t count)
     }
 }
 
-/* The test tracker: its own address and keys, its intervals, and its mode. */
+/* The tracker: its own address and keys, its intervals, and its mode. */
 static void on_tracker(const context_t *context, const char *arguments)
 {
     lp0_tracker_settings_t settings;
@@ -380,11 +380,11 @@ static void on_tracker(const context_t *context, const char *arguments)
                 "ok devaddr=%s nwkskey=%s appskey=%s eui=%s status_s=%" PRIu32 " position_s=%" PRIu32 " visit_s=%" PRIu32
                 " active=%d state=%s queued=%" PRIu32 " refused=%" PRIu32 " discovers=%" PRIu32 " unanswered=%" PRIu32
                 " complete=%" PRIu32 " partial=%" PRIu32 " lost=%" PRIu32 " frames_confirmed=%" PRIu32
-                " messages_confirmed=%" PRIu32,
+                " messages_confirmed=%" PRIu32 " next_visit_s=%" PRIu32,
                 address, network_key, application_key, eui, settings.status_seconds, settings.position_seconds,
                 settings.visit_seconds, (int)lp0_tracker_active(), lp0_tracker_state(), counts.queued, counts.refused,
                 counts.discovers, counts.unanswered, counts.visits_complete, counts.visits_partial, counts.visits_lost,
-                counts.frames_confirmed, counts.messages_confirmed);
+                counts.frames_confirmed, counts.messages_confirmed, counts.next_visit_seconds);
     } else if (strncmp(arguments, "set ", 4) == 0) {
         /* "tracker set name=value ...": the settings named are changed, the others stay. */
         char copy[200];
@@ -431,8 +431,20 @@ static void on_tracker(const context_t *context, const char *arguments)
         respond(context, radio_set_profile(RADIO_PROFILE_LP1_MONITOR) == ESP_OK ? "ok mode=lp1_monitor" : "err radio");
     } else if (strcmp(arguments, "send") == 0) {
         respond(context, lp0_tracker_send_now() == ESP_OK ? "ok" : "err not_active");
+    } else if (strcmp(arguments, "reports") == 0) {
+        /* The tracker's last messages as it would send them, the newest first. */
+        static lp0_tracker_report_t reports[LP0_TRACKER_REPORTS];
+        const size_t count = lp0_tracker_reports(reports);
+        for (size_t i = 0; i < count; i++) {
+            char message[2 * TRACKER_MESSAGE_BYTES + 1];
+            format_hex(message, reports[i].message, TRACKER_MESSAGE_BYTES);
+            respond(context, "report id=%" PRIu32 " port=%u time=%" PRIu32 " confirmed=%d message=%s", reports[i].id,
+                    (unsigned)reports[i].port, reports[i].unix_seconds, (int)reports[i].confirmed, message);
+        }
+        respond(context, "ok count=%u", (unsigned)count);
     } else {
-        respond(context, "err usage tracker get | tracker set name=value ... | tracker start | tracker stop | tracker send");
+        respond(context, "err usage tracker get | tracker set name=value ... | tracker start | tracker stop | tracker send | "
+                         "tracker reports");
     }
 }
 #endif

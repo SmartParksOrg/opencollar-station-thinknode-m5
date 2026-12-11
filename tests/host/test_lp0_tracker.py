@@ -1,4 +1,4 @@
-"""The LP0 test tracker, built for the host.
+"""The LP0 tracker, built for the host.
 
 `components/lp0_tracker/tests/test_lp0_tracker.c` runs whole visits between the tracker logic
 and the station logic of this repository: discovery, the channel switch, DATA windows with

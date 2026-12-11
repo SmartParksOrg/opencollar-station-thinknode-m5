@@ -1,5 +1,5 @@
 /*
- * Host tests of the test tracker's messages, records and LoRaWAN frames. The message
+ * Host tests of the tracker's messages, records and LoRaWAN frames. The message
  * examples are those of the OpenCollar documentation; keys and addresses are made up.
  */
 

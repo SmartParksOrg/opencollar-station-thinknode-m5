@@ -1,5 +1,5 @@
 /*
- * The LP0 test tracker on the device, see lp0_tracker.h. Not run on a device yet.
+ * The LP0 tracker on the device, see lp0_tracker.h. Not run on a device yet.
  */
 
 #include "lp0_tracker.h"
@@ -65,6 +65,10 @@ static int64_t s_next_position_ms;
 static int64_t s_next_visit_ms;
 static uint8_t s_window_records[LP0_CODEC_WINDOW_MAX]; /* how many records each frame of the window holds */
 static uint32_t s_messages_confirmed;
+/* The last messages made, the oldest first, for a host that shows them. */
+static lp0_tracker_report_t s_reports[LP0_TRACKER_REPORTS];
+static size_t s_report_count;
+static uint32_t s_report_id;
 
 static int64_t now_ms(void)
 {
@@ -72,6 +76,36 @@ static int64_t now_ms(void)
 }
 
 /* ---- the messages ---- */
+
+/* Keep a message for the tracker's stations, and remember it for a host. */
+static void queue_message(uint8_t port, const uint8_t message[TRACKER_MESSAGE_BYTES], const char *what)
+{
+    const uint32_t now = (uint32_t)timekeeping_now(NULL);
+    if (!tracker_queue_add(&s_queue, port, message, now)) {
+        ESP_LOGW(TAG, "the message queue is full: a %s is dropped", what);
+        return;
+    }
+    if (s_report_count == LP0_TRACKER_REPORTS) {
+        memmove(&s_reports[0], &s_reports[1], (LP0_TRACKER_REPORTS - 1) * sizeof(s_reports[0]));
+        s_report_count--;
+    }
+    lp0_tracker_report_t *report = &s_reports[s_report_count++];
+    *report = (lp0_tracker_report_t){.id = ++s_report_id, .port = port, .unix_seconds = now};
+    memcpy(report->message, message, TRACKER_MESSAGE_BYTES);
+}
+
+/* A station has the record: say so on the message a host may still show. */
+static void mark_confirmed(const tracker_record_t *record)
+{
+    for (size_t i = 0; i < s_report_count; i++) {
+        lp0_tracker_report_t *report = &s_reports[i];
+        if (!report->confirmed && report->port == record->port && report->unix_seconds == record->unix_seconds &&
+            memcmp(report->message, record->message, TRACKER_MESSAGE_BYTES) == 0) {
+            report->confirmed = true;
+            return;
+        }
+    }
+}
 
 /* Why the chip last started, in the bits a collar uses for it. */
 static uint8_t reset_bits(void)
@@ -115,9 +149,7 @@ static void queue_status(void)
     };
     uint8_t message[TRACKER_MESSAGE_BYTES];
     tracker_message_status(&status, message);
-    if (!tracker_queue_add(&s_queue, TRACKER_PORT_STATUS, message, (uint32_t)timekeeping_now(NULL))) {
-        ESP_LOGW(TAG, "the message queue is full: a status message is dropped");
-    }
+    queue_message(TRACKER_PORT_STATUS, message, "status message");
 }
 
 /* The last GNSS fix as a position message. Nothing without a fix, or with one that is too old. */
@@ -133,9 +165,7 @@ static void queue_position(void)
     const int64_t now = timekeeping_now(NULL);
     uint8_t message[TRACKER_MESSAGE_BYTES];
     tracker_message_position((uint32_t)(now - age), latitude, longitude, gnss.accuracy_m, message);
-    if (!tracker_queue_add(&s_queue, TRACKER_PORT_POSITION, message, (uint32_t)now)) {
-        ESP_LOGW(TAG, "the message queue is full: a position is dropped");
-    }
+    queue_message(TRACKER_PORT_POSITION, message, "position");
 }
 
 /* ---- what the protocol logic needs from the device ---- */
@@ -231,6 +261,9 @@ static void port_settled(void *context, uint8_t slots, uint8_t saved)
     for (uint8_t slot = slots; slot-- > 0;) {
         first -= s_window_records[slot];
         if (saved & (1u << slot)) {
+            for (size_t i = 0; i < s_window_records[slot]; i++) {
+                mark_confirmed(&s_queue.records[first + i]);
+            }
             tracker_queue_remove(&s_queue, first, s_window_records[slot]);
             s_messages_confirmed += s_window_records[slot];
         }
@@ -293,7 +326,7 @@ esp_err_t lp0_tracker_init(uint16_t (*battery_mv)(void))
         ESP_LOGW(TAG, "no temperature sensor; status messages say 0 degrees");
         s_temperature = NULL;
     }
-    ESP_LOGI(TAG, "test tracker: address and keys %s, status every %lu s, position every %lu s, a visit every %lu s",
+    ESP_LOGI(TAG, "tracker: address and keys %s, status every %lu s, position every %lu s, a visit every %lu s",
              has_keys() ? "set" : "NOT set", (unsigned long)s_settings.status_seconds,
              (unsigned long)s_settings.position_seconds, (unsigned long)s_settings.visit_seconds);
     return ESP_OK;
@@ -442,7 +475,22 @@ void lp0_tracker_get_counts(lp0_tracker_counts_t *counts)
         .frames_confirmed = s_tracker.counters.frames_confirmed,
         .messages_confirmed = s_messages_confirmed,
     };
+    const int64_t wait_ms = s_next_visit_ms - now_ms();
+    if (s_active && s_tracker.phase == LP0_TRACKER_IDLE && s_queue.count > 0 && wait_ms > 0) {
+        counts->next_visit_seconds = (uint32_t)((wait_ms + 999) / 1000);
+    }
     xSemaphoreGive(s_lock);
+}
+
+size_t lp0_tracker_reports(lp0_tracker_report_t reports[LP0_TRACKER_REPORTS])
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    const size_t count = s_report_count;
+    for (size_t i = 0; i < count; i++) {
+        reports[i] = s_reports[count - 1 - i];
+    }
+    xSemaphoreGive(s_lock);
+    return count;
 }
 
 esp_err_t lp0_tracker_send_now(void)

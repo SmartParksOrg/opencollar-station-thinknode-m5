@@ -1,5 +1,5 @@
 /*
- * The LP0 test tracker, see lp0_tracker_core.h. Plain C.
+ * The LP0 tracker, see lp0_tracker_core.h. Plain C.
  */
 
 #include "lp0_tracker_core.h"

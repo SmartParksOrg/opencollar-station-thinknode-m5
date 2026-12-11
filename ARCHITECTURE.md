@@ -45,7 +45,7 @@ The station EUI is derived from the ESP32-S3 base MAC: `FF FE` is inserted in th
 | `components/frame_log` | Received frames kept in the `frames` partition until a host has taken them: an append-only log of checksummed records. The log itself is plain C and runs in the host tests on a simulated flash, power cuts included | Built; filled by the LP0 station (M4). Not run on a device yet |
 | `components/heard` | Who the station heard since it started: the last 16 senders, each with its frame count, the time of its last frame and that frame's signal. Kept in memory only; the frame log is the record that lasts. The list itself is plain C and runs in the host tests |
 | `components/lp0_station` | What a station does in an LP0 visit: OFFER in its slot, ACCEPT with its channel, the switch, LINK_READY, DATA windows with reassembly, storage, receipts, FINISH. Plain C behind a small port; tested on the host against a simulated tracker | Logic built and tested on the host. Joined to the radio, the frame log and the settings in the LP0 station variant; that part has not run on a device |
-| `components/lp0_tracker` | The LP0 test tracker, a mode of the LP0 station variant for testing another station (D91): what a tracker does in a visit, from DISCOVER to FINISH, and the messages it offloads, a status (port 4) and a GNSS position (port 13) packed as a collar packs its flash log into LoRaWAN uplinks on port 29. Plain C behind a small port; tested on the host through whole visits against the station logic | Logic built and tested on the host. Not run on a device |
+| `components/lp0_tracker` | The LP0 tracker, a mode of the LP0 station variant (D91, D97): what a tracker does in a visit, from DISCOVER to FINISH, and the messages it offloads, a status (port 4) and a GNSS position (port 13) packed as a collar packs its flash log into LoRaWAN uplinks on port 29. Plain C behind a small port; tested on the host through whole visits against the station logic | Logic built and tested on the host. Not run on a device |
 | `components/capture` | A frame and its metadata to a station line; the station EUI. The line writer is plain C and also runs in the host tests | M2 |
 | `components/control` | The station's commands: a line in, reply lines out, for any transport. The line format with its checksum is plain C and runs in the host tests | Built; USB serial uses it |
 | `components/timekeeping` | What time it is and where the station has it from: a host, the PCF8563 clock chip, GNSS. Also the station's position. Decoding the chip's registers and the GNSS sentences is plain C and runs in the host tests | Not run on a device yet |
@@ -71,7 +71,7 @@ There are four tasks: `radio` (highest priority), `frames` (takes the radio's ev
 
 The radio component has one option, `CONFIG_STATION_RADIO_TX_ENABLE`, off by default. Off, the firmware has no transmit code: the radio's command set holds no SetTx, no power amplifier setting and no write to the data buffer (D23). This is the published firmware.
 
-On, the radio driver gets those commands behind one function, `radio_transmit()`, and its two callers are built: `components/lp0_station/lp0_station.c`, and `components/lp0_tracker/lp0_tracker.c` for the test tracker mode (D91). The station answers and never starts; the test tracker sends a DISCOVER by itself at its visit interval while it has messages. It sends a frame at a given time on the clock of the radio's own events, because a tracker counts its slots from the end of its own frame (D41). CI builds both variants and checks the option in each. The LP1 monitor has no transmit path in either.
+On, the radio driver gets those commands behind one function, `radio_transmit()`, and its two callers are built: `components/lp0_station/lp0_station.c`, and `components/lp0_tracker/lp0_tracker.c` for the tracker mode (D91). The station answers and never starts; the tracker sends a DISCOVER by itself at its visit interval while it has messages. It sends a frame at a given time on the clock of the radio's own events, because a tracker counts its slots from the end of its own frame (D41). CI builds both variants and checks the option in each. The LP1 monitor has no transmit path in either.
 
 ## Partition table
 
@@ -109,6 +109,6 @@ A web app of two static pages, hosted on GitHub Pages and not on the station.
 
 ## Deliberately not on the station
 
-- **Device keys and LP1 session keys.** They stay on the server. A lost station gives away no tracker. The one exception is a device set up as a test tracker, which holds the address and session keys its user gave it (D92).
+- **Device keys and LP1 session keys.** They stay on the server. A lost station gives away no tracker. The one exception is a device set up as a tracker, which holds the address and session keys its user gave it (D92).
 - **Decoding.** The station never interprets a payload. Protect decodes, so a new firmware message needs no station update.
 - **A web app or a WiFi access point.** Not in the first release. The transports are USB serial and Bluetooth LE.

@@ -1,8 +1,8 @@
 /*
- * The LP0 test tracker: what a tracker does from its DISCOVER to the station's FINISH_ACK.
+ * The LP0 tracker: what a tracker does from its DISCOVER to the station's FINISH_ACK.
  *
- * It exists to test an LP0 station without a collar or a RangerEdge: a second ThinkNode M5
- * plays the tracker. This is this repository's own logic, written after the tracker mode
+ * With it a ThinkNode M5 is a tracker itself, and an LP0 station can be tried without a
+ * collar or a RangerEdge. This is this repository's own logic, written after the tracker mode
  * of the collar firmware (smartparks-opencollar-edge-fw at 891dc4a, app/src/lp0/lp0.c), so
  * that a station sees what a tracker would send. Wire formats, keys and timing come from
  * third_party/lp0_core, which is the firmware's own code.

@@ -46,11 +46,14 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - The blue LED blinks three times at start, blinks for every received frame, flashes every two seconds while Bluetooth waits for a host, and is steady while a host is connected (D89).
 - The red LED flashes every five seconds when the station runs on a low battery (D90). Not yet tried on a device.
 - The hardware facts of the ThinkNode M5 verified on unit B: chip, flash, 8 MB PSRAM, eFuses, backup and restore, expander, radio, display, clock chip, GNSS, buttons, knob and battery.
-- An LP0 test tracker, a fourth mode of the LP0 station firmware (D91 to D93): a second M5 plays a tracker, to test a station without a collar or a RangerEdge. It makes a status message (port 4) and a position from its GNSS fix (port 13), keeps them as flash log records and offloads them as LoRaWAN uplinks on port 29 under a device address and session keys of its own, set with `tracker set` or the new card on the Manage page. In this mode the device sends a DISCOVER by itself. The protocol logic is tested on the host through whole visits against the station logic. Not run on a device.
+- An LP0 tracker, a fourth mode of the LP0 station firmware (D91 to D93, D97): the M5 is a tracker itself, so a station can also be tried with a second M5, without a collar or a RangerEdge. It makes a status message (port 4) and a position from its GNSS fix (port 13), keeps them as flash log records and offloads them as LoRaWAN uplinks on port 29 under a device address and session keys of its own, set with `tracker set` or the new card on the Manage page. In this mode the device sends a DISCOVER by itself. The protocol logic is tested on the host through whole visits against the station logic. Not run on a device.
 - A menu on the device (D94): button B held opens it, button A goes to the next line, button B chooses. It holds actions (for a tracker "send now"), a GNSS screen, and settings: the mode with a Cancel line, Bluetooth, GNSS always on or saving, and the LP0 transmit power. Not run on a device.
 - GNSS can be set to stay awake (D95); by default it still sleeps half an hour after a fix.
+- In tracker mode the Manage page shows a tracker (D97): what it is doing, its position on a small OpenStreetMap picture, and its last reports, decoded and marked as waiting or confirmed. `tracker reports` gives the last 20 messages. The demo starts as a tracker with `manage.html?demo=tracker`.
 
 ### Changed
+
+- The mode is called LP0 tracker, not test tracker, in the app, the documents and the code (D97).
 
 - A short press on button B no longer changes the mode: the mode is chosen in the menu (D94). Every press lights the screen.
 - The Bluetooth code has four digits and is shown large on the screen (D96); it had six small ones.

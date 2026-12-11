@@ -7,7 +7,7 @@
  *
  * The default firmware only receives. A firmware built with CONFIG_STATION_RADIO_TX_ENABLE
  * is also an LP0 station: it answers trackers and takes their offload. The same firmware can
- * play the tracker, to test another station.
+ * be a tracker instead.
  */
 
 #include <string.h>
@@ -81,7 +81,7 @@ static void frame_task(void *arg)
         const bool received = radio_receive(&frame, pdMS_TO_TICKS(50)) == ESP_OK;
 #if CONFIG_STATION_RADIO_TX_ENABLE
         if (lp0_tracker_active()) {
-            /* The test tracker takes every event, and makes its own messages on its clock. */
+            /* The tracker takes every event, and makes its own messages on its clock. */
             if (received) {
                 if (frame.event == RADIO_EVENT_FRAME) {
                     ui_note_frame(sender_address(&frame), frame.rssi_dbm, frame.snr_db);
@@ -184,7 +184,7 @@ void app_main(void)
     ESP_ERROR_CHECK(lp0_station_init(on_stored));
     ESP_ERROR_CHECK(lp0_tracker_init(ui_battery_mv));
     if (lp0_tracker_wanted() && lp0_tracker_provisioned()) {
-        /* A device that was a test tracker when it stopped is one again. */
+        /* A device that was a tracker when it stopped is one again. */
         ESP_ERROR_CHECK(lp0_tracker_begin());
     } else if (lp0_station_provisioned()) {
         /* The station's first purpose: once it has its key and its place, it is a station. */
