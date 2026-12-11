@@ -68,6 +68,12 @@
     .row { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: flex-end; }
     .row + .row, .row + .progress, .field + .row, dl + .row { margin-top: 0.9rem; }
     .hint { margin: 0.6rem 0 0; font-size: 0.9rem; color: var(--muted-foreground); }
+    /* Before a device is connected the choices stand in the middle of their card, two to a row
+       and each button as wide as its neighbour. */
+    .choices header { justify-content: center; }
+    .choices .row { display: grid; grid-template-columns: repeat(2, minmax(0, 13rem)); justify-content: center; }
+    .choices .row > button { justify-content: center; }
+    .choices .hint { text-align: center; }
     hr.split { height: 1px; margin: 1.1rem 0; border: 0; background: var(--border); }
 
     /* One shape for every control: the same height, the same corners, an icon and a word. */
@@ -303,7 +309,7 @@
     <div class="message" id="message" role="status" hidden></div>
 
     <div id="disconnected">
-      <section class="card" id="connect-card">
+      <section class="card choices" id="connect-card">
         <header><h2>Connect</h2></header>
         <div class="row">
           <button id="connect-usb" class="connect"><svg class="icon" aria-hidden="true"><use href="#i-usb"/></svg>USB</button>
@@ -327,11 +333,13 @@
         <p class="hint">After three wrong codes the station switches Bluetooth off.</p>
       </section>
 
-      <section class="card">
+      <section class="card choices">
         <header><h2>Demo</h2></header>
         <div class="row">
-          <button id="connect-demo" class="demo"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Demo station</button>
+          <button id="connect-demo" class="demo"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>As a station</button>
+          <button id="connect-demo-tracker" class="demo"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>As a tracker</button>
         </div>
+        <p class="hint">A made-up device, to try this page without an M5. It starts as an LP0 station or as an LP0 tracker, and can change its mode like a real one.</p>
       </section>
     </div>
 
@@ -656,6 +664,7 @@
       const accuracy = Number(values.accuracy_m) > 0 ? `, ±${values.accuracy_m} m` : "";
       shown.gnss = {
         absent: "no receiver heard",
+        off: "switched off on the station",
         searching: `searching, ${values.sats} sat, ${span(Number(values.gnss_age))}`,
         fix: `fix, ${values.sats} sat${accuracy}`,
         asleep: `asleep, last fix ${span(Number(values.fix_age))} ago`,
@@ -889,7 +898,7 @@
       pairs($("tracker-gnss"), {
         "Position": hasPosition ? `${Number(status.lat).toFixed(5)}, ${Number(status.lon).toFixed(5)}` : "not known",
         "Fix": hasPosition ? `${span(Number(status.fix_age))} ago` : "none yet",
-        "GNSS": { absent: "no receiver heard", searching: "searching", fix: "fix", asleep: "asleep after a fix", lost: "no fix found" }[status.gnss] ?? status.gnss,
+        "GNSS": { absent: "no receiver heard", off: "switched off on the tracker", searching: "searching", fix: "fix", asleep: "asleep after a fix", lost: "no fix found" }[status.gnss] ?? status.gnss,
         "Satellites": status.sats,
         "Accuracy": accuracy,
       });
@@ -1011,14 +1020,16 @@
       }, FOLLOW_MS);
     };
 
-    // The demo station is made of JavaScript: it lets the page be tried without a device.
-    // The button connects to it, and so does manage.html?demo=1; manage.html?demo=tracker starts it as a tracker.
-    const connectDemo = guard(async () => {
+    // The demo device is made of JavaScript: it lets the page be tried without an M5, as a station
+    // or as a tracker. The buttons connect to it, and so do manage.html?demo=1 and manage.html?demo=tracker.
+    const connectDemo = (asTracker) => guard(async () => {
       const { DemoStation } = await import("./station-demo.js");
-      await connected(new DemoStation({ live: true, tracker: true, asTracker: new URLSearchParams(location.search).get("demo") === "tracker" }), "Demo");
+      await connected(new DemoStation({ live: true, tracker: true, asTracker }), "Demo");
     });
-    $("connect-demo").addEventListener("click", connectDemo);
-    if (new URLSearchParams(location.search).has("demo")) await connectDemo();
+    $("connect-demo").addEventListener("click", connectDemo(false));
+    $("connect-demo-tracker").addEventListener("click", connectDemo(true));
+    const demo = new URLSearchParams(location.search).get("demo");
+    if (demo !== null) await connectDemo(demo === "tracker")();
 
     $("connect-usb").disabled = !serialSupported();
     $("connect-ble").disabled = !bluetoothSupported();

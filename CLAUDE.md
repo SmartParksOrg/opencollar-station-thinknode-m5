@@ -31,7 +31,7 @@ Out of scope until told otherwise: LP0 discovery replies and sessions on the air
 - Never take `AES-128_V10.c` or `Encrypt_V20.c` from the firmware's `lorawan_tools`: they are Ideetron's, under LGPL-3.0. Use the mbedTLS of ESP-IDF.
 - Never copy the firmware's `settings.json` defaults for keys or addresses, and never commit keys, real device addresses, EUIs of deployed devices, or captured field data. Test data is synthetic.
 - Never touch production systems. The Protect dev server is read-only for you.
-- Transmit is guarded by `CONFIG_STATION_RADIO_TX_ENABLE`, which is off by default and stays off in `sdkconfig.defaults`. The station app offers the receive-only firmware as its default and the LP0 station as an experimental choice (D57). All transmit code sits inside that guard and is reached only through `radio_transmit()`, called only by the LP0 station and by the LP0 tracker of the same firmware (D91). Never transmit on LP1 (D41).
+- Transmit is guarded by `CONFIG_STATION_RADIO_TX_ENABLE`, which is off by default and stays off in `sdkconfig.defaults`. The station app offers one firmware, the latest build of the LP0 variant (D103); the receive-only build stays in CI and is flashed by cable. All transmit code sits inside that guard and is reached only through `radio_transmit()`, called only by the LP0 station and by the LP0 tracker of the same firmware (D91). Never transmit on LP1 (D41).
 - All code, comments, docs and issues in English.
 - Record every design decision in `docs/decisions.md` with date and reason.
 - The two devices: unit A stays on original firmware until the backup and restore procedure is proven on unit B.
@@ -69,7 +69,7 @@ python3 -m unittest discover -s tests/host -v
 node --test tests/web/*.test.mjs
 
 # The station app, served on localhost for Chrome or Edge
-python3 tools/build_station_app.py build station-app-site
+python3 tools/build_station_app.py build-lp0 station-app-site
 python3 -m http.server 8000 --bind 127.0.0.1 --directory station-app-site
 
 # Flash and monitor, unit B only until the restore is proven
