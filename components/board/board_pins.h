@@ -49,6 +49,8 @@
 #define BOARD_GNSS_PIN_UART_B     20
 #define BOARD_GNSS_PIN_CORE_EN    10  /* PCB v2.0: high for the 0.8 V core rail */
 #define BOARD_GNSS_PIN_RESET      13  /* v1.0: low resets; v2.0: high resets */
+#define BOARD_GNSS_PIN_SWITCH_V1  10  /* the GPS switch on the side of the case, as an input */
+#define BOARD_GNSS_PIN_SWITCH_V2  18
 #define BOARD_GNSS_PIN_STANDBY    11  /* v1.0: high keeps the receiver awake; v2.0: an interrupt, left alone */
 #define BOARD_BUTTON_PIN_1        21
 #define BOARD_BUTTON_PIN_2        14

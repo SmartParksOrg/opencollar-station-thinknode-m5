@@ -24,6 +24,7 @@ typedef enum {
     MENU_GNSS,     /**< the GNSS screen: no list */
     MENU_SETTINGS,
     MENU_MODE,     /**< a setting with a page of its own, under Settings */
+    MENU_ABOUT,    /**< whose station this is and which firmware it runs: no list */
 } menu_page_t;
 
 typedef enum {
@@ -80,10 +81,10 @@ void menu_open(menu_t *menu);
 /** Back to the status screen. */
 void menu_close(menu_t *menu);
 
-/** The page's title, and its lines into `lines`. Returns the number of lines, 0 for the GNSS screen. */
+/** The page's title, and its lines into `lines`. Returns the number of lines, 0 for the GNSS and About screens. */
 int menu_lines(const menu_t *menu, const menu_context_t *context, const char **title, menu_line_t lines[MENU_ITEMS_MAX]);
 
-/** Button A: the next line, and after the last one the first. On the GNSS screen: draw it again. */
+/** Button A: the next line, and after the last one the first. On the GNSS screen: draw it again. On the About screen: nothing. */
 menu_action_t menu_next(menu_t *menu, const menu_context_t *context);
 
 /** Button B: choose the line under the cursor. */

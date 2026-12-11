@@ -1,8 +1,8 @@
 /*
  * E-paper display: GDEY0154D67, 1.54 inch, 200 x 200, controller SSD1681.
  *
- * Written from the SSD1681 datasheet. Not yet run on a device: the orientation of the
- * image and the refresh are to be checked on the first unit (docs/hardware/thinknode-m5.md).
+ * Written from the SSD1681 datasheet. The full refresh and the fast update run on unit B
+ * (docs/hardware/thinknode-m5.md).
  */
 
 #include "display.h"
@@ -51,8 +51,22 @@ extern const uint8_t logo_pbm_start[] asm("_binary_logo_200x200_pbm_start");
 extern const uint8_t logo_pbm_end[] asm("_binary_logo_200x200_pbm_end");
 static const char LOGO_PBM_HEADER[] = "P4\n200 200\n";
 
+/* Display Update Control 2 (datasheet, command 0x22): clock and analog on, load temperature and
+   waveform, display, all off again. Mode 1 is the full waveform, which flashes the whole panel
+   to black and white first. Mode 2 is the fast one, which only moves the pixels that change. */
+#define UPDATE_FULL  0xF7
+#define UPDATE_FAST  0xFF
+/* Border Waveform Control: follow the white waveform in a full refresh, and leave the border
+   alone in a fast one, so the edge of the panel does not flash. */
+#define BORDER_FULL  0x05
+#define BORDER_FAST  0x80
+
 static const board_display_bus_t *s_bus;
 static spi_device_handle_t s_spi;
+/* What the panel shows, for the fast update: the controller moves a pixel from what its
+   second memory holds to what its first holds. */
+static uint8_t s_shown[DISPLAY_FRAME_BYTES];
+static bool s_has_shown;
 
 /* BUSY is high while the controller works. */
 static esp_err_t wait_while_busy(void)
@@ -124,7 +138,7 @@ static esp_err_t panel_start(void)
                                 (const uint8_t[]){0x00, 0x00, (DISPLAY_HEIGHT - 1) & 0xFF, (DISPLAY_HEIGHT - 1) >> 8},
                                 4),
                         TAG, "RAM Y range");
-    ESP_RETURN_ON_ERROR(command(SSD1681_BORDER_WAVEFORM, (const uint8_t[]){0x05}, 1), TAG, "border");
+    ESP_RETURN_ON_ERROR(command(SSD1681_BORDER_WAVEFORM, (const uint8_t[]){BORDER_FULL}, 1), TAG, "border");
     /* The controller's own temperature sensor picks the waveform. */
     ESP_RETURN_ON_ERROR(command(SSD1681_TEMPERATURE_SENSOR, (const uint8_t[]){0x80}, 1), TAG, "temperature sensor");
     return ESP_OK;
@@ -164,17 +178,25 @@ esp_err_t display_init(void)
     return ESP_OK;
 }
 
-esp_err_t display_show(const uint8_t *picture)
+esp_err_t display_show(const uint8_t *picture, display_update_t update)
 {
     ESP_RETURN_ON_FALSE(s_spi != NULL && picture != NULL, ESP_ERR_INVALID_STATE, TAG, "display_init() comes first");
+    /* A fast update needs to know what is on the panel. */
+    const bool fast = update == DISPLAY_UPDATE_FAST && s_has_shown;
     ESP_RETURN_ON_ERROR(panel_start(), TAG, "panel start");
-    /* Both RAMs get the image, so a later partial refresh starts from what is shown. */
     ESP_RETURN_ON_ERROR(write_frame(SSD1681_WRITE_RAM_BW, picture), TAG, "image");
-    ESP_RETURN_ON_ERROR(write_frame(SSD1681_WRITE_RAM_RED, picture), TAG, "previous image");
-    /* Full refresh: clock and analog on, load temperature and waveform, display, all off. */
-    ESP_RETURN_ON_ERROR(command(SSD1681_DISPLAY_UPDATE_2, (const uint8_t[]){0xF7}, 1), TAG, "update mode");
+    /* The second memory holds what the panel shows now: the same image for a full refresh, the
+       one before for a fast update. */
+    ESP_RETURN_ON_ERROR(write_frame(SSD1681_WRITE_RAM_RED, fast ? s_shown : picture), TAG, "previous image");
+    if (fast) {
+        ESP_RETURN_ON_ERROR(command(SSD1681_BORDER_WAVEFORM, (const uint8_t[]){BORDER_FAST}, 1), TAG, "border");
+    }
+    ESP_RETURN_ON_ERROR(command(SSD1681_DISPLAY_UPDATE_2, (const uint8_t[]){fast ? UPDATE_FAST : UPDATE_FULL}, 1), TAG,
+                        "update mode");
     ESP_RETURN_ON_ERROR(command(SSD1681_MASTER_ACTIVATION, NULL, 0), TAG, "refresh");
     ESP_RETURN_ON_ERROR(wait_while_busy(), TAG, "refresh");
+    memcpy(s_shown, picture, sizeof(s_shown));
+    s_has_shown = true;
     /* The image stays without power. A hardware reset wakes the panel again. */
     ESP_RETURN_ON_ERROR(command(SSD1681_DEEP_SLEEP_MODE, (const uint8_t[]){0x01}, 1), TAG, "deep sleep");
     return ESP_OK;
@@ -186,7 +208,7 @@ esp_err_t display_show_logo(void)
     ESP_RETURN_ON_FALSE((size_t)(logo_pbm_end - logo_pbm_start) == header + DISPLAY_FRAME_BYTES &&
                             memcmp(logo_pbm_start, LOGO_PBM_HEADER, header) == 0,
                         ESP_ERR_INVALID_SIZE, TAG, "the embedded logo is not a 200 x 200 binary PBM");
-    ESP_RETURN_ON_ERROR(display_show(logo_pbm_start + header), TAG, "logo");
+    ESP_RETURN_ON_ERROR(display_show(logo_pbm_start + header, DISPLAY_UPDATE_FULL), TAG, "logo");
     ESP_LOGI(TAG, "the Smart Parks logo is on the display");
     return ESP_OK;
 }

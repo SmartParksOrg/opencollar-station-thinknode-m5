@@ -201,7 +201,18 @@ esp_err_t board_gnss_power_on(board_gnss_uart_t *uart)
         ESP_RETURN_ON_ERROR(gpio_set_level(BOARD_GNSS_PIN_STANDBY, 1), TAG, "GNSS awake");
         ESP_RETURN_ON_ERROR(gpio_set_level(BOARD_GNSS_PIN_RESET, 1), TAG, "GNSS out of reset");
     }
+    /* The GPS switch does not take the receiver's power away: it is a signal to read. */
+    const gpio_config_t slide_switch = {
+        .pin_bit_mask = 1ULL << (v2 ? BOARD_GNSS_PIN_SWITCH_V2 : BOARD_GNSS_PIN_SWITCH_V1),
+        .mode = GPIO_MODE_INPUT,
+    };
+    ESP_RETURN_ON_ERROR(gpio_config(&slide_switch), TAG, "GPS switch");
     return ESP_OK;
+}
+
+bool board_gnss_switch_on(void)
+{
+    return gpio_get_level(s_revision == BOARD_PCB_V2_0 ? BOARD_GNSS_PIN_SWITCH_V2 : BOARD_GNSS_PIN_SWITCH_V1) != 0;
 }
 
 esp_err_t board_gnss_sleep(bool sleep)

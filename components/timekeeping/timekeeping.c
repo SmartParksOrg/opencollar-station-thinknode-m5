@@ -31,6 +31,7 @@ static const char *TAG = "time";
 #define GNSS_SLEEP_S          1800   /* after a fix the receiver sleeps this long */
 #define GNSS_SEARCH_S         300    /* and then looks for a new fix for at most this long */
 #define GNSS_FIX_GONE_S       30     /* a receiver that stays awake has lost its fix after this long without one */
+#define GNSS_SILENT_S         15     /* a receiver that says nothing for this long is switched off, or gone */
 /* Whether the receiver stays awake is kept in the default settings partition. */
 #define NVS_NAMESPACE         "gnss"
 #define NVS_ALWAYS_ON         "always_on"
@@ -46,6 +47,14 @@ static struct {
 
 static atomic_bool s_always_on;      /* the receiver does not sleep after a fix */
 static TaskHandle_t s_gnss_task;
+
+static timekeeping_gnss_state_t timekeeping_gnss_state(void)
+{
+    portENTER_CRITICAL(&s_lock);
+    const timekeeping_gnss_state_t state = s_gnss.state;
+    portEXIT_CRITICAL(&s_lock);
+    return state;
+}
 
 static void gnss_state(timekeeping_gnss_state_t state)
 {
@@ -155,6 +164,31 @@ static bool gnss_read_line(char *line, TickType_t wait)
     return false;
 }
 
+/*
+ * The GPS switch on the case. While it is off the receiver sleeps and the task waits here.
+ * Returns true when the switch was off: the receiver has just been woken and starts afresh.
+ */
+static bool gnss_wait_while_switched_off(void)
+{
+    if (board_gnss_switch_on()) {
+        return false;
+    }
+    ESP_LOGI(TAG, "the GPS switch is off: the GNSS receiver sleeps");
+    gnss_state(TIMEKEEPING_GNSS_OFF);
+    portENTER_CRITICAL(&s_lock);
+    s_gnss.satellites = 0;
+    s_gnss.hdop_tenths = 0;
+    portEXIT_CRITICAL(&s_lock);
+    board_gnss_sleep(true);
+    while (!board_gnss_switch_on()) {
+        vTaskDelay(pdMS_TO_TICKS(500));
+    }
+    ESP_LOGI(TAG, "the GPS switch is on: the GNSS receiver wakes");
+    board_gnss_sleep(false);
+    uart_flush_input(GNSS_UART);
+    return true;
+}
+
 static void gnss_task(void *arg)
 {
     static const int SPEEDS[] = {9600, 115200};
@@ -162,6 +196,7 @@ static void gnss_task(void *arg)
     /* The two receivers the board comes with talk at different speeds: find the one in use. */
     int speed = 0;
     for (int attempt = 0; speed == 0; attempt++) {
+        gnss_wait_while_switched_off();
         const int candidate = SPEEDS[attempt % 2];
         uart_set_baudrate(GNSS_UART, (uint32_t)candidate);
         uart_flush_input(GNSS_UART);
@@ -181,11 +216,40 @@ static void gnss_task(void *arg)
     int64_t last_time_set_s = -GNSS_TIME_EVERY_S;
     int64_t search_since_s = esp_timer_get_time() / 1000000;
     int64_t last_fix_s = 0;
+    int64_t last_heard_s = search_since_s;
     bool had_fix = false;
     for (;;) {
         gnss_fix_t fix;
         gnss_quality_t quality;
-        const bool heard = gnss_read_line(line, pdMS_TO_TICKS(5000));
+        if (gnss_wait_while_switched_off()) {
+            gnss_state(TIMEKEEPING_GNSS_SEARCHING);
+            search_since_s = esp_timer_get_time() / 1000000;
+            last_heard_s = search_since_s;
+        }
+        /* A second at a time, so the switch is followed promptly. */
+        const bool heard = gnss_read_line(line, pdMS_TO_TICKS(1000)) && nmea_checksum_ok(line);
+        /* The board has a switch that takes the receiver's power away. A receiver that falls
+           silent is shown as absent, and as searching again when it talks. */
+        if (heard) {
+            last_heard_s = esp_timer_get_time() / 1000000;
+            if (timekeeping_gnss_state() == TIMEKEEPING_GNSS_ABSENT) {
+                ESP_LOGI(TAG, "the GNSS receiver talks again");
+                gnss_state(TIMEKEEPING_GNSS_SEARCHING);
+                search_since_s = last_heard_s;
+            }
+        } else if (esp_timer_get_time() / 1000000 - last_heard_s >= GNSS_SILENT_S &&
+                   timekeeping_gnss_state() != TIMEKEEPING_GNSS_ABSENT) {
+            ESP_LOGW(TAG, "the GNSS receiver is silent: switched off?");
+            gnss_state(TIMEKEEPING_GNSS_ABSENT);
+            portENTER_CRITICAL(&s_lock);
+            s_gnss.satellites = 0;
+            s_gnss.hdop_tenths = 0;
+            portEXIT_CRITICAL(&s_lock);
+            continue;
+        }
+        if (timekeeping_gnss_state() == TIMEKEEPING_GNSS_ABSENT) {
+            continue; /* nothing to wait for or to put to sleep */
+        }
         if (heard && nmea_parse_gga(line, &quality)) {
             /* How many satellites it uses and how precise it is: the sign of a working antenna. */
             portENTER_CRITICAL(&s_lock);
@@ -214,11 +278,17 @@ static void gnss_task(void *arg)
             if (fixed) {
                 ulTaskNotifyTake(pdTRUE, 0); /* a fix that was asked for is this one */
             }
-            /* Until its time is over, or until someone asks for a fix or sets the receiver to stay awake. */
-            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(GNSS_SLEEP_S * 1000));
+            /* Until its time is over, until someone asks for a fix or sets the receiver to stay
+               awake, or until the GPS switch goes off. */
+            for (int second = 0; second < GNSS_SLEEP_S && board_gnss_switch_on(); second++) {
+                if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(1000)) != 0) {
+                    break;
+                }
+            }
             board_gnss_sleep(false);
             uart_flush_input(GNSS_UART);
             search_since_s = esp_timer_get_time() / 1000000;
+            last_heard_s = search_since_s; /* it was asleep, not silent */
             if (fixed) {
                 gnss_state(TIMEKEEPING_GNSS_SEARCHING);
             }
@@ -361,6 +431,6 @@ void timekeeping_gnss(timekeeping_gnss_t *gnss)
 
 const char *timekeeping_gnss_state_name(timekeeping_gnss_state_t state)
 {
-    static const char *const NAMES[] = {"absent", "searching", "fix", "asleep", "lost"};
+    static const char *const NAMES[] = {"absent", "searching", "fix", "asleep", "lost", "off"};
     return NAMES[state];
 }

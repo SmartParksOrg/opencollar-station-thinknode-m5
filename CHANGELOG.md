@@ -49,10 +49,15 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - An LP0 tracker, a fourth mode of the LP0 station firmware (D91 to D93, D97): the M5 is a tracker itself, so a station can also be tried with a second M5, without a collar or a RangerEdge. It makes a status message (port 4) and a position from its GNSS fix (port 13), keeps them as flash log records and offloads them as LoRaWAN uplinks on port 29 under a device address and session keys of its own, set with `tracker set` or the new card on the Manage page. In this mode the device sends a DISCOVER by itself. The protocol logic is tested on the host through whole visits against the station logic. Not run on a device.
 - A menu on the device (D94): button B held opens it, button A goes to the next line, button B chooses. It holds actions (for a tracker "send now"), a GNSS screen, and settings: the mode with a Cancel line, Bluetooth, GNSS always on or saving, and the LP0 transmit power. Not run on a device.
 - GNSS can be set to stay awake (D95); by default it still sleeps half an hour after a fix.
-- In tracker mode the Manage page shows a tracker (D97): what it is doing, its position on a small OpenStreetMap picture, and its last reports, decoded and marked as waiting or confirmed. `tracker reports` gives the last 20 messages. The demo starts as a tracker with `manage.html?demo=tracker`.
+- In tracker mode the Manage page shows a tracker (D97): what it is doing, its position on a small OpenStreetMap picture, and its last reports, decoded and marked as waiting or confirmed. `tracker reports` gives the last 20 messages. The demo is a whole device: it starts as a station or as a tracker, from two buttons or with `manage.html?demo=1` and `manage.html?demo=tracker`.
+- An About screen in the menu (D100): the Smart Parks logo, the firmware version and www.smartparks.org.
+- The GPS switch on the side of the case is followed (D102): with it off the GNSS receiver sleeps and its state is `off`. A receiver that falls silent for another reason is shown as absent (D101).
 
 ### Changed
 
+- The Flash page offers one firmware, the latest build of the LP0 variant, in two steps (D103). It offered receive only as the default and the LP0 station as a test firmware.
+- In the menu a press that changes nothing no longer redraws the screen.
+- The e-paper no longer flashes at every change (D99): the menu, the GNSS screen, the Bluetooth code and the status use a fast update. A full refresh is left at start and, on the status screen, after 20 fast updates.
 - The tracker's position interval is its GNSS fix interval (D98): it wakes the receiver for a new fix each time and reports only that fix. Before, positions between two fixes repeated the last one.
 - The mode is called LP0 tracker, not test tracker, in the app, the documents and the code (D97).
 
