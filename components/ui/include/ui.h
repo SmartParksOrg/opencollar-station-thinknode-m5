@@ -3,9 +3,10 @@
  * battery.
  *
  * Button A lights the screen and shows the status when it is out of date; held for a second
- * and a half it switches Bluetooth on for ten minutes, or off. Button B goes to the next mode: LP1 monitor, LP0 listen,
- * and in the LP0 station variant, when the station has its key and place, LP0 station, and when
- * it has a device address and keys, LP0 tracker.
+ * and a half it switches Bluetooth on for ten minutes, or off. Button B held opens the menu
+ * (menu.h): actions, a GNSS screen and settings, the mode among them. In the menu button A goes to the next
+ * line and button B chooses it. A short press on button B outside the menu does nothing, so
+ * that a mode is not changed by accident.
  */
 
 #pragma once

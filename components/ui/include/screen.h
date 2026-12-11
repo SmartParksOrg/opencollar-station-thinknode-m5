@@ -62,6 +62,30 @@ void screen_draw_status(const screen_status_t *status, const uint8_t *font, uint
  */
 void screen_draw_message(const char *const *lines, int count, const uint8_t *font, uint8_t *picture);
 
+/**
+ * Draw a page of the menu: its title, its lines from the third row on with the one under the
+ * cursor white on black, and on the last row what the two buttons do.
+ */
+void screen_draw_menu(const char *title, const char *const *lines, int count, int cursor, const uint8_t *font,
+                      uint8_t *picture);
+
+/** What the GNSS screen shows. */
+typedef struct {
+    const char *state;        /**< "searching", "fix", "asleep", "lost" or "absent" */
+    uint8_t satellites;       /**< used in the fix, by the receiver's last report */
+    uint16_t accuracy_m;      /**< 0 when not known */
+    bool has_position;        /**< there has been a fix since start: the three fields below count */
+    int32_t latitude_e7;
+    int32_t longitude_e7;
+    int64_t fix_age_seconds;
+    int64_t unix_seconds;
+    const char *time_source;  /**< "none", "host", "rtc" or "gnss" */
+    bool always_on;           /**< the receiver does not sleep after a fix */
+} screen_gnss_t;
+
+/** Draw the GNSS screen: how the receiver is doing, where the station is and since when. */
+void screen_draw_gnss(const screen_gnss_t *gnss, const uint8_t *font, uint8_t *picture);
+
 #ifdef __cplusplus
 }
 #endif

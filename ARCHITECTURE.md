@@ -41,7 +41,7 @@ The station EUI is derived from the ESP32-S3 base MAC: `FF FE` is inserted in th
 | `components/board` | ThinkNode M5 pins, I/O expander, power rails, PCB revision detection | M1: expander, peripheral and radio power, revision. Not run on a device yet |
 | `components/radio` | SX1262 with a receive-only command set, the two profiles, the radio task | M2: continuous reception. Not run on a device yet |
 | `components/display` | E-paper (SSD1681): shows a 200 x 200 picture with one full refresh | Not run on a device yet |
-| `components/ui` | The station's own controls: the logo at start, then the status screen; two buttons; the front light for 30 seconds after button A; the blue LED for a received frame and for Bluetooth, the red one for a low battery; the battery voltage and USB power. The screen is drawn by plain C that the host tests run. Lowest priority; a display error is logged and does not stop the station | Not run on a device yet |
+| `components/ui` | The station's own controls: the logo at start, then the status screen; two buttons, and a menu with actions, a GNSS screen and settings, the mode among them (D94); the front light for 30 seconds after button A; the blue LED for a received frame and for Bluetooth, the red one for a low battery; the battery voltage and USB power. The screen is drawn by plain C that the host tests run. Lowest priority; a display error is logged and does not stop the station | Not run on a device yet |
 | `components/frame_log` | Received frames kept in the `frames` partition until a host has taken them: an append-only log of checksummed records. The log itself is plain C and runs in the host tests on a simulated flash, power cuts included | Built; filled by the LP0 station (M4). Not run on a device yet |
 | `components/heard` | Who the station heard since it started: the last 16 senders, each with its frame count, the time of its last frame and that frame's signal. Kept in memory only; the frame log is the record that lasts. The list itself is plain C and runs in the host tests |
 | `components/lp0_station` | What a station does in an LP0 visit: OFFER in its slot, ACCEPT with its channel, the switch, LINK_READY, DATA windows with reassembly, storage, receipts, FINISH. Plain C behind a small port; tested on the host against a simulated tracker | Logic built and tested on the host. Joined to the radio, the frame log and the settings in the LP0 station variant; that part has not run on a device |
@@ -95,7 +95,7 @@ CI fails when the application image is larger than 90 % of 1536 KB.
 The processor is always awake. Two parts sleep:
 
 - **The radio**, while the LP0 station waits for a tracker: it listens for a short time and sleeps for a longer one, timed to the wake preamble of a DISCOVER (D65). A sleeping radio is woken before any command. In a visit, and in the passive modes, it listens without end.
-- **The GNSS receiver**, after a fix: it sleeps half an hour and then checks again.
+- **The GNSS receiver**, after a fix: it sleeps half an hour and then checks again, unless it is set to stay awake (D95).
 
 Bluetooth is not started until it is asked for (D54).
 

@@ -26,6 +26,7 @@
 #include "frame_log.h"
 #include "lp0_station.h"
 #include "lp0_tracker.h"
+#include "menu.h"
 #include "radio.h"
 #include "screen.h"
 #include "timekeeping.h"
@@ -38,6 +39,7 @@ static const char *TAG = "ui";
 #define LONG_PRESS_POLLS     75      /* held for a second and a half */
 #define BLUETOOTH_MINUTES    10
 #define LIGHT_MS             30000   /* the front light stays on this long after button A */
+#define MENU_IDLE_MS         30000   /* a menu nobody touches goes back to the status */
 /* The blue LED: off without Bluetooth, a short flash every two seconds while Bluetooth waits
    for a host, steady with a host that gave the code. A received frame turns it over for a moment. */
 #define LED_WAIT_PERIOD_MS   2000
@@ -140,39 +142,123 @@ static void measure_power(void)
     atomic_store(&s_battery_mv, (unsigned)(pin_mv * s_pins->battery_divider));
 }
 
-/* Button B: the next mode. */
-static void next_mode(void)
+/* What the menu needs to know for its lines. */
+static void fill_menu_context(menu_context_t *context)
 {
+    radio_profile_id_t profile = RADIO_PROFILE_LP1_MONITOR;
+    *context = (menu_context_t){
+        .mode = radio_profile_by_name(radio_profile()->name, &profile) == ESP_OK && profile == RADIO_PROFILE_LP0_DISCOVERY
+                    ? MENU_MODE_LP0
+                    : MENU_MODE_LP1,
+        .bluetooth = transfer_ble_is_on(),
+        .gnss_always_on = timekeeping_gnss_always_on(),
+    };
 #if CONFIG_STATION_RADIO_TX_ENABLE
+    lp0_station_settings_t settings;
+    lp0_station_get_settings(&settings);
+    context->may_transmit = true;
+    context->station_ready = lp0_station_provisioned();
+    context->tracker_ready = lp0_tracker_provisioned();
+    context->power_dbm = settings.radio.power_dbm;
     if (lp0_tracker_active()) {
-        lp0_tracker_end();
-        ESP_ERROR_CHECK(radio_set_profile(RADIO_PROFILE_LP1_MONITOR));
-        return;
-    }
-    if (lp0_station_active()) {
-        /* After the station comes the test tracker, on a device that is set up as one. */
-        if (lp0_tracker_provisioned() && lp0_tracker_begin() == ESP_OK) {
-            return;
-        }
-        lp0_station_end();
-        ESP_ERROR_CHECK(radio_set_profile(RADIO_PROFILE_LP1_MONITOR));
-        return;
+        context->mode = MENU_MODE_TRACKER;
+    } else if (lp0_station_active()) {
+        context->mode = MENU_MODE_STATION;
     }
 #endif
-    radio_profile_id_t current;
-    if (radio_profile_by_name(radio_profile()->name, &current) == ESP_OK && current == RADIO_PROFILE_LP1_MONITOR) {
-        ESP_ERROR_CHECK(radio_set_profile(RADIO_PROFILE_LP0_DISCOVERY));
-        return;
+}
+
+static void toggle_bluetooth(void)
+{
+    ESP_LOGI(TAG, "Bluetooth %s", transfer_ble_is_on() ? "off" : "on");
+    if (transfer_ble_is_on()) {
+        transfer_ble_off();
+    } else if (transfer_ble_on(BLUETOOTH_MINUTES) != ESP_OK) {
+        ESP_LOGE(TAG, "Bluetooth did not start");
     }
+}
+
+/* Carry out what was chosen in the menu. A choice that fails is logged; the screen shows what is. */
+static void carry_out(menu_action_t action)
+{
+    esp_err_t err = ESP_OK;
+    switch (action) {
+    case MENU_SET_LP1:
+    case MENU_SET_LP0:
 #if CONFIG_STATION_RADIO_TX_ENABLE
-    if (lp0_station_provisioned() && lp0_station_begin() == ESP_OK) {
-        return;
-    }
-    if (lp0_tracker_provisioned() && lp0_tracker_begin() == ESP_OK) {
-        return;
-    }
+        lp0_tracker_end();
+        lp0_station_end();
 #endif
-    ESP_ERROR_CHECK(radio_set_profile(RADIO_PROFILE_LP1_MONITOR));
+        err = radio_set_profile(action == MENU_SET_LP1 ? RADIO_PROFILE_LP1_MONITOR : RADIO_PROFILE_LP0_DISCOVERY);
+        break;
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    case MENU_SET_STATION:
+        lp0_tracker_end();
+        err = lp0_station_begin();
+        break;
+    case MENU_SET_TRACKER:
+        err = lp0_tracker_begin();
+        break;
+    case MENU_NEXT_POWER: {
+        lp0_station_settings_t settings;
+        lp0_station_get_settings(&settings);
+        settings.radio.power_dbm = menu_next_power(settings.radio.power_dbm);
+        err = lp0_station_set_radio(&settings.radio);
+        if (err == ESP_OK && lp0_tracker_active()) {
+            err = lp0_tracker_begin(); /* a tracker that is running goes on with the new power */
+        }
+        break;
+    }
+    case MENU_TRACKER_SEND:
+        err = lp0_tracker_send_now();
+        break;
+#endif
+    case MENU_TOGGLE_BLUETOOTH:
+        toggle_bluetooth();
+        break;
+    case MENU_TOGGLE_GNSS:
+        err = timekeeping_gnss_set_always_on(!timekeeping_gnss_always_on());
+        break;
+    default:
+        break;
+    }
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "the menu's choice %d was not carried out: %s", (int)action, esp_err_to_name(err));
+    }
+}
+
+/* The page of the menu that is open, on the display. */
+static void show_menu(const menu_t *menu, const uint8_t *font, uint8_t *picture)
+{
+    if (menu->page == MENU_GNSS) {
+        timekeeping_gnss_t gnss;
+        timekeeping_gnss(&gnss);
+        timekeeping_source_t source;
+        screen_gnss_t shown = {
+            .state = timekeeping_gnss_state_name(gnss.state),
+            .satellites = gnss.satellites,
+            .accuracy_m = gnss.accuracy_m,
+            .unix_seconds = timekeeping_now(&source),
+            .always_on = timekeeping_gnss_always_on(),
+        };
+        shown.time_source = timekeeping_source_name(source);
+        shown.has_position = timekeeping_position(&shown.latitude_e7, &shown.longitude_e7, &shown.fix_age_seconds);
+        screen_draw_gnss(&shown, font, picture);
+    } else {
+        menu_context_t context;
+        fill_menu_context(&context);
+        menu_line_t lines[MENU_ITEMS_MAX];
+        const char *labels[MENU_ITEMS_MAX];
+        const char *title;
+        const int count = menu_lines(menu, &context, &title, lines);
+        for (int i = 0; i < count; i++) {
+            labels[i] = lines[i].label;
+        }
+        screen_draw_menu(title, labels, count, menu->cursor, font, picture);
+    }
+    if (display_show(picture) != ESP_OK) {
+        ESP_LOGE(TAG, "the display did not take the menu");
+    }
 }
 
 static void fill_status(screen_status_t *status)
@@ -306,6 +392,8 @@ static void ui_task(void *arg)
     int64_t light_off_ms = 0; /* when the front light goes off again; 0 while it is off */
     int64_t frame_until_ms = 0; /* until when the blue LED shows a received frame; 0 for none */
     bool blue = false, red = false, battery_low = false;
+    menu_t menu = {.page = MENU_CLOSED};
+    int64_t menu_until_ms = 0; /* when a menu nobody touches closes */
     for (int i = 0; i < 2 * LED_START_BLINKS; i++) {
         if (board_blue_led(i % 2 == 0) != ESP_OK) {
             ESP_LOGE(TAG, "the blue LED did not switch");
@@ -324,27 +412,47 @@ static void ui_task(void *arg)
         const int64_t now_ms = esp_timer_get_time() / 1000;
         bool refresh = false;
         bool refresh_if_stale = false; /* a look at the screen: no flash when it is up to date */
+        bool menu_changed = false; /* the menu's page must be drawn */
         const press_t press_a = button_press(s_pins->button_a, &held_a);
-        if (press_a == PRESS_SHORT) {
-            ESP_LOGI(TAG, "button A: the light on, and the status if it is out of date");
+        const press_t press_b = button_press(s_pins->button_b, &held_b);
+        if (press_a != PRESS_NONE || press_b != PRESS_NONE) {
+            /* Every press lights the screen. */
             if (light_off_ms == 0) {
                 front_light(true);
             }
             light_off_ms = now_ms + LIGHT_MS;
+            menu_until_ms = now_ms + MENU_IDLE_MS;
+        }
+        if (menu.page != MENU_CLOSED) {
+            /* In the menu button A goes to the next line and button B chooses it. */
+            menu_context_t context;
+            fill_menu_context(&context);
+            if (press_a == PRESS_SHORT) {
+                carry_out(menu_next(&menu, &context));
+                menu_changed = true;
+            } else if (press_b == PRESS_SHORT) {
+                const menu_action_t action = menu_choose(&menu, &context);
+                ESP_LOGI(TAG, "menu: choice %d", (int)action);
+                carry_out(action);
+                menu_changed = true;
+            } else if (now_ms >= menu_until_ms) {
+                menu_close(&menu);
+                menu_changed = true;
+            }
+            if (menu_changed && menu.page == MENU_CLOSED) {
+                refresh = true; /* back on the status screen */
+            }
+        } else if (press_a == PRESS_SHORT) {
+            ESP_LOGI(TAG, "button A: the light on, and the status if it is out of date");
             refresh_if_stale = true;
         } else if (press_a == PRESS_LONG) {
-            ESP_LOGI(TAG, "button A held: Bluetooth %s", transfer_ble_is_on() ? "off" : "on");
-            if (transfer_ble_is_on()) {
-                transfer_ble_off();
-            } else if (transfer_ble_on(BLUETOOTH_MINUTES) != ESP_OK) {
-                ESP_LOGE(TAG, "Bluetooth did not start");
-            }
+            ESP_LOGI(TAG, "button A held: Bluetooth");
+            toggle_bluetooth();
             refresh = true;
-        }
-        if (button_press(s_pins->button_b, &held_b) == PRESS_SHORT) {
-            ESP_LOGI(TAG, "button B: next mode");
-            next_mode();
-            refresh = true;
+        } else if (press_b == PRESS_LONG && !atomic_load(&s_code_shown)) {
+            ESP_LOGI(TAG, "button B held: the menu");
+            menu_open(&menu);
+            menu_changed = true;
         }
         /* A screen refresh takes this task for two seconds: the LED stands still meanwhile. */
         if (blue_led_wanted(now_ms, &frame_until_ms) != blue) {
@@ -378,6 +486,7 @@ static void ui_task(void *arg)
            or Bluetooth is off. */
         if (atomic_exchange(&s_code_changed, false)) {
             if (atomic_load(&s_code_shown) && display_ok) {
+                menu_close(&menu); /* the code takes the screen */
                 const unsigned code = atomic_load(&s_code);
                 char digits[SCREEN_COLUMNS + 1];
                 snprintf(digits, sizeof(digits), "      %03u %03u", code / 1000, code % 1000);
@@ -395,6 +504,14 @@ static void ui_task(void *arg)
         }
         if (atomic_load(&s_code_shown) && display_ok) {
             continue; /* the code keeps the screen */
+        }
+        if (menu.page != MENU_CLOSED) {
+            /* The menu keeps the screen until it is left. */
+            if (menu_changed && display_ok) {
+                show_menu(&menu, font, picture);
+                last_refresh_ms = esp_timer_get_time() / 1000;
+            }
+            continue;
         }
         fill_status(&now);
         if (first && now_ms >= SPLASH_MS) {

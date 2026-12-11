@@ -8,6 +8,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "esp_err.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -61,6 +63,14 @@ typedef struct {
 } timekeeping_gnss_t;
 
 void timekeeping_gnss(timekeeping_gnss_t *gnss);
+
+/**
+ * Whether the GNSS receiver stays awake. By default it sleeps half an hour after a fix, to
+ * save power; awake it gives a fresh position every second. The choice is kept across a
+ * restart. Call timekeeping_gnss_set_always_on() after the default NVS partition is ready.
+ */
+bool timekeeping_gnss_always_on(void);
+esp_err_t timekeeping_gnss_set_always_on(bool always_on);
 
 /** "absent", "searching", "fix", "asleep" or "lost". */
 const char *timekeeping_gnss_state_name(timekeeping_gnss_state_t state);

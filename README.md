@@ -164,7 +164,14 @@ The console is UART0 through the board's USB-UART bridge, at 921600 baud. `proto
 After the Smart Parks logo the screen shows the station's status: mode, state, frames saved and heard, the last sender with its signal, battery, time, EUI and firmware version. It refreshes at most once a minute, and on a button when it is out of date. The clock alone does not count, so the time shown can be a minute old.
 
 - **Button A** (">"): the front light on for 30 seconds, and the status shown again when it is out of date; the knob on top sets the brightness. Held for a second and a half: Bluetooth on for ten minutes, or off. The screen then shows a six-digit code that a host must give.
-- **Button B** ("O"): the next mode: LP1 monitor, LP0 listen, and in the station variant LP0 station when it has its key and place, and LP0 tracker when it also has a device address and keys.
+- **Button B** ("O"), held for a second and a half: the menu. In the menu ">" goes to the next line and "O" chooses it. A short press outside the menu does nothing, so a mode is not changed by accident.
+  - **Actions:** what can be done now. For a tracker: "send now".
+  - **GNSS:** how the receiver is doing, the satellites it uses, how far the position may be off, the position, how old the fix is, and the time. ">" draws it again.
+  - **Settings:** the mode; Bluetooth on or off; GNSS always on or saving power; in the station variant the LP0 transmit power. The mode has a page of its own: LP1 monitor, LP0 listen, and in the station variant LP0 station when it has its key and place, and LP0 tracker when it also has a device address and keys. The mode in use has a mark; Cancel changes nothing.
+
+A menu nobody touches closes after half a minute. Every step redraws the e-paper, which takes about two seconds.
+
+By default the GNSS receiver sleeps for half an hour after a fix, to save power, and the status screen then says "asleep": that means it had a fix. Set GNSS to "always on" in the menu to watch it work.
 
 The knob on top also switches the station off and on.
 

@@ -1,7 +1,7 @@
 """The status screen of the e-paper, drawn on the host.
 
-`components/ui/tests/test_screen.c` draws the screen with the embedded font and checks
-where the ink is. This test builds and runs it; the C program reports its own checks.
+`components/ui/tests/test_screen.c` draws the status, menu and GNSS screens with the embedded
+font and checks where the ink is, and walks through the menu with its two buttons. This test builds and runs it; the C program reports its own checks.
 """
 
 import shutil
@@ -24,7 +24,8 @@ class ScreenTest(unittest.TestCase):
                 [
                     compiler, "-std=c11", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
                     f"-I{COMPONENT / 'include'}",
-                    str(COMPONENT / "screen.c"), str(COMPONENT / "tests" / "test_screen.c"),
+                    str(COMPONENT / "screen.c"), str(COMPONENT / "menu.c"),
+                    str(COMPONENT / "tests" / "test_screen.c"),
                     "-o", str(program),
                 ],
                 check=True,
