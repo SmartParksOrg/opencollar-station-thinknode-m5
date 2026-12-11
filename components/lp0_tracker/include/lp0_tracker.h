@@ -11,7 +11,7 @@
  * It exists only in a firmware built with CONFIG_STATION_RADIO_TX_ENABLE. Unlike the station,
  * it transmits without being asked: a DISCOVER at every visit interval while it has messages.
  *
- * Not run on a device yet.
+ * Runs on unit A, which offloaded to unit B as a station (docs/hardware/thinknode-m5.md).
  */
 
 #pragma once

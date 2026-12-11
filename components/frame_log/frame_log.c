@@ -1,5 +1,5 @@
 /*
- * The frame log on the station, see frame_log.h. Not run on a device yet.
+ * The frame log on the station, see frame_log.h. Runs on unit B (docs/hardware/thinknode-m5.md).
  */
 
 #include "frame_log.h"

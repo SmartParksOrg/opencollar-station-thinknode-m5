@@ -1,4 +1,4 @@
-# Elecrow ThinkNode M5: ESP32-S3 with 4 MB flash and no PSRAM (docs/hardware/thinknode-m5.md).
+# Elecrow ThinkNode M5: ESP32-S3 with 4 MB flash; its 8 MB of PSRAM is not used (docs/hardware/thinknode-m5.md).
 CONFIG_IDF_TARGET="esp32s3"
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 

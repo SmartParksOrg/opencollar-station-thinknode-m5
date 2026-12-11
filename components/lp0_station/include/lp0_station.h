@@ -3,7 +3,8 @@
  * radio, the frame log and the settings. It exists only in a firmware built with
  * CONFIG_STATION_RADIO_TX_ENABLE, because a station must answer a tracker.
  *
- * Not run on a device yet, and not tried against a real tracker.
+ * Runs on unit B, which took the offloads of unit A as a tracker (docs/hardware/thinknode-m5.md).
+ * Not tried against a real tracker.
  */
 
 #pragma once

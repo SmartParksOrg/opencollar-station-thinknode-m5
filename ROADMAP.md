@@ -6,7 +6,15 @@ The sequence proves the radio link and the Protect round trip with the least cod
 
 ## Where the bench stands
 
-Both units run the firmware the station app offers. On 2026-12-11 unit A, as an LP0 tracker, offloaded its status reports to unit B, as an LP0 station, over an evening: ten visits, each frame stored on the station and confirmed to the tracker, both at 22 dBm on one desk. That is this firmware's tracker against this firmware's station; a real tracker has not been tried. Each row of what was seen is in the results table of `docs/hardware/thinknode-m5.md`.
+Both units run release `4e55c13`, the firmware the station app offers (2026-12-11, evening). Unit A is an LP0 tracker with an address and keys of its own; unit B is an LP0 station. Over the evening unit A offloaded its reports to unit B, 38 frames in all, each stored on the station and confirmed to the tracker, both at 22 dBm on one desk. That is this firmware's tracker against this firmware's station; a real tracker has not been tried. Unit B's export is read by Protect and Protect Go from their commits `51c6f98` and `1f11871` on; neither is deployed or released yet. Each row of what was seen is in the results table of `docs/hardware/thinknode-m5.md`.
+
+**Running overnight, 2026-12-11 to 12.** Unit A stays on as a tracker with unit B switched off, to see whether a night's reports all arrive in the morning. For this test unit A reports a status every 30 minutes and a position every 10, where the defaults are 5 minutes and 1: its log holds 120 reports in memory and refuses more, and twelve hours at these intervals give at most 96. In the morning, switch unit B on next to unit A and check:
+
+- On unit A (Manage page, Tracker card): the reports waiting go to 0, "Reports confirmed" matches the night's count, nothing is counted as refused, and the visit ended complete.
+- On unit B (Stored frames): frames of up to 11 reports each, in windows of 5 frames. A frame of 11 reports is 244 bytes and travels as two fragments. This is the first offload of more than one window on a device.
+- Then set unit A back to its usual intervals, or leave them.
+
+A restart of unit A during the night empties its log: the reports are kept in memory only (D93).
 
 Next, in this order:
 
@@ -24,7 +32,11 @@ Found on the bench and not fixed yet:
 | The flash runs in DIO mode at 80 MHz, though the chip has quad flash; the processor runs at 160 MHz. Neither is a fault | `sdkconfig.defaults` |
 | The 8 MB of PSRAM is not used | `sdkconfig.defaults` |
 | `tools/station.py` needs a serial port of Linux or macOS; on Windows the station is reached with the Manage page | `tools/` |
-| Some documents still describe the state before a unit was at hand: the out-of-scope list in `CLAUDE.md`, "two commands" in the README, `lp0_core` "called by nothing" and "added later" in `ARCHITECTURE.md`, the "now" column in `SECURITY.md`, a comment in `main/CMakeLists.txt` | The files named |
+| Two documents still describe the state before a unit was at hand: the out-of-scope list in `CLAUDE.md`, which names things that are built, and the "now" column in `SECURITY.md` | The files named |
+| A tracker's log is kept in memory, 120 reports: a restart loses it, and a night at the default intervals overflows it. A collar keeps its log in flash | `components/lp0_tracker` |
+| As a tracker the unit sends a DISCOVER every visit interval, 60 seconds by default, at 22 dBm on 869.15 MHz. That is the collar firmware's default; in Europe that sub-band allows 25 mW and 0.1 % of the time. Power and interval are settings, and whoever runs a unit sets them for the place (D58) | Settings |
+| The sound, the menu's settings, the GNSS screen and the large Bluetooth code have not been confirmed on a unit | `components/ui` |
+| Protect Go's dependency audit fails on `tar` 7 under `electron-builder`; the fix is a major version | The Protect Go repository |
 
 | Milestone | Depends on | Deliverables | Acceptance criteria |
 | --- | --- | --- | --- |
@@ -50,16 +62,16 @@ Preparation that needs no device:
 | The LP0 core: frame timing, profile and channel plan | Done, in `third_party/lp0_core` (D33) |
 | The LP0 core: handover timing and signal policy | Done (D37) |
 | The LP0 station's protocol logic, tested through whole visits against a simulated tracker | Done, in `components/lp0_station` (D38 to D40) |
-| The station joined to the radio: transmit in the radio driver behind the build option, the cluster key and the transmit counter in flash, stored frames with their `lp0` object | Done as the LP0 station variant (D41 to D43). Not run on a device, not tried against a tracker |
+| The station joined to the radio: transmit in the radio driver behind the build option, the cluster key and the transmit counter in flash, stored frames with their `lp0` object | Done as the LP0 station variant (D41 to D43). Runs on unit B, which took offloads from unit A; not tried against a real tracker |
 | The command window on port 34, and STATUS frames of the station's own | Not built, by decision (D66) |
 | The station's position with every frame | Done (D66) |
-| M5, on-device controls: status screen, two buttons, battery and USB power | Done (D48, D49). Not run on a device |
-| Power saving: the radio sleeps between listens while waiting for a tracker; GNSS sleeps after a fix | Done (D65). Not run on a device; the processor still stays awake |
+| M5, on-device controls: status screen, two buttons, battery and USB power | Done (D48, D49), since then with a menu (D94). Runs on unit B |
+| Power saving: the radio sleeps between listens while waiting for a tracker; GNSS sleeps after a fix | Done (D65). On unit B the station answers a tracker's DISCOVER with the radio asleep between listens, and GNSS sleeps after a fix; the current is not measured, and the processor still stays awake |
 | The station app's Manage page, over USB and Bluetooth: status, time, mode, LP0 settings, stored frames as a file | Done (D64). Tried against a simulated station only |
 | M6: the command protocol over Bluetooth LE, off until asked, with a code on the screen | Done (D53, D54, D87). Tried on unit B with the Manage page from Chrome on Windows |
 | M7: firmware update over the cable with a checksum and rollback | Done (D51). Not run on a device |
 | M7: signed images, Secure Boot, flash encryption | Not done and not planned (D60). A PIN for connecting may come later (D61) |
-| M5: the clock chip and GNSS for time and position | Done (D50). Not run on a device. The station's own track is not stored yet |
+| M5: the clock chip and GNSS for time and position | Done (D50). Runs on units A and B. The station's own track is not stored yet |
 | The LP0 core synced to the released protocol version | Open, waits for the release |
 
 In M1 to M3 the radio does not transmit.

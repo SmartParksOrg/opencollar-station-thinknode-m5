@@ -1,3 +1,4 @@
 # The LP0 station variant: the radio may transmit, inside the LP0 protocol only.
-# Built by CI to keep it compiling. Not validated on a device; not the published firmware.
+# This is the firmware the station app offers (docs/decisions.md, D103). CI builds it beside the
+# receive-only default.
 CONFIG_STATION_RADIO_TX_ENABLE=y
