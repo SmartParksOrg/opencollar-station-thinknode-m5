@@ -2,7 +2,7 @@
 
 Open-source firmware that turns an [Elecrow ThinkNode M5](https://www.elecrow.com/) (ESP32-S3, SX1262) into a handheld OpenCollar station.
 
-**Status: M2 passive reception, written and not yet run on a device.** The firmware powers the board, shows the Smart Parks logo, listens on one channel and prints every frame as a station line over USB serial. There is no ThinkNode M5 at hand yet; everything that touches hardware is validated when the first unit arrives. See `ROADMAP.md`.
+**Status: M2 passive reception, running on the first unit.** The firmware powers the board, shows the Smart Parks logo and the status screen, listens on one channel and prints every frame as a station line over USB serial. On the first ThinkNode M5 (unit B, 2026-12-11) the M1 checks pass; reception has not yet been checked against a tracker, and the LP0 station has not run on a device. See `ROADMAP.md` and `docs/hardware/thinknode-m5.md`.
 
 ## What it is
 
@@ -93,7 +93,7 @@ Its radio settings are those of the collar firmware by default (EU868, 869.15 MH
 
 | Board | Module | Radio | Status |
 | --- | --- | --- | --- |
-| Elecrow ThinkNode M5 | ESP32-S3, 4 MB flash, no PSRAM (to be verified) | SX1262 | Bring-up |
+| Elecrow ThinkNode M5 | ESP32-S3, 4 MB flash, 8 MB PSRAM (not used) | SX1262 | Bring-up on unit B: M1 checks pass |
 
 The pins and their verification state are in `docs/hardware/thinknode-m5.md`. Other hardware gets its own repository.
 
@@ -153,10 +153,12 @@ The console is UART0 through the board's USB-UART bridge, at 921600 baud. `proto
 
 ## On the device
 
-After the Smart Parks logo the screen shows the station's status: mode, state, frames saved and heard, the last sender with its signal, battery, time, EUI and firmware version. It refreshes on a button, and otherwise at most once a minute.
+After the Smart Parks logo the screen shows the station's status: mode, state, frames saved and heard, the last sender with its signal, battery, time, EUI and firmware version. It refreshes at most once a minute, and on a button when it is out of date. The clock alone does not count, so the time shown can be a minute old.
 
-- **Button A:** show the status now. Held for a second and a half: Bluetooth on for ten minutes, or off. A host that connects must type the six-digit code the screen shows.
-- **Button B:** the next mode: LP1 monitor, LP0 listen, and LP0 station when the firmware is the station variant and has its key and place.
+- **Button A** (">"): the front light on for 30 seconds, and the status shown again when it is out of date; the knob on top sets the brightness. Held for a second and a half: Bluetooth on for ten minutes, or off. A host that connects must type the six-digit code the screen shows.
+- **Button B** ("O"): the next mode: LP1 monitor, LP0 listen, and LP0 station when the firmware is the station variant and has its key and place.
+
+The knob on top also switches the station off and on.
 
 Everything else is set over the cable, see `protocol/serial.md`.
 

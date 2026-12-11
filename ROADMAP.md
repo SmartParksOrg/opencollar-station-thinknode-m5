@@ -2,7 +2,7 @@
 
 The sequence proves the radio link and the Protect round trip with the least code first: frames out over USB into the existing pipeline by M3, before any display, BLE or WiFi work. Milestones and acceptance criteria come from the architecture review of 2026-12-02, adjusted to the decisions in `docs/decisions.md`.
 
-**Current: waiting for hardware.** M1 and M2 are written: bring-up, the logo on the e-paper, continuous reception in two profiles, station lines over USB serial. There is no ThinkNode M5 at hand yet, so no acceptance criterion of M1 or M2 is met. When the first unit arrives: backup and restore, then the checks in `docs/hardware/thinknode-m5.md`, then the criteria below.
+**Current: first unit on the bench.** M1 is met on unit B (2026-12-11): the backup restored the original firmware, and the station firmware starts with the expander, power rails, PCB revision and SX1262 as expected. M2 runs; its criteria need a tracker and a gateway. Next: the remaining checks in `docs/hardware/thinknode-m5.md`, then the M2 criteria below.
 
 | Milestone | Depends on | Deliverables | Acceptance criteria |
 | --- | --- | --- | --- |

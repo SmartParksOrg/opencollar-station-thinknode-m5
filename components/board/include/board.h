@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "driver/gpio.h"
@@ -98,6 +99,13 @@ esp_err_t board_gnss_power_on(board_gnss_uart_t *uart);
  * the PCB revision allows it. Call after board_gnss_power_on().
  */
 esp_err_t board_gnss_sleep(bool sleep);
+
+/**
+ * Switch the supply of the screen's front light on or off. The knob on top of the case sets
+ * its brightness in hardware; the firmware cannot read the knob. The light is off after
+ * board_init(). Call from one task only, after board_init().
+ */
+esp_err_t board_front_light(bool on);
 
 /** The PCB revision read by board_init(). */
 board_pcb_revision_t board_pcb_revision(void);
