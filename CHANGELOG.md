@@ -71,5 +71,6 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 
 ### Fixed
 
+- The tracker's status report gives firmware 8.0, the OpenCollar firmware it follows (D108). With the M5 firmware's own 0.1, Protect read its reports with the layout of a firmware before 4.0.
 - A device that restarted straight into tracker mode made its first status report before its clock and battery were read: the report had time 1 and no voltage. The first report now waits 15 seconds.
 - In LP0 listen mode the screen showed a wrong sender, and the list of heard senders had its address backwards: an LP0 frame carries its address after two marker bytes, low byte first.

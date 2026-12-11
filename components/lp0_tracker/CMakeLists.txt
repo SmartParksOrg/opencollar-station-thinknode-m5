@@ -9,6 +9,6 @@ idf_component_register(
     SRCS ${sources}
     INCLUDE_DIRS "include"
     REQUIRES lp0_core lp0_station radio
-    PRIV_REQUIRES board capture timekeeping nvs_flash esp_timer esp_system esp_app_format esp_driver_tsens
+    PRIV_REQUIRES board capture timekeeping nvs_flash esp_timer esp_system esp_driver_tsens
                   bootloader_support
 )
