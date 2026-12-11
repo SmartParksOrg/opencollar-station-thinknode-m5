@@ -231,3 +231,59 @@ export function mapUrl(lat, lon) {
   const box = [lon - wide, lat - tall, lon + wide, lat + tall].map((value) => value.toFixed(5)).join(",");
   return `https://www.openstreetmap.org/export/embed.html?bbox=${box}&layer=mapnik&marker=${lat.toFixed(5)},${lon.toFixed(5)}`;
 }
+
+// ---- stored data, as far as it can be read without keys ----
+
+/**
+ * What a stored frame says without its keys: when and how well it was received, who sent it,
+ * and the open part of its LoRaWAN header (device address, counter, port). The payload stays
+ * encrypted. Null for a line that is no station line.
+ */
+export function frameSummary(line) {
+  let parsed;
+  try {
+    parsed = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  const rxpk = parsed?.rxpk;
+  if (!rxpk || typeof rxpk.data !== "string") return null;
+  const bytes = [...atob(rxpk.data)].map((character) => character.charCodeAt(0));
+  const hex = (list) => list.map((byte) => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
+  // A LoRaWAN data frame: type, address low byte first, control, counter, then the port.
+  const uplink = bytes.length >= 12 && (bytes[0] & 0xe0) >> 5 >= 2 && (bytes[0] & 0xe0) >> 5 <= 5;
+  const options = uplink ? bytes[5] & 0x0f : 0;
+  return {
+    seq: parsed.station?.seq ?? null,
+    time: parsed.station?.time_source === "none" ? null : Number(rxpk.tmst),
+    mode: parsed.station?.mode ?? null,
+    bytes: bytes.length,
+    rssi: rxpk.rssi,
+    snr: rxpk.lsnr,
+    devaddr: uplink ? hex([bytes[4], bytes[3], bytes[2], bytes[1]]) : null,
+    counter: uplink ? bytes[6] | (bytes[7] << 8) : null,
+    port: uplink && bytes.length > 12 + options ? bytes[8 + options] : null,
+    source: parsed.lp0?.source_eui ?? null,
+    session: parsed.lp0?.session ?? null,
+    window: parsed.lp0?.window ?? null,
+    slot: parsed.lp0?.slot ?? null,
+  };
+}
+
+/** A tracker's log as a CSV file: one row for each report, the oldest first, decoded. */
+export function trackerLogCsv(reports) {
+  const iso = (seconds) => (seconds >= 1704067200 ? new Date(seconds * 1000).toISOString().replace(".000", "") : "");
+  const rows = [["id", "time_utc", "port", "type", "state", "fix_time_utc", "latitude", "longitude", "accuracy_m", "battery_v", "temperature_c", "uptime_days", "message_hex"]];
+  for (const report of [...reports].sort((a, b) => a.id - b.id)) {
+    const decoded = decodeReport(report.port, report.message);
+    const position = decoded?.kind === "position" ? decoded : null;
+    const status = decoded?.kind === "status" ? decoded : null;
+    rows.push([
+      report.id, iso(report.time), report.port, decoded?.kind ?? "", report.confirmed ? "confirmed" : "waiting",
+      position ? iso(position.fixTime) : "", position ? position.lat.toFixed(7) : "", position ? position.lon.toFixed(7) : "",
+      position ? position.accuracy : "", status && status.batteryMv > 0 ? (status.batteryMv / 1000).toFixed(2) : "",
+      status ? status.temperature.toFixed(1) : "", status ? status.uptimeDays : "", report.message,
+    ]);
+  }
+  return rows.map((row) => row.join(",")).join("\n") + "\n";
+}

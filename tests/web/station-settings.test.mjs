@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { bandFor, BANDS, idChoices, milliwatts, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand, decodeReport, mapUrl, reportText } from "../../station-app/station-settings.js";
+import { bandFor, BANDS, idChoices, milliwatts, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand, decodeReport, frameSummary, mapUrl, reportText, trackerLogCsv } from "../../station-app/station-settings.js";
 
 test("every region the page offers has a band", () => {
   for (const region of [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13]) {
@@ -237,4 +237,63 @@ test("the demo tracker reports, and a station confirms what waited", async () =>
   assert.deepEqual([tracker.queued, tracker.messages_confirmed, tracker.next_visit_s], ["0", "2", "0"]);
   // A firmware without a tracker has no reports to give.
   assert.equal(await new Station(new DemoStation({ frames: 0, build: "receive_only" }), { timeoutMs: 20 }).trackerReports(), null);
+});
+
+// ---- stored data ----
+
+test("a stored frame shows what can be read without its keys", () => {
+  // A made-up LoRaWAN uplink on port 29 from address 0A0B0C0D with counter 258, as a station stores it.
+  const data = Buffer.from([0x40, 0x0d, 0x0c, 0x0b, 0x0a, 0x00, 0x02, 0x01, 29, 1, 2, 3, 4, 5, 0xaa, 0xbb, 0xcc, 0xdd]).toString("base64");
+  const line =
+    `{"gatewayEui": "012345FFFE6789AB", "rxpk": {"time": "2026-12-02T10:42:16Z", "tmst": 1796208136, "freq": 863.501, "rssi": -80, "lsnr": 9, "size": 18, "data": "${data}"}, ` +
+    '"station": {"v": 1, "seq": 41, "time_source": "host", "mode": "lp0"}, "lp0": {"version": 6, "source_eui": "A0A1A2A3A4A5A6A7", "session": 3, "window": 2, "slot": 4}}';
+  assert.deepEqual(frameSummary(line), {
+    seq: 41, time: 1796208136, mode: "lp0", bytes: 18, rssi: -80, snr: 9, devaddr: "0A0B0C0D", counter: 258, port: 29,
+    source: "A0A1A2A3A4A5A6A7", session: 3, window: 2, slot: 4,
+  });
+  // A frame heard passively has no LP0 part, and a station without a clock gives no time.
+  const passive = frameSummary(line.replace(/, "lp0": .*$/, "}").replace('"host"', '"none"'));
+  assert.deepEqual([passive.source, passive.window, passive.time, passive.devaddr], [null, null, null, "0A0B0C0D"]);
+  // What is no LoRaWAN frame is not read as one; what is no station line gives nothing.
+  const other = frameSummary(line.replace(data, Buffer.from([0x42, 0x69, 1, 2, 3]).toString("base64")));
+  assert.deepEqual([other.devaddr, other.counter, other.port, other.bytes], [null, null, null, 5]);
+  assert.equal(frameSummary("I (123) radio: listening"), null);
+  assert.equal(frameSummary('{"something": "else"}'), null);
+});
+
+test("the newest stored frames are read without confirming any", async () => {
+  const fake = new DemoStation({ frames: 7, perRead: 3 });
+  const station = new Station(fake, { timeoutMs: 20 });
+  const lines = await station.recentFrames(5);
+  assert.deepEqual(lines.map((line) => frameSummary(line).seq), [46, 45, 44, 43, 42]);
+  assert.equal(frameSummary(lines[0]).port, 29);
+  assert.equal((await station.ok("status")).first_unacked, "40"); // nothing was confirmed
+  assert.deepEqual(await new Station(new DemoStation({ frames: 0 }), { timeoutMs: 20 }).recentFrames(5), []);
+});
+
+test("a tracker's log becomes a file, the oldest report first", () => {
+  const csv = trackerLogCsv([
+    { id: 2, port: 13, time: 1796208140, confirmed: false, message: "930E09F60F6BABA50D1F8E090E031500" },
+    { id: 1, port: 4, time: 1796208136, confirmed: true, message: "F40E0400A00095007F7F721444550000" },
+  ]).split("\n");
+  assert.equal(csv[0], "id,time_utc,port,type,state,fix_time_utc,latitude,longitude,accuracy_m,battery_v,temperature_c,uptime_days,message_hex");
+  assert.equal(csv[1], "1,2026-12-02T10:42:16Z,4,status,confirmed,,,,,4.10,16.9,0,F40E0400A00095007F7F721444550000");
+  assert.equal(csv[2], "2,2026-12-02T10:42:20Z,13,position,waiting,2026-12-02T10:42:17Z,52.0988075,5.1251598,21,,,,930E09F60F6BABA50D1F8E090E031500");
+  assert.equal(csv[3], "");
+});
+
+test("the demo tracker gives its whole log and erases it; the demo station sounds on request", async () => {
+  const fake = new DemoStation({ frames: 0, asTracker: true });
+  const station = new Station(fake, { timeoutMs: 20 });
+  for (let i = 0; i < 12; i++) await station.ok("tracker send");
+  assert.equal((await station.trackerReports()).length, 20);
+  assert.equal((await station.trackerReports(120)).length, 26);
+  await station.ok("tracker clear");
+  assert.deepEqual(await station.trackerReports(120), []);
+  assert.equal((await station.ok("tracker get")).queued, "0");
+  assert.equal((await station.ok("status")).sound, "0");
+  assert.equal((await station.ok("sound on")).sound, "1");
+  assert.equal((await station.ok("status")).sound, "1");
+  await station.ok("sound test");
+  assert.equal(fake.beeps, 1);
 });
