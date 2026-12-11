@@ -144,3 +144,38 @@ export function readSettingsFile(text) {
   }
   return { commands, hasKey, hasPlace, station: typeof file.station === "string" ? file.station : "" };
 }
+
+// What the page offers for the test tracker's intervals, in seconds. 0 is never.
+export const TRACKER_INTERVALS = {
+  status: [0, 60, 300, 900, 3600],
+  position: [0, 30, 60, 300, 900],
+  visit: [30, 60, 120, 300, 900],
+};
+
+/**
+ * The `tracker set` command for what the page holds, checked first: the station gets nothing
+ * when a value cannot be right. An empty address or key is left as the tracker has it.
+ */
+export function trackerCommand({ devaddr, eui, nwkskey, appskey, status_s, position_s, visit_s }) {
+  const parts = [];
+  const hex = (name, label, value, digits, required = false) => {
+    const text = String(value ?? "").trim().toUpperCase();
+    if (text === "" && !required) return;
+    if (!new RegExp(`^[0-9A-F]{${digits}}$`).test(text)) throw new Error(`${label} is ${digits} hex digits.`);
+    parts.push(`${name}=${text}`);
+  };
+  hex("devaddr", "The device address", devaddr, 8);
+  hex("nwkskey", "The network session key", nwkskey, 32);
+  hex("appskey", "The application session key", appskey, 32);
+  hex("eui", "The tracker EUI", eui, 16, true);
+  if (/^0{16}$/.test(String(eui).trim())) throw new Error("The tracker EUI is not all zeros.");
+  const seconds = (name, label, value, least) => {
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < least || number > 86400) throw new Error(`${label} is ${least} to 86400 seconds.`);
+    parts.push(`${name}=${number}`);
+  };
+  seconds("status_s", "The status interval", status_s, 0);
+  seconds("position_s", "The position interval", position_s, 0);
+  seconds("visit_s", "The time between visits", visit_s, 30);
+  return `tracker set ${parts.join(" ")}`;
+}

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { bandFor, BANDS, idChoices, milliwatts, signalBars, slotChoices, snap, span, stepFrequency } from "../../station-app/station-settings.js";
+import { bandFor, BANDS, idChoices, milliwatts, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand } from "../../station-app/station-settings.js";
 
 test("every region the page offers has a band", () => {
   for (const region of [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13]) {
@@ -139,4 +139,48 @@ test("the settings of one station arrive on another", async () => {
   const { cycled: _c, active: _a, ...got } = await second.ok("lp0 get");
   const { cycled: _d, active: _b, ...sent } = await first.ok("lp0 get");
   assert.deepEqual(got, sent);
+});
+
+// ---- the test tracker ----
+
+const TRACKER = {
+  devaddr: "260b1c2d", eui: "012345FFFE6789AB", nwkskey: "000102030405060708090a0b0c0d0e0f",
+  appskey: "F0E1D2C3B4A5968778695A4B3C2D1E0F", status_s: "300", position_s: "60", visit_s: "60",
+};
+
+test("the tracker's settings become one command, checked first", () => {
+  assert.equal(
+    trackerCommand(TRACKER),
+    "tracker set devaddr=260B1C2D nwkskey=000102030405060708090A0B0C0D0E0F appskey=F0E1D2C3B4A5968778695A4B3C2D1E0F " +
+      "eui=012345FFFE6789AB status_s=300 position_s=60 visit_s=60",
+  );
+  // An empty address or key leaves what the tracker has.
+  assert.equal(trackerCommand({ ...TRACKER, devaddr: "", nwkskey: " ", appskey: "" }), "tracker set eui=012345FFFE6789AB status_s=300 position_s=60 visit_s=60");
+  assert.throws(() => trackerCommand({ ...TRACKER, devaddr: "260B1C" }), /device address is 8 hex digits/);
+  assert.throws(() => trackerCommand({ ...TRACKER, nwkskey: "xyz" }), /network session key is 32 hex digits/);
+  assert.throws(() => trackerCommand({ ...TRACKER, appskey: TRACKER.appskey + "00" }), /application session key/);
+  assert.throws(() => trackerCommand({ ...TRACKER, eui: "" }), /tracker EUI is 16 hex digits/);
+  assert.throws(() => trackerCommand({ ...TRACKER, eui: "0000000000000000" }), /not all zeros/);
+  assert.throws(() => trackerCommand({ ...TRACKER, visit_s: "10" }), /between visits is 30 to 86400/);
+  assert.throws(() => trackerCommand({ ...TRACKER, status_s: "1.5" }), /status interval/);
+  // Every interval the page offers is one the tracker takes.
+  for (const visit of TRACKER_INTERVALS.visit) assert.match(trackerCommand({ ...TRACKER, visit_s: visit }), new RegExp(`visit_s=${visit}$`));
+});
+
+test("the demo station becomes a tracker once it has its address and keys", async () => {
+  const station = new Station(new DemoStation({ frames: 0 }), { timeoutMs: 20 });
+  assert.equal((await station.ok("tracker get")).devaddr, "none");
+  await assert.rejects(station.ok("radio set tracker"), /not_provisioned/);
+  await assert.rejects(station.ok("tracker send"), /not_active/);
+  await station.ok(trackerCommand(TRACKER));
+  assert.equal((await station.ok("radio set tracker")).mode, "lp0_tracker");
+  assert.equal((await station.ok("status")).mode, "lp0_tracker");
+  await station.ok("tracker send");
+  const tracker = await station.ok("tracker get");
+  assert.deepEqual([tracker.devaddr, tracker.active, tracker.queued, tracker.visit_s], ["260B1C2D", "1", "1", "60"]);
+  await assert.rejects(station.ok("tracker set visit_s=5"), /refused/);
+  assert.equal((await station.ok("tracker stop")).mode, "lp1_monitor");
+  // The receive-only firmware has no tracker.
+  const passive = new Station(new DemoStation({ frames: 0, build: "receive_only" }), { timeoutMs: 20 });
+  await assert.rejects(passive.ok("tracker get"), /unknown_command/);
 });
