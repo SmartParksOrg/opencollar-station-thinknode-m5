@@ -14,7 +14,7 @@ Milestones M1 to M3. The LP0 station protocol (M4) waits for the released protoc
 - **M2 Passive reception:** continuous RX with two switchable profiles, frames printed as station lines over USB serial.
 - **M3 End to end:** a captured file is accepted by Protect on the dev server. This step is done by Tim, not by the firmware.
 
-State today: M1, M2 and the LP0 station of M4 are written and build. On unit B the M1 checks pass and the LP0 station variant runs, without a key (2026-12-11); it has received a frame and has never transmitted. M2's acceptance criteria and an LP0 offload have not been tried. `ROADMAP.md` says where the bench stands and what comes next. The protocol follows development version 6 (D35).
+State today: M1, M2 and the LP0 station of M4 are written and build. On unit B the M1 checks pass. On 2026-12-11 unit A as LP0 tracker offloaded to unit B as LP0 station: both transmit, and frames were stored and confirmed. M2's acceptance criteria and an offload from a real tracker have not been tried. `ROADMAP.md` says where the bench stands and what comes next. The protocol follows development version 6 (D35).
 
 Allowed in parallel, only if Tim asks for it: preparing the portable LP0 core (`lp0_codec`, `lp0_crypto`, `lp0_security`, `lp0_channel_plan`, frame timing, `lorawan_tools`) as a library without Zephyr or LR11xx dependencies, with the firmware's own fixtures as tests. Take it from the branch and commit Tim names, and expect to re-sync when the release version lands.
 
