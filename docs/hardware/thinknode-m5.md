@@ -33,16 +33,17 @@ Only when all of this works, on a bench, with an antenna on the radio:
 
 | Item | Value | Verified on device |
 | --- | --- | --- |
-| Module | Built by Meshtastic as ESP32-S3-WROOM-1-N4: 4 MB flash, no PSRAM. Read the real chip with esptool | |
-| SX1262 | NSS 17, SCK 16, MOSI 15, MISO 7, RESET 6, BUSY 5, DIO1 4, power enable 46; DIO2 as RF switch; DIO3 supplies the TCXO (3.3 V) | |
-| E-paper | Panel GDEY0154D67, controller SSD1681, 1.54 inch, 200 x 200; CS 39, DC 40, RES 41, BUSY 42, SCLK 38, MOSI 45 (its own SPI pins) | |
-| I/O expander | PCA9557 at 0x18 on I2C bus SDA 48, SCL 47: IO4 peripheral power (must be high before radio, GNSS or display work), IO5 backlight, IO1 blue LED, IO2 LED supply, IO3 red LED, IO7 GNSS revision input | |
-| RTC | PCF8563 at 0x51 on I2C SCL 1, SDA 2 | |
-| GNSS | PCB v1.0: L76K; v2.0: AG3352 (IO7 high). UART on GPIO 19 and 20, swapped between revisions; v2.0 needs GPIO10 high for the 0.8 V core rail; reset GPIO13; standby or RTC interrupt GPIO11 | |
-| Buttons | GPIO21 and GPIO14, pull-ups required | |
+| Module | ESP32-S3 (QFN56), revision v0.2, with 8 MB of embedded PSRAM (AP Memory, 3.3 V) and 4 MB of quad flash at 3.3 V (maker 0x46, device 0x4016). Meshtastic builds for an ESP32-S3-WROOM-1-N4, without PSRAM. The firmware does not use the PSRAM; its octal bus takes GPIO 33 to 37 | 2026-12-11, unit B, PCB v2.0: esptool `chip-id`, `flash-id` |
+| SX1262 | NSS 17, SCK 16, MOSI 15, MISO 7, RESET 6, BUSY 5, DIO1 4, power enable 46; DIO2 as RF switch; DIO3 supplies the TCXO (3.3 V) | 2026-12-11, unit B, PCB v2.0: answers on SPI, status 0x2a, version string `SX1261 V2D 2D02`. Reception not yet checked against a tracker |
+| E-paper | Panel GDEY0154D67, controller SSD1681, 1.54 inch, 200 x 200; CS 39, DC 40, RES 41, BUSY 42, SCLK 38, MOSI 45 (its own SPI pins) | 2026-12-11, unit B, PCB v2.0: logo and status screen upright and sharp |
+| I/O expander | PCA9557 at 0x18 on I2C bus SDA 48, SCL 47: IO4 peripheral power (must be high before radio, GNSS or display work), IO5 backlight, IO1 blue LED, IO2 LED supply, IO3 red LED, IO7 GNSS revision input. IO5 switches the supply of the front light; the knob dims it | 2026-12-11, unit B, PCB v2.0: answers at 0x18, inputs 0x94 with IO4 driven high, IO7 high. IO5 on lights the screen |
+| RTC | PCF8563 at 0x51 on I2C SCL 1, SDA 2 | 2026-12-11, unit B, PCB v2.0: answers, gave the correct UTC time at start |
+| GNSS | PCB v1.0: L76K; v2.0: AG3352 (IO7 high). UART on GPIO 19 and 20, swapped between revisions; v2.0 needs GPIO10 high for the 0.8 V core rail; reset GPIO13; standby or RTC interrupt GPIO11 | 2026-12-11, unit B, PCB v2.0: AG3352, heard at 115200 baud. No fix tried yet |
+| Buttons | GPIO21 and GPIO14, pull-ups required. GPIO21 is A, marked ">" on the case; GPIO14 is B, marked "O" | 2026-12-11, unit B, PCB v2.0: both work as A and B |
 | Buzzer | GPIO9 | |
-| Battery | ADC on GPIO8 (ADC1 channel 7), divider factor 2; USB power detect GPIO12 | |
-| Console | UART0, TX 43, RX 44, through a USB-UART bridge. Native USB is not available (GPIO19/20 carry GNSS) | |
+| Battery | ADC on GPIO8 (ADC1 channel 7), divider factor 2; USB power detect GPIO12 | 2026-12-11, unit B, PCB v2.0: 4.12 V on USB, USB sensed. Not yet checked against a multimeter |
+| Knob | The knob on top is a hardware power switch for the whole board, the USB bridge included, and dims the front light while IO5 is on. It has no pin to the processor, so the firmware cannot read it | 2026-12-11, unit B, PCB v2.0: off and on restarts the station; with IO5 on, turning it brightens the light |
+| Console | UART0, TX 43, RX 44, through a USB-UART bridge. Native USB is not available (GPIO19/20 carry GNSS). The bridge resets the chip into download mode by DTR and RTS, without a button; Windows names it "USB Serial" | 2026-12-11, unit B, PCB v2.0: esptool and the Flash page reach the boot loader by themselves; the log is clean at 921600 baud |
 
 ## First actions on unit B, before any write
 
@@ -57,15 +58,15 @@ Then restore the backup once to prove recovery. Keep the backup and the command 
 
 ## What the M1 firmware checks
 
-Flash the firmware on unit B after the restore is proven, and read the log at 115200 baud. A good run prints, in this order:
+Flash the firmware on unit B after the restore is proven, and read the log at 921600 baud. The boot ROM prints its first lines at 115200, so they look garbled. A good run prints, in this order:
 
 ```text
-I (...) main: opencollar-station-thinknode-m5 0.1.0-dev, M1 bring-up: the radio does not receive or transmit
+I (...) main: opencollar-station-thinknode-m5 0.1.0-dev, receive-only build: the radio never transmits
 I (...) board: I/O expander PCA9557 answers at 0x18
 I (...) board: expander inputs 0x.., peripheral power reads high
 I (...) board: PCB revision v1.0 (GNSS L76K)        or v2.0 (GNSS AG3352)
 I (...) radio: status 0x.. (chip mode 2), version string "SX126..."
-I (...) radio: SX126x answers on SPI, in standby; the radio is not configured and does not receive yet
+I (...) radio: SX126x answers on SPI
 I (...) display: the Smart Parks logo is on the display
 ```
 
@@ -96,20 +97,20 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 
 | Check | Unit | Date | Result |
 | --- | --- | --- | --- |
-| Chip and revision | | | |
-| Flash size | | | |
-| PSRAM | | | |
-| eFuse summary (Secure Boot, flash encryption state) | | | |
-| PCB and GNSS revision | | | |
-| Backup read | | | |
-| Backup restored, original firmware works | | | |
-| I/O expander answers, inputs byte | | | |
-| PCB revision as the firmware reads it, against the print on the PCB | | | |
-| SX1262 answers on SPI: status byte and version string | | | |
+| Chip and revision | B | 2026-12-11 | ESP32-S3 (QFN56), revision v0.2 |
+| Flash size | B | 2026-12-11 | 4 MB, quad, 3.3 V |
+| PSRAM | B | 2026-12-11 | 8 MB embedded (AP Memory, 3.3 V); not used |
+| eFuse summary (Secure Boot, flash encryption state) | B | 2026-12-11 | Secure Boot off, flash encryption off, download mode allowed |
+| PCB and GNSS revision | B | 2026-12-11 | v2.0, AG3352, as the stock firmware also found |
+| Backup read | B | 2026-12-11 | Read twice: the boot loader, partition table and both app partitions are equal; one sector of `nvs` and one of the stock firmware's file system differ, written by it when it started between the reads. The stock firmware is Meshtastic |
+| Backup restored, original firmware works | B | 2026-12-11 | Written back with esptool and verified; the stock firmware started, with its screen and Bluetooth |
+| I/O expander answers, inputs byte | B | 2026-12-11 | 0x18, inputs 0x94 |
+| PCB revision as the firmware reads it, against the print on the PCB | B | 2026-12-11 | v2.0 from IO7; the PCB print not yet read |
+| SX1262 answers on SPI: status byte and version string | B | 2026-12-11 | Status 0x2a (standby), `SX1261 V2D 2D02`, which the SX1262 also reports |
 | Frames received in `lp1_monitor` next to a tracker; RSSI and SNR plausible | | | |
 | Frames received in `lp0_discovery`: DISCOVER pings of a tracker | | | |
 | Serial at 921600 baud through the USB-UART bridge, no lost characters | | | |
-| E-paper: the logo shows, upright and not mirrored, after one refresh | | | |
+| E-paper: the logo shows, upright and not mirrored, after one refresh | B | 2026-12-11 | Yes |
 | Clock chip answers; a time set by `time set` is still there after a restart | | | |
 | GNSS: receiver heard, at which speed; a fix outdoors; GPIO19 and 20 usable as a serial port | | | |
 | GNSS health in `status` and on the screen: `absent` with the GPS switch off, `searching` indoors, `fix` with a plausible satellite count outdoors, `asleep` half an hour after | | | |
@@ -117,10 +118,10 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 | LP0 station hears every DISCOVER of a tracker with the radio sleeping between listens (count against the tracker's own log); if not, build with `CONFIG_STATION_LP0_CYCLED_LISTEN` off and note the difference | | | |
 | Current of the station: waiting for a tracker, in a visit, with GNSS asleep | | | |
 | Bluetooth: visible after a long press, pairing with the code, `status` answered; an LP0 offload still works while it is on | | | |
-| Buttons: which is A (GPIO21) and which is B (GPIO14); pressed reads low | | | |
+| Buttons: which is A (GPIO21) and which is B (GPIO14); pressed reads low | B | 2026-12-11 | A is ">", B is "O"; both work |
 | Battery voltage against a multimeter (divider 2); USB power sense | | | |
-| Status screen readable, 20 columns by 11 rows | | | |
-| Station app, Flash: port found, bootloader entered without a button, firmware boots | | | |
+| Status screen readable, 20 columns by 11 rows | B | 2026-12-11 | Readable. The GNSS line is cut off: `searching 0 sats` is too long |
+| Station app, Flash: port found, bootloader entered without a button, firmware boots | B | 2026-12-11 | Yes, on Windows with Chrome. The port picker also offers the laptop's own serial port; picking that one gives "Failed to initialize" |
 | Station app, Flash: after Connect the installer opens with the picked port at step 3; also from Chrome on an Android phone with a USB cable | | | |
 | GNSS accuracy: `accuracy_m` in `status` against the distance to a known point, under an open sky | | | |
 | `heard`: an LP1 tracker in LP1 monitor mode and a tracker's offload in LP0 station mode appear with the right address or EUI, count and signal | | | |

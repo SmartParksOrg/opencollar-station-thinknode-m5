@@ -14,13 +14,13 @@ Milestones M1 to M3. The LP0 station protocol (M4) waits for the released protoc
 - **M2 Passive reception:** continuous RX with two switchable profiles, frames printed as station lines over USB serial.
 - **M3 End to end:** a captured file is accepted by Protect on the dev server. This step is done by Tim, not by the firmware.
 
-State today: M1, M2 and the LP0 station of M4 are written and build, and have not run on a device. The protocol follows development version 6 (D35).
+State today: M1, M2 and the LP0 station of M4 are written and build. On unit B the M1 checks pass and the receive-only firmware runs (2026-12-11); M2's acceptance criteria and the LP0 station have not been tried on a device. The protocol follows development version 6 (D35).
 
 Allowed in parallel, only if Tim asks for it: preparing the portable LP0 core (`lp0_codec`, `lp0_crypto`, `lp0_security`, `lp0_channel_plan`, frame timing, `lorawan_tools`) as a library without Zephyr or LR11xx dependencies, with the firmware's own fixtures as tests. Take it from the branch and commit Tim names, and expect to re-sync when the release version lands.
 
 In scope since 2026-12-06 (Tim): the Smart Parks logo on the e-paper at start (D20), and the public station app (D19).
 
-There is no ThinkNode M5 at hand yet (Tim, 2026-12-06). Work continues as far as it can without one; everything that touches hardware is marked "not run on a device" and is validated when the first unit arrives. Do not present such code as working.
+Two ThinkNode M5 units are at hand (2026-12-11). Unit B is the test unit: backed up, restored once and flashed with this firmware; its backup is kept outside the repository. Unit A is still in its box on the original firmware. What `docs/hardware/thinknode-m5.md` does not record as verified is still "not run on a device"; do not present such code as working.
 
 Out of scope until told otherwise: LP0 discovery replies and sessions on the air, flash frame log, GNSS, the status screen on the display, buttons, BLE, WiFi, OTA, Secure Boot, flash encryption.
 

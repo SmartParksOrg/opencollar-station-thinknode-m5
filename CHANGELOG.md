@@ -40,3 +40,4 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - `status` gives the GNSS accuracy in metres, `accuracy_m`, in place of `hdop`.
 - The Manage page sets frequencies and power on a scale with a slider, and offers reply slots and station id as choices.
 - The Manage page exports an LP0 station's settings to a file, with or without the key, and imports such a file.
+- The hardware facts of the ThinkNode M5 verified on unit B: chip, flash, 8 MB PSRAM, eFuses, backup and restore, expander, radio, display, clock chip, GNSS, buttons, knob and battery.

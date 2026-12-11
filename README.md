@@ -2,7 +2,7 @@
 
 Open-source firmware that turns an [Elecrow ThinkNode M5](https://www.elecrow.com/) (ESP32-S3, SX1262) into a handheld OpenCollar station.
 
-**Status: M2 passive reception, written and not yet run on a device.** The firmware powers the board, shows the Smart Parks logo, listens on one channel and prints every frame as a station line over USB serial. There is no ThinkNode M5 at hand yet; everything that touches hardware is validated when the first unit arrives. See `ROADMAP.md`.
+**Status: M2 passive reception, running on the first unit.** The firmware powers the board, shows the Smart Parks logo and the status screen, listens on one channel and prints every frame as a station line over USB serial. On the first ThinkNode M5 (unit B, 2026-12-11) the M1 checks pass; reception has not yet been checked against a tracker, and the LP0 station has not run on a device. See `ROADMAP.md` and `docs/hardware/thinknode-m5.md`.
 
 ## What it is
 
@@ -93,7 +93,7 @@ Its radio settings are those of the collar firmware by default (EU868, 869.15 MH
 
 | Board | Module | Radio | Status |
 | --- | --- | --- | --- |
-| Elecrow ThinkNode M5 | ESP32-S3, 4 MB flash, no PSRAM (to be verified) | SX1262 | Bring-up |
+| Elecrow ThinkNode M5 | ESP32-S3, 4 MB flash, 8 MB PSRAM (not used) | SX1262 | Bring-up on unit B: M1 checks pass |
 
 The pins and their verification state are in `docs/hardware/thinknode-m5.md`. Other hardware gets its own repository.
 
