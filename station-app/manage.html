@@ -533,7 +533,7 @@
 
       <section class="card" id="tracker" hidden>
         <header><h2>Tracker settings</h2></header>
-        <p class="hint">What this M5 is as an LP0 tracker: its device address and keys, and how often it reports. Its cluster key, reply slots and radio settings are those of the LP0 card above. As a tracker it transmits by itself.</p>
+        <p class="hint">What this M5 is as an LP0 tracker. It made itself a device address and session keys; register them in Protect, or enter your own. The cluster key, reply slots and radio settings are those of the LP0 card above.</p>
         <div class="fields">
           <div class="field">
             <label for="tracker-devaddr">Device address</label>
@@ -1024,7 +1024,7 @@
     // or as a tracker. The buttons connect to it, and so do manage.html?demo=1 and manage.html?demo=tracker.
     const connectDemo = (asTracker) => guard(async () => {
       const { DemoStation } = await import("./station-demo.js");
-      await connected(new DemoStation({ live: true, tracker: true, asTracker }), "Demo");
+      await connected(new DemoStation({ live: true, asTracker }), "Demo");
     });
     $("connect-demo").addEventListener("click", connectDemo(false));
     $("connect-demo-tracker").addEventListener("click", connectDemo(true));

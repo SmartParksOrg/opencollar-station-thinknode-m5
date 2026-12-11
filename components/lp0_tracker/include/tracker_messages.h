@@ -93,6 +93,12 @@ void tracker_queue_remove(tracker_queue_t *queue, size_t first, size_t count);
  */
 size_t tracker_records_payload(const tracker_queue_t *queue, size_t first, size_t count, uint8_t *out, size_t capacity);
 
+/**
+ * A device address of a tracker's own making, from four random bytes: in the range LoRaWAN
+ * leaves to private and experimental networks (network id 0 or 1), and never zero.
+ */
+void tracker_random_address(const uint8_t random[4], uint8_t address[4]);
+
 /** The credentials of a LoRaWAN device that was activated by hand (ABP). */
 typedef struct {
     uint8_t address[4];       /**< DevAddr, high byte first as people write it */

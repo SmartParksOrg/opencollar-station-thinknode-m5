@@ -55,7 +55,8 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 
 ### Changed
 
-- The Flash page offers one firmware, the latest build of the LP0 variant, in two steps (D103). It offered receive only as the default and the LP0 station as a test firmware.
+- A device makes itself a device address and session keys at its first start, so the LP0 tracker mode needs only the cluster key (D104).
+- The Flash page offers one firmware, the latest build of the LP0 variant (D103): its second step names the version instead of offering a choice. It offered receive only as the default and the LP0 station as a test firmware.
 - In the menu a press that changes nothing no longer redraws the screen.
 - The e-paper no longer flashes at every change (D99): the menu, the GNSS screen, the Bluetooth code and the status use a fast update. A full refresh is left at start and, on the status screen, after 20 fast updates.
 - The tracker's position interval is its GNSS fix interval (D98): it wakes the receiver for a new fix each time and reports only that fix. Before, positions between two fixes repeated the last one.

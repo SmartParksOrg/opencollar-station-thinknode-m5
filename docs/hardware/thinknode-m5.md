@@ -4,7 +4,7 @@ The values below come from the Meshtastic board definition (commit `1f77961`, `v
 
 Verify each row on the device in M1 and fill in the last column: the date, the unit (A or B), the PCB revision and what was measured or read. A row without an entry is not verified, and code must not rely on it silently.
 
-Unit A stays on its original firmware until the backup and restore procedure is proven on unit B.
+Unit A stayed on its original firmware until the backup and restore procedure was proven on unit B. On 2026-12-11 unit A (PCB v2.0) was backed up in full, erased and flashed with this firmware; it starts and answers `info` and `status`.
 
 ## The first hour with a unit
 

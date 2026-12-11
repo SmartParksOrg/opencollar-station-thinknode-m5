@@ -39,7 +39,7 @@ typedef struct {
     menu_mode_t mode;
     bool may_transmit;    /**< the LP0 station variant: it has transmit power and maybe more modes */
     bool station_ready;   /**< the station mode can be chosen: key and place are set */
-    bool tracker_ready;   /**< the tracker mode can be chosen: address and keys are set too */
+    bool tracker_ready;   /**< the tracker mode can be chosen: the cluster key is set */
     bool bluetooth;
     bool gnss_always_on;
     int8_t power_dbm;
