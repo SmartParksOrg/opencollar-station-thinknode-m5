@@ -106,6 +106,18 @@ size_t tracker_records_payload(const tracker_queue_t *queue, size_t first, size_
     return offset;
 }
 
+void tracker_random_address(const uint8_t random[4], uint8_t address[4])
+{
+    /* The top seven bits of an address are the network's id: 0 and 1 are for anyone's own use. */
+    address[0] = random[0] & 0x03;
+    address[1] = random[1];
+    address[2] = random[2];
+    address[3] = random[3];
+    if ((address[0] | address[1] | address[2] | address[3]) == 0) {
+        address[3] = 1;
+    }
+}
+
 /* The block LoRaWAN 1.0 starts its encryption stream and its MIC with: a first byte, the
    direction (0 for an uplink), the address and the counter low byte first, and a last byte. */
 static void lorawan_block(uint8_t first, const tracker_keys_t *keys, uint16_t counter, uint8_t last, uint8_t block[16])

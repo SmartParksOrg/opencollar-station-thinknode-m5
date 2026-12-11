@@ -37,7 +37,7 @@ typedef struct {
     bool has_address;
     bool has_network_key;
     bool has_application_key;
-    uint8_t address[4];          /**< DevAddr, high byte first */
+    uint8_t address[4];          /**< DevAddr, high byte first; random until the user sets one */
     uint8_t network_key[16];     /**< NwkSKey */
     uint8_t application_key[16]; /**< AppSKey */
     uint8_t eui[8];              /**< the tracker's EUI in a DISCOVER; by default the station EUI of this M5 */
@@ -75,7 +75,7 @@ typedef struct {
 /** Read the tracker's settings. `battery_mv` gives the battery voltage for the status message. Call after lp0_station_init(). */
 esp_err_t lp0_tracker_init(uint16_t (*battery_mv)(void));
 
-/** True when the device address, both keys and the cluster key are set. */
+/** True when the cluster key is set. The device address and both keys are always there: a device makes its own at its first start. */
 bool lp0_tracker_provisioned(void);
 
 /** True when the tracker mode was on when the device last stopped: it starts in it again. */

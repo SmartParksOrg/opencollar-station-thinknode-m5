@@ -126,6 +126,19 @@ static void test_waiting_for_a_fix(void)
     CHECK(tracker_fix_check(100000, 220000, true, 2, 120000) == TRACKER_FIX_NEW);
 }
 
+static void test_an_address_of_its_own(void)
+{
+    uint8_t address[4];
+    /* Any random bytes give an address in the private range: its first byte is 0 to 3. */
+    tracker_random_address((const uint8_t[]){0xFF, 0xA1, 0xB2, 0xC3}, address);
+    CHECK(address[0] == 0x03 && address[1] == 0xA1 && address[2] == 0xB2 && address[3] == 0xC3);
+    tracker_random_address((const uint8_t[]){0x54, 0x00, 0x00, 0x07}, address);
+    CHECK(address[0] == 0x00 && address[3] == 0x07);
+    /* Never the address zero. */
+    tracker_random_address((const uint8_t[]){0xFC, 0x00, 0x00, 0x00}, address);
+    CHECK(address[0] == 0 && address[1] == 0 && address[2] == 0 && address[3] == 1);
+}
+
 static void test_lorawan(void)
 {
     /* Worked out with OpenSSL and accepted by the LoRaWAN code of Smart Parks Protect
@@ -160,6 +173,7 @@ int main(void)
     test_messages();
     test_records();
     test_waiting_for_a_fix();
+    test_an_address_of_its_own();
     test_lorawan();
     printf("%d checks, %d failures\n", s_checks, s_failures);
     return s_failures == 0 ? 0 : 1;

@@ -359,6 +359,28 @@ esp_err_t lp0_tracker_init(uint16_t (*battery_mv)(void))
     ESP_RETURN_ON_FALSE(err == ESP_OK || err == ESP_ERR_NVS_NOT_FOUND, err, TAG, "transmit counter");
     s_counter = s_counter_end;
 
+    /* A device comes with an address and session keys of its own: random, made once and kept.
+       Only the cluster key is the user's to give. What the user sets later replaces them. */
+    if (!has_keys()) {
+        uint8_t random[4];
+        if (!s_settings.has_address) {
+            port_random(NULL, random, sizeof(random));
+            tracker_random_address(random, s_settings.address);
+            s_settings.has_address = true;
+        }
+        if (!s_settings.has_network_key) {
+            port_random(NULL, s_settings.network_key, sizeof(s_settings.network_key));
+            s_settings.has_network_key = true;
+        }
+        if (!s_settings.has_application_key) {
+            port_random(NULL, s_settings.application_key, sizeof(s_settings.application_key));
+            s_settings.has_application_key = true;
+        }
+        ESP_RETURN_ON_ERROR(nvs_set_blob(s_nvs, NVS_SETTINGS, &s_settings, sizeof(s_settings)), TAG, "tracker settings");
+        ESP_RETURN_ON_ERROR(nvs_commit(s_nvs), TAG, "tracker settings");
+        ESP_LOGI(TAG, "this device made itself a device address and session keys");
+    }
+
     /* The chip's own temperature, for the status message. The tracker works without it. */
     const temperature_sensor_config_t sensor = TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10, 80);
     if (temperature_sensor_install(&sensor, &s_temperature) != ESP_OK || temperature_sensor_enable(s_temperature) != ESP_OK) {
@@ -422,7 +444,7 @@ static void keep_wanted(bool wanted)
 esp_err_t lp0_tracker_begin(void)
 {
     ESP_RETURN_ON_FALSE(lp0_tracker_provisioned(), ESP_ERR_INVALID_STATE, TAG,
-                        "set the cluster key, the device address and the two keys first");
+                        "set the cluster key first");
     lp0_station_end();
     lp0_station_settings_t cluster;
     lp0_station_get_settings(&cluster);

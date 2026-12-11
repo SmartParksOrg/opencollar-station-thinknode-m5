@@ -18,7 +18,7 @@ There is no release yet. After the first release, only the latest tagged release
 | DevAddr of trackers in range | In clear text in every frame | The same |
 | Cluster master key | Not present in the default firmware | In the LP0 station variant: in the `cfg` partition, in the clear. It is set and can be read back in the clear, over the cable or over Bluetooth by a host that gave the code on the screen (D68, D87) |
 | The station's own GNSS track | Not present | Stored with the frames from M5 |
-| Device keys of trackers, LP1 session keys | Never | Never; they do not leave the server. A device set up as an LP0 tracker (D92) holds the device address and session keys its user gave it, in the `cfg` partition in the clear, readable back like the cluster key. Give it an address and keys of its own, never those of another tracker |
+| Device keys of trackers, LP1 session keys | Never | Never; they do not leave the server. A device set up as an LP0 tracker (D92) holds a device address and session keys, made by the device itself or given by its user, in the `cfg` partition in the clear, readable back like the cluster key. Give it an address and keys of its own, never those of another tracker |
 
 A station cannot decrypt the frames it carries. A person who holds a station can read which DevAddr was heard, when and how strong, and from M5 where the station was.
 

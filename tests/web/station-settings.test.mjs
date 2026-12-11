@@ -167,14 +167,21 @@ test("the tracker's settings become one command, checked first", () => {
   for (const visit of TRACKER_INTERVALS.visit) assert.match(trackerCommand({ ...TRACKER, visit_s: visit }), new RegExp(`visit_s=${visit}$`));
 });
 
-test("the demo station becomes a tracker once it has its address and keys", async () => {
-  const station = new Station(new DemoStation({ frames: 0 }), { timeoutMs: 20 });
-  assert.equal((await station.ok("tracker get")).devaddr, "none");
+test("a device has an address and keys of its own, and is a tracker once it has the cluster key", async () => {
+  const station = new Station(new DemoStation({ frames: 0, provisioned: false }), { timeoutMs: 20 });
+  const made = await station.ok("tracker get");
+  assert.match(made.devaddr, /^0[0-3][0-9A-F]{6}$/); // in the range for private networks
+  assert.match(made.nwkskey, /^[0-9A-F]{32}$/);
+  assert.match(made.appskey, /^[0-9A-F]{32}$/);
+  // Only the cluster key is missing.
   await assert.rejects(station.ok("radio set tracker"), /not_provisioned/);
   await assert.rejects(station.ok("tracker send"), /not_active/);
-  await station.ok(trackerCommand(TRACKER));
+  await station.ok("lp0 key 00112233445566778899aabbccddeeff");
+  await station.ok("lp0 place 0 10");
   assert.equal((await station.ok("radio set tracker")).mode, "lp0_tracker");
   assert.equal((await station.ok("status")).mode, "lp0_tracker");
+  // The user's own address and keys replace the ones the device made.
+  await station.ok(trackerCommand(TRACKER));
   await station.ok("tracker send");
   const tracker = await station.ok("tracker get");
   assert.deepEqual([tracker.devaddr, tracker.active, tracker.queued, tracker.visit_s], ["260B1C2D", "1", "2", "60"]);
@@ -213,7 +220,7 @@ test("the map shows a few hundred metres around the position", () => {
 });
 
 test("the demo tracker reports, and a station confirms what waited", async () => {
-  const fake = new DemoStation({ frames: 0, tracker: true });
+  const fake = new DemoStation({ frames: 0 });
   const station = new Station(fake, { timeoutMs: 20 });
   assert.deepEqual(await station.trackerReports(), []);
   await station.ok("radio set tracker");

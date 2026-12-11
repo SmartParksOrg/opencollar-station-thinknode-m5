@@ -13,7 +13,7 @@ const FRAME =
   '"lp0": {"version": 6, "source_eui": "A0A1A2A3A4A5A6A7", "session": 1, "window": 1, "slot": 0}}';
 
 export class DemoStation {
-  constructor({ frames = 5, perRead = 2, lines = null, build = "lp0_station", provisioned = true, live = false, code = null, tracker = false, asTracker = false } = {}) {
+  constructor({ frames = 5, perRead = 2, lines = null, build = "lp0_station", provisioned = true, live = false, code = null, asTracker = false } = {}) {
     // A station reached over Bluetooth wants the code on its screen first; `code` is that code.
     this.code = code;
     this.wrongCodes = 0;
@@ -44,15 +44,17 @@ export class DemoStation {
     this.mode = this.provisioned ? "lp0_station" : "lp1_monitor";
     // The collar firmware's default radio settings.
     this.radio = { region: 1, bounds: 1, listen_hz: 869150000, answer_hz: 869150000, sf: 7, bw: 250, cr: 1, power: 22 };
-    // The tracker of the same firmware: no address and no keys until someone gives them.
-    this.tracker = { devaddr: null, nwkskey: null, appskey: null, eui: "012345FFFE6789AB", status_s: 300, position_s: 60, visit_s: 60, queued: 0 };
-    // `tracker`: a station that is also set up as a tracker, with a made-up address and keys.
-    if (tracker) Object.assign(this.tracker, { devaddr: "260B1C2D", nwkskey: "000102030405060708090A0B0C0D0E0F", appskey: "F0E1D2C3B4A5968778695A4B3C2D1E0F" });
+    // The tracker of the same firmware. A device makes itself an address and session keys at its
+    // first start; these are made up, as everything in the demo is.
+    this.tracker = {
+      devaddr: "010B1C2D", nwkskey: "000102030405060708090A0B0C0D0E0F", appskey: "F0E1D2C3B4A5968778695A4B3C2D1E0F",
+      eui: "012345FFFE6789AB", status_s: 300, position_s: 60, visit_s: 60, queued: 0,
+    };
     this.reports = [];
     this.reportId = 0;
     this.confirmed = 0;
     // `asTracker`: it starts in tracker mode, with a first report waiting.
-    if (tracker && asTracker && this.provisioned) {
+    if (asTracker && this.provisioned) {
       this.mode = "lp0_tracker";
       this.report();
     }
@@ -291,8 +293,8 @@ export class DemoStation {
     this.tracker.queued = 0;
   }
 
-  /** A tracker needs the cluster key, its device address and its two keys. */
+  /** A tracker needs the cluster key; its address and session keys it has from its first start. */
   trackerProvisioned() {
-    return this.key !== null && this.tracker.devaddr !== null && this.tracker.nwkskey !== null && this.tracker.appskey !== null;
+    return this.key !== null;
   }
 }

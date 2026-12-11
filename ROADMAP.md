@@ -2,7 +2,7 @@
 
 The sequence proves the radio link and the Protect round trip with the least code first: frames out over USB into the existing pipeline by M3, before any display, BLE or WiFi work. Milestones and acceptance criteria come from the architecture review of 2026-12-02, adjusted to the decisions in `docs/decisions.md`.
 
-**Current: first unit on the bench.** M1 is met on unit B (2026-12-11): the backup restored the original firmware, and the station firmware starts with the expander, power rails, PCB revision and SX1262 as expected. M2 runs: unit B received its first frame, from a RangerEdge on the LP0 discovery channel. Its criteria still need a tracker and a gateway. Unit A is in its box on the original firmware.
+**Current: first unit on the bench.** M1 is met on unit B (2026-12-11): the backup restored the original firmware, and the station firmware starts with the expander, power rails, PCB revision and SX1262 as expected. M2 runs: unit B received its first frame, from a RangerEdge on the LP0 discovery channel. Its criteria still need a tracker and a gateway. Unit A was backed up and flashed with the same firmware on 2026-12-11, to be the tracker in tests with unit B.
 
 ## Where the bench stands
 
@@ -25,6 +25,14 @@ Found on the bench and not fixed yet:
 | The 8 MB of PSRAM is not used | `sdkconfig.defaults` |
 | `tools/station.py` needs a serial port of Linux or macOS; on Windows the station is reached with the Manage page | `tools/` |
 | Some documents still describe the state before a unit was at hand: the out-of-scope list in `CLAUDE.md`, "two commands" in the README, `lp0_core` "called by nothing" and "added later" in `ARCHITECTURE.md`, the "now" column in `SECURITY.md`, a comment in `main/CMakeLists.txt` | The files named |
+
+Asked for and not built yet (Tim, 2026-12-11):
+
+| What | Where | Notes |
+| --- | --- | --- |
+| See the stored data in the app, in every mode. As a station: a table of the stored frames while connected, with what can be read of each without its keys: time, sender, size, signal, session, window and slot. As a tracker: its log of status and position reports, readable because the tracker made them itself; download the log; erase it | `station-app/manage.html`, `components/control`, `components/lp0_tracker` | A station can download its frames today, and a tracker shows its last 20 reports. Missing: the station's table, and download and erase for the tracker |
+| The screens of the device in the documentation, as a short guide to using it: status, menu, GNSS, About, the Bluetooth code. Kept up to date when a screen changes | `README.md` or a page under `docs/`, pictures drawn by the host test's own code | The host tests already draw every screen with the real font, so the pictures can be made from the code |
+| Sound from the buzzer when a station stores new LP0 frames, for a device that lies around or sits in a pocket. Off by default, switched on in the settings, on the device and in the app | `components/board`, `components/ui`, `components/lp0_station` | The buzzer is on GPIO9 by the board's pin list; not verified on a unit yet |
 
 | Milestone | Depends on | Deliverables | Acceptance criteria |
 | --- | --- | --- | --- |

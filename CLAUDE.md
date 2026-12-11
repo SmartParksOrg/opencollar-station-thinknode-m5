@@ -20,7 +20,7 @@ Allowed in parallel, only if Tim asks for it: preparing the portable LP0 core (`
 
 In scope since 2026-12-06 (Tim): the Smart Parks logo on the e-paper at start (D20), and the public station app (D19). In scope since 2026-12-11 (Tim): the LP0 tracker mode, a mode in its own right that also serves to try a station with the second M5 (D91 to D93, D97).
 
-Two ThinkNode M5 units are at hand (2026-12-11). Unit B is the test unit: backed up, restored once and flashed with this firmware; its backup is kept outside the repository. Unit A is still in its box on the original firmware. What `docs/hardware/thinknode-m5.md` does not record as verified is still "not run on a device"; do not present such code as working.
+Two ThinkNode M5 units are at hand (2026-12-11). Unit B is the test unit: backed up, restored once and flashed with this firmware; its backup is kept outside the repository. Unit A was backed up and flashed with this firmware on 2026-12-11, after the restore was proven on unit B; its backup is kept outside the repository too. What `docs/hardware/thinknode-m5.md` does not record as verified is still "not run on a device"; do not present such code as working.
 
 Out of scope until told otherwise: LP0 discovery replies and sessions on the air, flash frame log, GNSS, the status screen on the display, buttons, BLE, WiFi, OTA, Secure Boot, flash encryption.
 
@@ -34,7 +34,7 @@ Out of scope until told otherwise: LP0 discovery replies and sessions on the air
 - Transmit is guarded by `CONFIG_STATION_RADIO_TX_ENABLE`, which is off by default and stays off in `sdkconfig.defaults`. The station app offers one firmware, the latest build of the LP0 variant (D103); the receive-only build stays in CI and is flashed by cable. All transmit code sits inside that guard and is reached only through `radio_transmit()`, called only by the LP0 station and by the LP0 tracker of the same firmware (D91). Never transmit on LP1 (D41).
 - All code, comments, docs and issues in English.
 - Record every design decision in `docs/decisions.md` with date and reason.
-- The two devices: unit A stays on original firmware until the backup and restore procedure is proven on unit B.
+- The two devices: make a full backup of a unit's original flash before the first write, as was done for units A and B. Keep backups out of the repository.
 - Dependencies: ESP-IDF, for the SX1262 Semtech `sx126x_driver` with an own HAL or RadioLib, and ESP Web Tools for the station app. Anything else: ask first and add it to `LICENSING.md`.
 - The station app is public (D19). Before the first release it is published by hand from `main` with the `station-app` workflow; never publish a build whose CI is not green.
 
