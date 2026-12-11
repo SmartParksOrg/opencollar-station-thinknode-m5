@@ -1,5 +1,5 @@
 /*
- * Host tests of the LP0 test tracker: whole visits between the tracker logic and the
+ * Host tests of the LP0 tracker: whole visits between the tracker logic and the
  * station logic of this repository, over a radio made of a few variables.
  * Every key, address, EUI and frame here is made up.
  */

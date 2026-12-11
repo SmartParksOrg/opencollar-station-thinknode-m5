@@ -142,6 +142,10 @@
     .heard .id { font-family: ui-monospace, monospace; font-weight: 600; overflow-wrap: anywhere; }
     .heard .count { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
     .heard .sub { font-size: 0.85rem; color: var(--muted-foreground); }
+    /* A tracker's reports: the same rows without the signal bars. */
+    .heard.reports li { grid-template-columns: 1fr auto; }
+    .heard.reports .waiting { color: var(--muted-foreground); font-weight: 500; }
+    .map { display: block; width: 100%; height: 15rem; border: 1px solid var(--border); border-radius: 0.6rem; margin-bottom: 0.9rem; }
     .heard .sub.when { text-align: right; }
 
     /* A tick box with its words, as high as a button so that it sits in a row of them. */
@@ -357,6 +361,27 @@
         <dl id="status"></dl>
       </section>
 
+      <section class="card" id="tracker-now" hidden>
+        <header>
+          <h2>Tracker</h2>
+          <button id="tracker-send" class="quiet">Send now</button>
+        </header>
+        <dl id="tracker-counts"></dl>
+      </section>
+
+      <section class="card" id="tracker-place" hidden>
+        <header><h2>Position</h2></header>
+        <iframe class="map" id="tracker-map" title="Map with the tracker's position" loading="lazy" referrerpolicy="no-referrer" hidden></iframe>
+        <dl id="tracker-gnss"></dl>
+        <p class="hint" id="tracker-place-note"></p>
+      </section>
+
+      <section class="card" id="tracker-reports-card" hidden>
+        <header><h2>Reports</h2></header>
+        <ul class="heard reports" id="tracker-reports"></ul>
+        <p class="hint" id="tracker-reports-note"></p>
+      </section>
+
       <section class="card" id="heard-card" hidden>
         <header>
           <h2>Heard</h2>
@@ -376,7 +401,7 @@
         </div>
       </section>
 
-      <section class="card">
+      <section class="card" id="frames-card">
         <header><h2>Stored frames</h2></header>
         <div class="row">
           <button id="download"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download</button>
@@ -387,7 +412,7 @@
       </section>
 
       <section class="card" id="lp0" hidden>
-        <header><h2>LP0 station</h2></header>
+        <header><h2 id="lp0-title">LP0 station</h2></header>
         <div class="field">
           <label for="key">Cluster master key</label>
           <div class="row">
@@ -499,8 +524,8 @@
       </section>
 
       <section class="card" id="tracker" hidden>
-        <header><h2>LP0 test tracker</h2></header>
-        <p class="hint">Lets this M5 play a tracker, to test another station. It offloads status and position messages of its own, under the device address and keys below. In this mode it transmits by itself. The cluster key, reply slots and radio settings are those of the LP0 station above.</p>
+        <header><h2>Tracker settings</h2></header>
+        <p class="hint">What this M5 is as an LP0 tracker: its device address and keys, and how often it reports. Its cluster key, reply slots and radio settings are those of the LP0 card above. As a tracker it transmits by itself.</p>
         <div class="fields">
           <div class="field">
             <label for="tracker-devaddr">Device address</label>
@@ -538,9 +563,7 @@
         </div>
         <div class="row">
           <button id="save-tracker"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
-          <button id="tracker-send" class="quiet">Send now</button>
         </div>
-        <dl id="tracker-counts"></dl>
       </section>
     </div>
   </main>
@@ -555,7 +578,7 @@
 
   <script type="module">
     import { Station } from "./station-protocol.js";
-    import { bandFor, idChoices, milliwatts, POWER_DBM, readSettingsFile, settingsFile, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand } from "./station-settings.js";
+    import { bandFor, decodeReport, idChoices, mapUrl, milliwatts, POWER_DBM, readSettingsFile, reportText, settingsFile, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand } from "./station-settings.js";
     import { bluetoothSupported, connectBluetooth, connectSerial, serialSupported } from "./station-transports.js";
 
     const $ = (id) => document.getElementById(id);
@@ -648,6 +671,8 @@
       const inStep = values.time_source !== "none" && off <= TIME_TOLERANCE_S;
       const from = { host: "app", rtc: "clock chip", gnss: "GNSS" }[values.time_source];
       shown.clock = values.time_source === "none" ? "not set" : inStep ? `in step · ${from}` : `${Math.round(off)} s off · ${from}`;
+      // A tracker stores no frames, and its position has a card of its own.
+      if (values.mode === "lp0_tracker") for (const key of ["stored", "rx", "gnss", "position"]) delete shown[key];
       pairs($("status"), Object.fromEntries(Object.keys(LABELS).filter((key) => key in shown).map((key) => [LABELS[key], shown[key]])));
       // A clock that is in step gets a check mark.
       const clock = [...$("status").children].find((cell) => cell.firstChild.textContent === LABELS.clock)?.lastChild;
@@ -803,7 +828,7 @@
       showTuner("radio-power");
     };
 
-    // The test tracker: its own address, keys and intervals, and what it has done.
+    // The tracker: its own address, keys and intervals, and what it has done.
     const intervalChoices = (select, kind, current) => {
       const offered = [...new Set([...TRACKER_INTERVALS[kind], current])].sort((a, b) => a - b);
       select.replaceChildren(
@@ -819,11 +844,11 @@
     const showTracker = async ({ settings = true } = {}) => {
       const reply = await station.request("tracker get");
       const last = reply[reply.length - 1];
-      // A firmware from before the test tracker does not know the command.
+      // A firmware from before the tracker does not know the command.
       const known = last.startsWith("ok");
       $("tracker").hidden = !known;
       $("mode-tracker").hidden = !known;
-      if (!known) return;
+      if (!known) return null;
       const tracker = Object.fromEntries(last.slice(3).split(" ").map((pair) => pair.split("=")));
       if (settings) {
         $("tracker-devaddr").value = tracker.devaddr === "none" ? "" : tracker.devaddr;
@@ -834,13 +859,69 @@
         intervalChoices($("tracker-position"), "position", Number(tracker.position_s));
         intervalChoices($("tracker-visit"), "visit", Number(tracker.visit_s));
       }
+      return tracker;
+    };
+
+    // A device in tracker mode is shown as a tracker: what it is doing, where it is and what it
+    // reported. What only a station has makes room.
+    let mapShown = "";
+    const showTrackerView = async (status, tracker) => {
+      const isTracker = status.mode === "lp0_tracker" && tracker !== null;
+      for (const id of ["tracker-now", "tracker-place", "tracker-reports-card"]) $(id).hidden = !isTracker;
+      $("frames-card").hidden = isTracker;
+      $("lp0-title").textContent = isTracker ? "LP0 cluster" : "LP0 station";
+      if (!isTracker) return;
+      $("heard-card").hidden = true;
+
+      const next = Number(tracker.next_visit_s);
       pairs($("tracker-counts"), {
-        "Tracker": tracker.active === "1" ? tracker.state : "off",
-        "Messages waiting": tracker.queued,
-        "Messages confirmed": tracker.messages_confirmed,
+        "Doing": tracker.state,
+        "Reports waiting": tracker.queued,
+        "Reports confirmed": tracker.messages_confirmed,
+        "Next look for a station": tracker.state !== "waiting" ? "now" : Number(tracker.queued) === 0 ? "when there is a report" : next > 0 ? `in ${span(next)}` : "now",
         "Visits": `${tracker.complete} complete, ${tracker.partial} partial, ${tracker.lost} lost`,
-        "DISCOVERs": `${tracker.discovers} sent, ${tracker.unanswered} unanswered`,
+        "Looked for a station": `${tracker.discovers} times, ${tracker.unanswered} unanswered`,
       });
+
+      // Where the tracker is, on a small map. The frame is loaded again only when the place changed.
+      const hasPosition = Number(status.fix_age) >= 0;
+      const accuracy = Number(status.accuracy_m) > 0 ? `±${status.accuracy_m} m` : "not known";
+      pairs($("tracker-gnss"), {
+        "Position": hasPosition ? `${Number(status.lat).toFixed(5)}, ${Number(status.lon).toFixed(5)}` : "not known",
+        "Fix": hasPosition ? `${span(Number(status.fix_age))} ago` : "none yet",
+        "GNSS": { absent: "no receiver heard", searching: "searching", fix: "fix", asleep: "asleep after a fix", lost: "no fix found" }[status.gnss] ?? status.gnss,
+        "Satellites": status.sats,
+        "Accuracy": accuracy,
+      });
+      const place = hasPosition ? mapUrl(Number(status.lat), Number(status.lon)) : "";
+      if (place !== mapShown) {
+        mapShown = place;
+        $("tracker-map").hidden = !hasPosition;
+        if (hasPosition) $("tracker-map").src = place;
+      }
+      $("tracker-place-note").textContent = hasPosition
+        ? "The map comes from openstreetmap.org, which gets the position to draw it."
+        : "No position yet. A position report is made once the GNSS receiver has a fix.";
+
+      const reports = (await station.trackerReports()) ?? [];
+      $("tracker-reports-note").hidden = reports.length > 0;
+      $("tracker-reports-note").textContent = "No reports yet since the tracker started.";
+      const now = Math.floor(Date.now() / 1000);
+      $("tracker-reports").replaceChildren(
+        ...reports.map((report) => {
+          const text = reportText(decodeReport(report.port, report.message));
+          const row = document.createElement("li");
+          const cell = (className, content) => Object.assign(document.createElement("span"), { className, textContent: content });
+          const age = now - report.time;
+          row.append(
+            cell("id", text.title),
+            cell(report.confirmed ? "count" : "count waiting", report.confirmed ? "confirmed" : "waiting"),
+            cell("sub", text.detail),
+            cell("sub when", age >= 0 && age < 30 * 86400 ? `${span(age)} ago` : "time not set"),
+          );
+          return row;
+        }),
+      );
     };
 
     // `settings: false` leaves the LP0 fields alone: someone may be typing in them.
@@ -864,12 +945,14 @@
       $("lp0").hidden = !isStation;
       $("mode-station").hidden = !isStation;
       if (isStation && settings) await showLp0();
+      let tracker = null;
       if (isStation) {
-        await showTracker({ settings });
+        tracker = await showTracker({ settings });
       } else {
         $("tracker").hidden = true;
         $("mode-tracker").hidden = true;
       }
+      await showTrackerView(status, tracker ?? null);
     };
 
     $("tracker-keys-show").addEventListener("click", () => {
@@ -929,10 +1012,10 @@
     };
 
     // The demo station is made of JavaScript: it lets the page be tried without a device.
-    // The button connects to it, and so does manage.html?demo=1.
+    // The button connects to it, and so does manage.html?demo=1; manage.html?demo=tracker starts it as a tracker.
     const connectDemo = guard(async () => {
       const { DemoStation } = await import("./station-demo.js");
-      await connected(new DemoStation({ live: true }), "Demo");
+      await connected(new DemoStation({ live: true, tracker: true, asTracker: new URLSearchParams(location.search).get("demo") === "tracker" }), "Demo");
     });
     $("connect-demo").addEventListener("click", connectDemo);
     if (new URLSearchParams(location.search).has("demo")) await connectDemo();

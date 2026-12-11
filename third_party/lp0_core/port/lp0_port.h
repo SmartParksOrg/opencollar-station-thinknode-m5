@@ -69,7 +69,7 @@ struct lp0_port_part {
 int lp0_port_cmac(const uint8_t key[16], const struct lp0_port_part *parts, size_t count, uint8_t tag[16]);
 
 /**
- * One block of AES-128, encrypted. The LP0 core does not use it; the test tracker builds the
+ * One block of AES-128, encrypted. The LP0 core does not use it; the tracker builds the
  * LoRaWAN frames it offloads with it. Returns 0, or a non-zero value on a crypto failure.
  */
 int lp0_port_aes128_encrypt(const uint8_t key[16], const uint8_t in[16], uint8_t out[16]);

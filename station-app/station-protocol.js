@@ -193,6 +193,20 @@ export class Station {
     });
   }
 
+  /**
+   * A tracker's last messages, the newest first: `id`, `port`, `time`, `confirmed` and the
+   * `message` in hex. Null from a firmware that has no tracker.
+   */
+  async trackerReports() {
+    const reply = await this.request("tracker reports");
+    const final = reply[reply.length - 1];
+    if (!final.startsWith("ok")) return null;
+    return reply.slice(0, -1).map((line) => {
+      const report = fields(line);
+      return { id: Number(report.id), port: Number(report.port), time: Number(report.time), confirmed: report.confirmed === "1", message: report.message };
+    });
+  }
+
   /** Tell the station that every frame up to `last` is safely kept. It may then erase them. */
   acknowledge(last) {
     return this.ok(`frames ack ${last}`);

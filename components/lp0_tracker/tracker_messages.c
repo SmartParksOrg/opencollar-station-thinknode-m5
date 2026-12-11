@@ -1,5 +1,5 @@
 /*
- * The test tracker's messages, records and LoRaWAN frames, see tracker_messages.h. Plain C.
+ * The tracker's messages, records and LoRaWAN frames, see tracker_messages.h. Plain C.
  */
 
 #include "tracker_messages.h"

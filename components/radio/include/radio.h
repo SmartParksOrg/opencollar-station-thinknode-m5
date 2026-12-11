@@ -4,7 +4,7 @@
  * Without CONFIG_STATION_RADIO_TX_ENABLE, which is the default, the command set in radio.c
  * holds only what reception needs: the firmware has no transmit command at all. With the
  * option on, radio_transmit() exists, for the LP0 protocol and nothing else: the station and
- * the test tracker (docs/decisions.md, D13, D23, D41 and D91).
+ * the tracker (docs/decisions.md, D13, D23, D41 and D91).
  */
 
 #pragma once
@@ -109,7 +109,7 @@ esp_err_t radio_set_tx_power(int8_t power_dbm);
  * radio_receive() as RADIO_EVENT_TX_DONE or RADIO_EVENT_TX_FAILED; after it the radio is in
  * standby until the next radio_listen().
  *
- * For the LP0 protocol only: the station and the test tracker. Nothing transmits on LP1.
+ * For the LP0 protocol only: the station and the tracker. Nothing transmits on LP1.
  */
 esp_err_t radio_transmit(const radio_profile_t *setting, const uint8_t *frame, size_t length, int64_t at_uptime_us);
 #endif

@@ -71,7 +71,7 @@ Changes made to these files, also noted in each header:
 
 - `lp0_scan_types.h` holds only the operation and scan type definitions of the firmware's `lp0_communication.h`; the rest of that header belongs to its LR11xx radio layer.
 
-Nothing else. The files under `port/` and `tests/` are this repository's own work: byte order helpers, AES-128 CMAC and the AES-128 block (the block for the test tracker's LoRaWAN frames, D92), the LoRa time on air from the SX1261/2 datasheet, the public parameter and region codes of the Semtech drivers, and a settings structure with only the fields a station has.
+Nothing else. The files under `port/` and `tests/` are this repository's own work: byte order helpers, AES-128 CMAC and the AES-128 block (the block for the tracker's LoRaWAN frames, D92), the LoRa time on air from the SX1261/2 datasheet, the public parameter and region codes of the Semtech drivers, and a settings structure with only the fields a station has.
 
 ### Not taken, and not to be taken
 

@@ -89,13 +89,15 @@ It transmits inside the LP0 protocol only, never on LP1. As a station it only an
 
 Its radio settings are those of the collar firmware by default (EU868, 869.15 MHz, SF7 at 250 kHz) and can be changed on the station, with the Manage page or `lp0 set`; they must match the trackers. By default it sends at 22 dBm, as the collar firmware does. That is above the 25 mW most sub-bands between 863 and 870 MHz allow in Europe: whoever deploys a station sets the power the place allows.
 
-### Testing with two units: the LP0 test tracker
+### The LP0 tracker mode
 
-The LP0 station firmware has one more mode, **LP0 tracker**, for testing: a second M5 plays the tracker, so a station can be tried without a collar or a RangerEdge (D91 to D93 in `docs/decisions.md`). It has not run on a device yet.
+The LP0 station firmware has one more mode, **LP0 tracker**: the M5 is a tracker itself (D91 to D93, D97 in `docs/decisions.md`). It makes a status message (port 4) and a position from its GNSS fix (port 13) at their intervals, as a collar does, keeps them until a station is in range, and offloads them over LP0. With two units, one is the tracker and the other the station, and no collar or RangerEdge is needed. It has not run on a device yet.
 
-Set it up on the Manage page, in the card "LP0 test tracker", or with `tracker set`: a device address, a network and an application session key. Give both units the same cluster key, reply slots and radio settings. Then choose the mode LP0 tracker. The tracker makes a status message (port 4) and a position from its GNSS fix (port 13) at their intervals, as a collar does, and looks for a station while messages wait. What the station stores are LoRaWAN uplinks on port 29 under the tracker's address and keys; register a test device with those in Protect to see them decoded.
+Set it up on the Manage page, in the card "Tracker settings", or with `tracker set`: a device address, a network and an application session key. It needs the cluster key, reply slots and radio settings of its stations. Then choose the mode LP0 tracker. In this mode the Manage page shows the tracker: what it is doing, where it is on a small map, and its last reports with whether a station has confirmed them. What a station stores are LoRaWAN uplinks on port 29 under the tracker's address and keys; register a device with those in Protect to see them decoded.
 
-In this mode the M5 transmits by itself, a DISCOVER at every visit interval. Set the power to what the place allows, and to something low when the two units share a desk.
+What it does not have of a collar: its messages wait in memory, 120 at most, and a restart loses them; it has no accelerometer; and it reports its type as a RangerEdge.
+
+In this mode the M5 transmits by itself, a DISCOVER at every visit interval while messages wait. Set the power to what the place allows, and to something low when two units share a desk.
 
 ## Supported hardware
 
@@ -204,7 +206,7 @@ The station app is a web app for Chrome or Edge, public at **https://smartparkso
 
 **1 · Flash** installs the firmware over the USB cable, for people who do not want a toolchain. It is built on [ESP Web Tools](https://esphome.github.io/esp-web-tools/). Until the first release it carries development builds of `main` that have not been validated on a device. Step 1 connects the M5, step 2 then offers the receive-only firmware, the default, and the LP0 station, marked as a test firmware (D57 in `docs/decisions.md`), and step 3 flashes. It needs Chrome or Edge on a computer; ESP Web Tools also supports Chrome on Android over a USB cable, which is not tried with an M5 yet.
 
-**2 · Manage** talks to a station over the USB cable or over Bluetooth: status, who the station heard, the mode, the LP0 settings with the cluster key (hidden until you ask for it), and the stored frames as a file for Protect. The LP0 settings can be saved as a file, with or without the key, and given to another station. It follows a connected station by itself, keeps its clock in step and shows what the station is doing. Its Demo card connects to a simulated LP0 station with made-up settings and frames, to try the page without a device; adding `?demo=1` to the address does the same. For Bluetooth, hold the ">" button on the station until the screen shows a code, and type that code on the page. There is no pairing in the system's settings.
+**2 · Manage** talks to a station over the USB cable or over Bluetooth: status, who the station heard, the mode, the LP0 settings with the cluster key (hidden until you ask for it), and the stored frames as a file for Protect. The LP0 settings can be saved as a file, with or without the key, and given to another station. It follows a connected station by itself, keeps its clock in step and shows what the station is doing. A station in LP0 tracker mode is shown as a tracker: what it is doing, where it is on a small map from openstreetmap.org, and its last reports. Its Demo card connects to a simulated LP0 station with made-up settings and frames, to try the page without a device; adding `?demo=1` to the address does the same, and `?demo=tracker` starts it as a tracker. For Bluetooth, hold the ">" button on the station until the screen shows a code, and type that code on the page. There is no pairing in the system's settings.
 
 To try the app with your own builds:
 

@@ -1,5 +1,5 @@
 /*
- * AES-128 CMAC for the LP0 core on the station, and the AES-128 block for the test tracker,
+ * AES-128 CMAC for the LP0 core on the station, and the AES-128 block for the tracker,
  * with the mbedTLS of ESP-IDF.
  * This repository's own work (MIT).
  */

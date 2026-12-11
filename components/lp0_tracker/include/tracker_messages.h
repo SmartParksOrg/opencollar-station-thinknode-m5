@@ -1,5 +1,5 @@
 /*
- * What the LP0 test tracker offloads: OpenCollar messages as a collar makes them, kept as
+ * What the LP0 tracker offloads: OpenCollar messages as a collar makes them, kept as
  * records, and packed into LoRaWAN uplinks on port 29 as a collar packs its flash log.
  *
  * The formats are those of the OpenCollar Edge firmware: a status message on port 4, a short
