@@ -49,4 +49,4 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 
 ### Fixed
 
-- In LP0 listen mode the screen showed a wrong sender: it read an LP0 frame's address as that of a LoRaWAN uplink.
+- In LP0 listen mode the screen showed a wrong sender, and the list of heard senders had its address backwards: an LP0 frame carries its address after two marker bytes, low byte first.
