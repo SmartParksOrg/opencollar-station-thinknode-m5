@@ -4,7 +4,8 @@
  *
  * Button A lights the screen and shows the status when it is out of date; held for a second
  * and a half it switches Bluetooth on for ten minutes, or off. Button B goes to the next mode: LP1 monitor, LP0 listen,
- * and in the LP0 station variant, when the station has its key and place, LP0 station.
+ * and in the LP0 station variant, when the station has its key and place, LP0 station, and when
+ * it has a device address and keys, LP0 tracker.
  */
 
 #pragma once

@@ -30,7 +30,7 @@ extern "C" {
 #define SCREEN_ROWS           (SCREEN_HEIGHT / SCREEN_FONT_HEIGHT)
 
 typedef struct {
-    const char *mode;         /**< "LP1 monitor", "LP0 listen" or "LP0 station" */
+    const char *mode;         /**< "LP1 monitor", "LP0 listen", "LP0 station" or "LP0 tracker" */
     const char *state;        /**< what the station is doing, a few words */
     uint32_t stored;          /**< frames in flash */
     bool log_full;

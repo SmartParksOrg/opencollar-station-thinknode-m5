@@ -1,7 +1,7 @@
 idf_component_register(
     SRCS "ui.c" "screen.c"
     INCLUDE_DIRS "include"
-    PRIV_REQUIRES board display radio capture frame_log lp0_station timekeeping transfer_ble
+    PRIV_REQUIRES board display radio capture frame_log lp0_station lp0_tracker timekeeping transfer_ble
                   esp_driver_gpio esp_adc esp_timer esp_app_format
     # The screen font as a binary PBM, made by tools/make_logo_bitmap.py from DejaVu Sans Mono.
     EMBED_FILES "font_10x18.pbm"

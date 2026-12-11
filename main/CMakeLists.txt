@@ -1,6 +1,6 @@
 idf_component_register(
     SRCS "main.c"
-    # lp0_core and lp0_station are required so that CI compiles them for the station; nothing
-    # calls them until the station mode is wired to the radio.
-    PRIV_REQUIRES lp0_core lp0_station frame_log control heard board radio ui timekeeping capture transfer_serial transfer_ble nvs_flash esp_app_format
+    # The receive-only firmware compiles the LP0 core and the protocol logic of the station and
+    # the test tracker too, so they stay compiling; it calls none of them.
+    PRIV_REQUIRES lp0_core lp0_station lp0_tracker frame_log control heard board radio ui timekeeping capture transfer_serial transfer_ble nvs_flash esp_app_format
 )

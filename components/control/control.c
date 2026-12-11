@@ -25,6 +25,7 @@
 #include "frame_log.h"
 #include "heard.h"
 #include "lp0_station.h"
+#include "lp0_tracker.h"
 #include "radio.h"
 #include "timekeeping.h"
 #include "transfer_ble.h"
@@ -66,25 +67,48 @@ static void respond(const context_t *context, const char *format, ...)
     context->reply(line, context->arg);
 }
 
-static bool lp0_active(void)
+/* The mode by its name: one of the two that transmit, or what the radio listens to. */
+static const char *mode_name(void)
 {
 #if CONFIG_STATION_RADIO_TX_ENABLE
-    return lp0_station_active();
-#else
-    return false;
+    if (lp0_tracker_active()) {
+        return "lp0_tracker";
+    }
+    if (lp0_station_active()) {
+        return "lp0_station";
+    }
 #endif
+    return radio_profile()->name;
 }
 
 /* What the station is doing, in one word: the passive modes only ever listen. */
 static const char *station_state(void)
 {
 #if CONFIG_STATION_RADIO_TX_ENABLE
+    if (lp0_tracker_active()) {
+        return lp0_tracker_state();
+    }
     if (lp0_station_active()) {
         return lp0_station_state();
     }
 #endif
     return "listening";
 }
+
+#if CONFIG_STATION_RADIO_TX_ENABLE
+/* The station mode and the tracker mode never run together. */
+static esp_err_t begin_station(void)
+{
+    lp0_tracker_end();
+    return lp0_station_begin();
+}
+
+static void end_transmitting_modes(void)
+{
+    lp0_tracker_end();
+    lp0_station_end(); /* a visit in progress is dropped; what was stored stays */
+}
+#endif
 
 /* ---- the commands ---- */
 
@@ -117,7 +141,7 @@ static void on_status(const context_t *context)
             "ok mode=%s state=%s stored=%" PRIu32 " first_unacked=%" PRIu32 " next_seq=%" PRIu32
             " full=%d time=%lld time_source=%s uptime=%lld rx=%" PRIu32 " crc_errors=%" PRIu32 " dropped=%" PRIu32
             " battery_mv=%u usb=%d ble=%d gnss=%s gnss_age=%lld sats=%u accuracy_m=%u lat=%s%ld.%07ld lon=%s%ld.%07ld fix_age=%lld",
-            lp0_active() ? "lp0_station" : radio_profile()->name, station_state(), log.records, log.first_unacknowledged,
+            mode_name(), station_state(), log.records, log.first_unacknowledged,
             log.next_sequence, log.free_bytes == 0, (long long)now, timekeeping_source_name(source),
             (long long)(esp_timer_get_time() / 1000000), radio.frames, radio.crc_errors, radio.dropped,
             (unsigned)ui_battery_mv(), (int)ui_usb_power(), (int)transfer_ble_is_on(), timekeeping_gnss_state_name(gnss.state),
@@ -145,7 +169,7 @@ static void on_radio(const context_t *context, const char *arguments)
     radio_profile_id_t profile;
     if (strcmp(arguments, "get") == 0) {
         const radio_profile_t *now = radio_profile();
-        respond(context, "ok mode=%s hz=%" PRIu32 " sf=%u bw=%u", lp0_active() ? "lp0_station" : now->name,
+        respond(context, "ok mode=%s hz=%" PRIu32 " sf=%u bw=%u", mode_name(),
                 now->frequency_hz, now->spreading_factor, now->bandwidth_khz);
         return;
     }
@@ -154,16 +178,20 @@ static void on_radio(const context_t *context, const char *arguments)
     }
 #if CONFIG_STATION_RADIO_TX_ENABLE
     if (strcmp(arguments, "station") == 0) {
-        respond(context, lp0_station_begin() == ESP_OK ? "ok mode=lp0_station" : "err not_provisioned");
+        respond(context, begin_station() == ESP_OK ? "ok mode=lp0_station" : "err not_provisioned");
+        return;
+    }
+    if (strcmp(arguments, "tracker") == 0) {
+        respond(context, lp0_tracker_begin() == ESP_OK ? "ok mode=lp0_tracker" : "err not_provisioned");
         return;
     }
 #endif
     if (radio_profile_by_name(arguments, &profile) != ESP_OK) {
-        respond(context, "err usage radio get | radio set lp1|lp0%s", STATION_BUILD ? "|station" : "");
+        respond(context, "err usage radio get | radio set lp1|lp0%s", STATION_BUILD ? "|station|tracker" : "");
         return;
     }
 #if CONFIG_STATION_RADIO_TX_ENABLE
-    lp0_station_end(); /* a visit in progress is dropped; what was stored stays */
+    end_transmitting_modes();
 #endif
     if (radio_set_profile(profile) != ESP_OK) {
         respond(context, "err radio");
@@ -286,19 +314,125 @@ static void on_lp0(const context_t *context, const char *arguments)
         if (!understood) {
             respond(context, "err usage lp0 set region= bounds= listen_hz= answer_hz= sf= bw= cr= power=");
         } else {
-            respond(context, lp0_station_set_radio(&radio) == ESP_OK ? "ok" : "err refused");
+            esp_err_t err = lp0_station_set_radio(&radio);
+            if (err == ESP_OK && lp0_tracker_active()) {
+                err = lp0_tracker_begin(); /* a tracker that is running goes on with the new settings */
+            }
+            respond(context, err == ESP_OK ? "ok" : "err refused");
         }
     } else if (sscanf(arguments, "place %u %u", &id, &count) == 2) {
         respond(context, count > 0 && count <= 255 && id < count && lp0_station_set_place((uint8_t)id, (uint8_t)count) == ESP_OK
                              ? "ok"
                              : "err usage lp0 place <id> <count>, the id below the count");
     } else if (strcmp(arguments, "start") == 0) {
-        respond(context, lp0_station_begin() == ESP_OK ? "ok mode=lp0_station" : "err not_provisioned");
+        respond(context, begin_station() == ESP_OK ? "ok mode=lp0_station" : "err not_provisioned");
     } else if (strcmp(arguments, "stop") == 0) {
-        lp0_station_end();
+        end_transmitting_modes();
         respond(context, radio_set_profile(RADIO_PROFILE_LP1_MONITOR) == ESP_OK ? "ok mode=lp1_monitor" : "err radio");
     } else {
         respond(context, "err usage lp0 get | lp0 key <32 hex digits> | lp0 place <id> <count> | lp0 set name=value ... | lp0 start | lp0 stop");
+    }
+}
+
+/* Hex digits to bytes. True when `text` is exactly `count` bytes of them. */
+static bool parse_hex(const char *text, uint8_t *bytes, size_t count)
+{
+    if (strlen(text) != 2 * count) {
+        return false;
+    }
+    for (size_t i = 0; i < count; i++) {
+        unsigned byte;
+        if (sscanf(text + 2 * i, "%2x", &byte) != 1) {
+            return false;
+        }
+        bytes[i] = (uint8_t)byte;
+    }
+    return true;
+}
+
+static void format_hex(char *out, const uint8_t *bytes, size_t count)
+{
+    for (size_t i = 0; i < count; i++) {
+        snprintf(out + 2 * i, 3, "%02X", bytes[i]);
+    }
+}
+
+/* The test tracker: its own address and keys, its intervals, and its mode. */
+static void on_tracker(const context_t *context, const char *arguments)
+{
+    lp0_tracker_settings_t settings;
+    lp0_tracker_get_settings(&settings);
+    if (strcmp(arguments, "get") == 0) {
+        char address[9] = "none", network_key[33] = "none", application_key[33] = "none", eui[17];
+        if (settings.has_address) {
+            format_hex(address, settings.address, sizeof(settings.address));
+        }
+        if (settings.has_network_key) {
+            format_hex(network_key, settings.network_key, sizeof(settings.network_key));
+        }
+        if (settings.has_application_key) {
+            format_hex(application_key, settings.application_key, sizeof(settings.application_key));
+        }
+        format_hex(eui, settings.eui, sizeof(settings.eui));
+        lp0_tracker_counts_t counts;
+        lp0_tracker_get_counts(&counts);
+        respond(context,
+                "ok devaddr=%s nwkskey=%s appskey=%s eui=%s status_s=%" PRIu32 " position_s=%" PRIu32 " visit_s=%" PRIu32
+                " active=%d state=%s queued=%" PRIu32 " refused=%" PRIu32 " discovers=%" PRIu32 " unanswered=%" PRIu32
+                " complete=%" PRIu32 " partial=%" PRIu32 " lost=%" PRIu32 " frames_confirmed=%" PRIu32
+                " messages_confirmed=%" PRIu32,
+                address, network_key, application_key, eui, settings.status_seconds, settings.position_seconds,
+                settings.visit_seconds, (int)lp0_tracker_active(), lp0_tracker_state(), counts.queued, counts.refused,
+                counts.discovers, counts.unanswered, counts.visits_complete, counts.visits_partial, counts.visits_lost,
+                counts.frames_confirmed, counts.messages_confirmed);
+    } else if (strncmp(arguments, "set ", 4) == 0) {
+        /* "tracker set name=value ...": the settings named are changed, the others stay. */
+        char copy[200];
+        snprintf(copy, sizeof(copy), "%s", arguments + 4);
+        bool understood = strlen(arguments + 4) < sizeof(copy);
+        for (char *token = strtok(copy, " "); token != NULL && understood; token = strtok(NULL, " ")) {
+            char *equals = strchr(token, '=');
+            if (equals == NULL) {
+                understood = false;
+                break;
+            }
+            *equals = '\0';
+            const char *value = equals + 1;
+            if (strcmp(token, "devaddr") == 0) {
+                understood = settings.has_address = parse_hex(value, settings.address, sizeof(settings.address));
+            } else if (strcmp(token, "nwkskey") == 0) {
+                understood = settings.has_network_key =
+                    parse_hex(value, settings.network_key, sizeof(settings.network_key));
+            } else if (strcmp(token, "appskey") == 0) {
+                understood = settings.has_application_key =
+                    parse_hex(value, settings.application_key, sizeof(settings.application_key));
+            } else if (strcmp(token, "eui") == 0) {
+                understood = parse_hex(value, settings.eui, sizeof(settings.eui));
+            } else if (strcmp(token, "status_s") == 0) {
+                settings.status_seconds = (uint32_t)strtoul(value, NULL, 10);
+            } else if (strcmp(token, "position_s") == 0) {
+                settings.position_seconds = (uint32_t)strtoul(value, NULL, 10);
+            } else if (strcmp(token, "visit_s") == 0) {
+                settings.visit_seconds = (uint32_t)strtoul(value, NULL, 10);
+            } else {
+                understood = false;
+            }
+        }
+        if (!understood) {
+            respond(context, "err usage tracker set devaddr=<8 hex> nwkskey=<32 hex> appskey=<32 hex> eui=<16 hex> "
+                             "status_s= position_s= visit_s=");
+        } else {
+            respond(context, lp0_tracker_set_settings(&settings) == ESP_OK ? "ok" : "err refused");
+        }
+    } else if (strcmp(arguments, "start") == 0) {
+        respond(context, lp0_tracker_begin() == ESP_OK ? "ok mode=lp0_tracker" : "err not_provisioned");
+    } else if (strcmp(arguments, "stop") == 0) {
+        end_transmitting_modes();
+        respond(context, radio_set_profile(RADIO_PROFILE_LP1_MONITOR) == ESP_OK ? "ok mode=lp1_monitor" : "err radio");
+    } else if (strcmp(arguments, "send") == 0) {
+        respond(context, lp0_tracker_send_now() == ESP_OK ? "ok" : "err not_active");
+    } else {
+        respond(context, "err usage tracker get | tracker set name=value ... | tracker start | tracker stop | tracker send");
     }
 }
 #endif
@@ -410,6 +544,8 @@ static void handle_line(char *line, control_reply_t reply, void *arg)
 #if CONFIG_STATION_RADIO_TX_ENABLE
     } else if (strncmp(text, "lp0 ", 4) == 0) {
         on_lp0(&context, text + 4);
+    } else if (strncmp(text, "tracker ", 8) == 0) {
+        on_tracker(&context, text + 8);
 #endif
     } else if (strncmp(text, "ota ", 4) == 0) {
         static char reply_text[64];
