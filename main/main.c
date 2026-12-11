@@ -37,30 +37,36 @@ static const char *TAG = "main";
 #define FRAME_TASK_STACK_BYTES 4096
 #define COUNTERS_LOG_SECONDS   60
 
-/* The address a LoRaWAN frame says it comes from: four bytes after the first, low byte first. */
-static uint32_t lorawan_address(const radio_frame_t *frame)
+/*
+ * The address a frame says it comes from, 0 when it is too short to hold one. Both kinds
+ * carry it low byte first: a LoRaWAN uplink after its first byte, an LP0 frame after its
+ * two marker bytes.
+ */
+static uint32_t sender_address(const radio_frame_t *frame)
 {
-    if (frame->size < 12) {
-        return 0;
+    if (strcmp(frame->profile.mode, "lp1") == 0) {
+        return frame->size < 12 ? 0
+                                : (uint32_t)frame->data[1] | (uint32_t)frame->data[2] << 8 |
+                                      (uint32_t)frame->data[3] << 16 | (uint32_t)frame->data[4] << 24;
     }
-    return (uint32_t)frame->data[1] | (uint32_t)frame->data[2] << 8 | (uint32_t)frame->data[3] << 16 |
-           (uint32_t)frame->data[4] << 24;
+    return frame->size < 6 ? 0
+                           : (uint32_t)frame->data[2] | (uint32_t)frame->data[3] << 8 |
+                                 (uint32_t)frame->data[4] << 16 | (uint32_t)frame->data[5] << 24;
 }
 
 /*
- * A frame heard in a passive mode goes into the list of heard senders. A LoRaWAN uplink is
- * known by its device address; an LP0 frame by the address in its header, high byte first.
+ * A frame heard in a passive mode goes into the list of heard senders, under the address
+ * it says it comes from, written high byte first as people read it.
  */
 static void note_sender(const radio_frame_t *frame)
 {
-    if (strcmp(frame->profile.mode, "lp1") == 0) {
-        if (frame->size >= 12) {
-            const uint8_t address[4] = {frame->data[4], frame->data[3], frame->data[2], frame->data[1]};
-            heard_note(HEARD_LP1_TRACKER, address, sizeof(address), frame->rssi_dbm, frame->snr_db);
-        }
-    } else if (frame->size >= 6) {
-        heard_note(HEARD_LP0_SENDER, &frame->data[2], 4, frame->rssi_dbm, frame->snr_db);
+    const bool lp1 = strcmp(frame->profile.mode, "lp1") == 0;
+    if (frame->size < (lp1 ? 12 : 6)) {
+        return;
     }
+    const uint32_t sender = sender_address(frame);
+    const uint8_t address[4] = {(uint8_t)(sender >> 24), (uint8_t)(sender >> 16), (uint8_t)(sender >> 8), (uint8_t)sender};
+    heard_note(lp1 ? HEARD_LP1_TRACKER : HEARD_LP0_SENDER, address, sizeof(address), frame->rssi_dbm, frame->snr_db);
 }
 
 /* Every frame the radio hands over becomes one line on the serial port. */
@@ -76,10 +82,7 @@ static void frame_task(void *arg)
             /* The station takes every event; what it stores it also prints. */
             if (received) {
                 if (frame.event == RADIO_EVENT_FRAME && frame.size >= 6) {
-                    /* An LP0 frame carries its sender's address in its header, high byte first. */
-                    ui_note_frame((uint32_t)frame.data[2] << 24 | (uint32_t)frame.data[3] << 16 |
-                                      (uint32_t)frame.data[4] << 8 | frame.data[5],
-                                  frame.rssi_dbm, frame.snr_db);
+                    ui_note_frame(sender_address(&frame), frame.rssi_dbm, frame.snr_db);
                 }
                 lp0_station_handle(&frame);
             }
@@ -87,7 +90,7 @@ static void frame_task(void *arg)
         } else
 #endif
         if (received && frame.event == RADIO_EVENT_FRAME) {
-            ui_note_frame(lorawan_address(&frame), frame.rssi_dbm, frame.snr_db);
+            ui_note_frame(sender_address(&frame), frame.rssi_dbm, frame.snr_db);
             note_sender(&frame);
             ESP_ERROR_CHECK(capture_line(&frame, line, sizeof(line)));
             ESP_ERROR_CHECK(transfer_serial_write_line(line));
