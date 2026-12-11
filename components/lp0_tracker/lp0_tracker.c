@@ -42,6 +42,8 @@ static const char *TAG = "tracker";
 #define VISIT_SECONDS_MIN  30u
 /* How long the tracker waits for a fix it asked for, at most; a shorter position interval is the limit. */
 #define FIX_WAIT_MS_MAX    180000
+/* The first status message waits this long after the mode starts, for the clock and the battery reading. */
+#define FIRST_STATUS_MS    15000
 /* The M5 has no type of its own among the OpenCollar devices: it reports as a RangerEdge. */
 #define DEVICE_TYPE        0x55
 
@@ -61,6 +63,7 @@ static lp0_tracker_settings_t s_settings = {
 static uint16_t s_counter;
 static uint16_t s_counter_end;
 static int64_t s_next_status_ms;
+static bool s_first_status_due;  /* the status message of the start has not been made yet */
 static int64_t s_next_position_ms;
 static int64_t s_next_visit_ms;
 static int64_t s_fix_asked_ms;   /* when the tracker asked the GNSS receiver for a fix; 0: it waits for none */
@@ -466,14 +469,15 @@ esp_err_t lp0_tracker_begin(void)
     const int err = lp0_tracker_start(&s_tracker, &settings, &PORT, now_ms());
     s_active = err == 0;
     if (s_active) {
-        /* A status message at once, as a collar sends one when it starts; then a first visit. */
+        /* A status message soon, as a collar sends one when it starts, and then a first visit.
+           Not at once: a device that starts as a tracker has not read its clock and its battery yet. */
         const int64_t now = now_ms();
-        queue_status();
-        s_next_status_ms = now + (int64_t)s_settings.status_seconds * 1000;
+        s_next_status_ms = now + FIRST_STATUS_MS;
+        s_first_status_due = true;
         s_next_position_ms = now;
         s_fix_asked_ms = 0;
         s_visit_after_fix = false;
-        s_next_visit_ms = now + 5000;
+        s_next_visit_ms = now + FIRST_STATUS_MS + 2000;
     }
     xSemaphoreGive(s_lock);
     ESP_RETURN_ON_FALSE(err == 0, ESP_FAIL, TAG, "the tracker settings are refused (%d)", err);
@@ -633,7 +637,9 @@ void lp0_tracker_tick(void)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     if (s_active) {
         const int64_t now = now_ms();
-        if (s_settings.status_seconds != 0 && now >= s_next_status_ms) {
+        /* The one at the start is made whatever the interval, also when that is "never". */
+        if ((s_first_status_due || s_settings.status_seconds != 0) && now >= s_next_status_ms) {
+            s_first_status_due = false;
             s_next_status_ms = now + (int64_t)s_settings.status_seconds * 1000;
             queue_status();
         }
