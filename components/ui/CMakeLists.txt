@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "ui.c" "screen.c"
+    SRCS "ui.c" "screen.c" "menu.c"
     INCLUDE_DIRS "include"
     PRIV_REQUIRES board display radio capture frame_log lp0_station lp0_tracker timekeeping transfer_ble
                   esp_driver_gpio esp_adc esp_timer esp_app_format

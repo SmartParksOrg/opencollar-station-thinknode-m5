@@ -4,14 +4,17 @@
 
 #include "timekeeping.h"
 
+#include <stdatomic.h>
 #include <string.h>
 
 #include "driver/i2c_master.h"
 #include "driver/uart.h"
+#include "esp_check.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "nvs.h"
 
 #include "board.h"
 #include "time_formats.h"
@@ -27,6 +30,10 @@ static const char *TAG = "time";
 #define GNSS_TASK_STACK      4096
 #define GNSS_SLEEP_S          1800   /* after a fix the receiver sleeps this long */
 #define GNSS_SEARCH_S         300    /* and then looks for a new fix for at most this long */
+#define GNSS_FIX_GONE_S       30     /* a receiver that stays awake has lost its fix after this long without one */
+/* Whether the receiver stays awake is kept in the default settings partition. */
+#define NVS_NAMESPACE         "gnss"
+#define NVS_ALWAYS_ON         "always_on"
 
 static portMUX_TYPE s_lock = portMUX_INITIALIZER_UNLOCKED;
 static i2c_master_dev_handle_t s_rtc;
@@ -36,6 +43,9 @@ static struct {
     uint8_t satellites;
     uint16_t hdop_tenths;
 } s_gnss;
+
+static atomic_bool s_always_on;      /* the receiver does not sleep after a fix */
+static TaskHandle_t s_gnss_task;
 
 static void gnss_state(timekeeping_gnss_state_t state)
 {
@@ -170,6 +180,7 @@ static void gnss_task(void *arg)
 
     int64_t last_time_set_s = -GNSS_TIME_EVERY_S;
     int64_t search_since_s = esp_timer_get_time() / 1000000;
+    int64_t last_fix_s = 0;
     bool had_fix = false;
     for (;;) {
         gnss_fix_t fix;
@@ -186,8 +197,9 @@ static void gnss_task(void *arg)
         const bool fixed = heard && nmea_parse_rmc(line, &fix) && fix.valid;
         const int64_t uptime_s = esp_timer_get_time() / 1000000;
         /* The receiver is the hungriest part after the processor. Once the station knows
-           the time and where it is, the receiver sleeps, and wakes now and then to check. */
-        if (had_fix && (fixed || uptime_s - search_since_s >= GNSS_SEARCH_S)) {
+           the time and where it is, the receiver sleeps, and wakes now and then to check,
+           unless it is set to stay awake. */
+        if (!atomic_load(&s_always_on) && had_fix && (fixed || uptime_s - search_since_s >= GNSS_SEARCH_S)) {
             if (fixed) {
                 portENTER_CRITICAL(&s_lock);
                 s_position.latitude_e7 = fix.latitude_e7;
@@ -199,7 +211,8 @@ static void gnss_task(void *arg)
             /* Asleep after a fix; "lost" stays in view while the receiver rests after a search that found nothing. */
             gnss_state(fixed ? TIMEKEEPING_GNSS_ASLEEP : TIMEKEEPING_GNSS_LOST);
             board_gnss_sleep(true);
-            vTaskDelay(pdMS_TO_TICKS(GNSS_SLEEP_S * 1000));
+            /* Until its time is over, or until someone sets the receiver to stay awake. */
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(GNSS_SLEEP_S * 1000));
             board_gnss_sleep(false);
             uart_flush_input(GNSS_UART);
             search_since_s = esp_timer_get_time() / 1000000;
@@ -209,9 +222,14 @@ static void gnss_task(void *arg)
             continue;
         }
         if (!fixed) {
+            /* A receiver that stays awake and finds no fix any more says so. */
+            if (had_fix && atomic_load(&s_always_on) && uptime_s - last_fix_s >= GNSS_FIX_GONE_S) {
+                gnss_state(TIMEKEEPING_GNSS_SEARCHING);
+            }
             continue;
         }
         had_fix = true;
+        last_fix_s = uptime_s;
         gnss_state(TIMEKEEPING_GNSS_FIX);
         portENTER_CRITICAL(&s_lock);
         s_position.known = true;
@@ -242,13 +260,46 @@ static void gnss_start(void)
     if (board_gnss_power_on(&pins) != ESP_OK || uart_driver_install(GNSS_UART, 1024, 0, 0, NULL, 0) != ESP_OK ||
         uart_param_config(GNSS_UART, &config) != ESP_OK ||
         uart_set_pin(GNSS_UART, pins.tx, pins.rx, UART_PIN_NO_CHANGE, UART_PIN_NO_CHANGE) != ESP_OK ||
-        xTaskCreate(gnss_task, "gnss", GNSS_TASK_STACK, NULL, tskIDLE_PRIORITY + 1, NULL) != pdPASS) {
+        xTaskCreate(gnss_task, "gnss", GNSS_TASK_STACK, NULL, tskIDLE_PRIORITY + 1, &s_gnss_task) != pdPASS) {
         ESP_LOGW(TAG, "GNSS could not be started; the station works without it");
     }
 }
 
+bool timekeeping_gnss_always_on(void)
+{
+    return atomic_load(&s_always_on);
+}
+
+esp_err_t timekeeping_gnss_set_always_on(bool always_on)
+{
+    nvs_handle_t nvs;
+    ESP_RETURN_ON_ERROR(nvs_open(NVS_NAMESPACE, NVS_READWRITE, &nvs), TAG, "GNSS setting");
+    esp_err_t err = nvs_set_u8(nvs, NVS_ALWAYS_ON, always_on ? 1 : 0);
+    if (err == ESP_OK) {
+        err = nvs_commit(nvs);
+    }
+    nvs_close(nvs);
+    ESP_RETURN_ON_ERROR(err, TAG, "GNSS setting");
+    atomic_store(&s_always_on, always_on);
+    /* A receiver that sleeps wakes up now. */
+    if (always_on && s_gnss_task != NULL) {
+        xTaskNotifyGive(s_gnss_task);
+    }
+    return ESP_OK;
+}
+
 void timekeeping_start(void)
 {
+    /* The setting from before the restart; without one the receiver saves power. */
+    nvs_handle_t nvs;
+    uint8_t always_on = 0;
+    if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &nvs) == ESP_OK) {
+        if (nvs_get_u8(nvs, NVS_ALWAYS_ON, &always_on) != ESP_OK) {
+            always_on = 0;
+        }
+        nvs_close(nvs);
+    }
+    atomic_store(&s_always_on, always_on != 0);
     rtc_start();
     gnss_start();
 }

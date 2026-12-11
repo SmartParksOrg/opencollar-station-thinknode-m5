@@ -56,11 +56,38 @@ typedef struct {
  */
 void screen_draw_status(const screen_status_t *status, const uint8_t *font, uint8_t *picture);
 
+/** The most digits screen_draw_code() has room for at its size. */
+#define SCREEN_CODE_DIGITS_MAX 5
+
 /**
- * Draw a screen of a few lines of text under the title, for a moment that needs a person:
- * the Bluetooth code. `lines` holds `count` texts of at most SCREEN_COLUMNS characters.
+ * Draw the screen with the code a Bluetooth host must give: the digits four times as large as
+ * other text, so they are read at arm's length. `digits` is a text of digits.
  */
-void screen_draw_message(const char *const *lines, int count, const uint8_t *font, uint8_t *picture);
+void screen_draw_code(const char *digits, const uint8_t *font, uint8_t *picture);
+
+/**
+ * Draw a page of the menu: its title, its lines from the third row on with the one under the
+ * cursor white on black, and on the last row what the two buttons do.
+ */
+void screen_draw_menu(const char *title, const char *const *lines, int count, int cursor, const uint8_t *font,
+                      uint8_t *picture);
+
+/** What the GNSS screen shows. */
+typedef struct {
+    const char *state;        /**< "searching", "fix", "asleep", "lost" or "absent" */
+    uint8_t satellites;       /**< used in the fix, by the receiver's last report */
+    uint16_t accuracy_m;      /**< 0 when not known */
+    bool has_position;        /**< there has been a fix since start: the three fields below count */
+    int32_t latitude_e7;
+    int32_t longitude_e7;
+    int64_t fix_age_seconds;
+    int64_t unix_seconds;
+    const char *time_source;  /**< "none", "host", "rtc" or "gnss" */
+    bool always_on;           /**< the receiver does not sleep after a fix */
+} screen_gnss_t;
+
+/** Draw the GNSS screen: how the receiver is doing, where the station is and since when. */
+void screen_draw_gnss(const screen_gnss_t *gnss, const uint8_t *font, uint8_t *picture);
 
 #ifdef __cplusplus
 }
