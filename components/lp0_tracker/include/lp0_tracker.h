@@ -3,9 +3,10 @@
  * radio, with messages of its own to offload. A ThinkNode M5 in this mode is a tracker; with
  * a second one as the station, an offload needs no collar and no RangerEdge.
  *
- * It makes a status message (port 4) and a position from its GNSS receiver (port 13) at
- * their intervals, keeps them as a collar keeps its flash log, and offloads them to a
- * station as LoRaWAN frames under its own device address and keys.
+ * It makes a status message (port 4) at its interval, and at the position interval wakes its
+ * GNSS receiver for a new fix and makes a position (port 13) from it. It keeps them as a
+ * collar keeps its flash log, and offloads them to a station as LoRaWAN frames under its own
+ * device address and keys.
  *
  * It exists only in a firmware built with CONFIG_STATION_RADIO_TX_ENABLE. Unlike the station,
  * it transmits without being asked: a DISCOVER at every visit interval while it has messages.
@@ -41,7 +42,7 @@ typedef struct {
     uint8_t application_key[16]; /**< AppSKey */
     uint8_t eui[8];              /**< the tracker's EUI in a DISCOVER; by default the station EUI of this M5 */
     uint32_t status_seconds;     /**< between status messages; 0 for none */
-    uint32_t position_seconds;   /**< between position messages; 0 for none */
+    uint32_t position_seconds;   /**< between two GNSS fixes, each reported as a position; 0 for none */
     uint32_t visit_seconds;      /**< between two DISCOVERs while messages wait, at least 30 */
 } lp0_tracker_settings_t;
 
@@ -101,7 +102,7 @@ void lp0_tracker_get_counts(lp0_tracker_counts_t *counts);
 /** The tracker's last messages, the newest first, into `reports` of LP0_TRACKER_REPORTS. Returns how many. */
 size_t lp0_tracker_reports(lp0_tracker_report_t reports[LP0_TRACKER_REPORTS]);
 
-/** Make a status message and a position now, and look for a station at once. */
+/** Make a status message and look for a station at once; take a new fix, and report it when it is there. */
 esp_err_t lp0_tracker_send_now(void);
 
 /** Give an event of the radio to the tracker. Call from the task that reads the radio. */

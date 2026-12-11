@@ -107,6 +107,25 @@ static void test_records(void)
     CHECK(queue.records[0].unix_seconds == 1701339971);
 }
 
+static void test_waiting_for_a_fix(void)
+{
+    /* Asked at 100 s, with two minutes allowed. No fix ever: wait, then give up. */
+    CHECK(tracker_fix_check(100000, 100000, false, 0, 120000) == TRACKER_FIX_WAIT);
+    CHECK(tracker_fix_check(100000, 219999, false, 0, 120000) == TRACKER_FIX_WAIT);
+    CHECK(tracker_fix_check(100000, 220000, false, 0, 120000) == TRACKER_FIX_NONE);
+    /* The fix from before the asking does not count, however young. */
+    CHECK(tracker_fix_check(100000, 103000, true, 5, 120000) == TRACKER_FIX_WAIT);
+    CHECK(tracker_fix_check(100000, 103000, true, 4, 120000) == TRACKER_FIX_WAIT);
+    CHECK(tracker_fix_check(100000, 230000, true, 1900, 120000) == TRACKER_FIX_NONE);
+    /* A fix from after the asking is reported at once. */
+    CHECK(tracker_fix_check(100000, 103000, true, 3, 120000) == TRACKER_FIX_NEW);
+    CHECK(tracker_fix_check(100000, 103000, true, 0, 120000) == TRACKER_FIX_NEW);
+    /* A receiver that stays awake has a fix of this very second. */
+    CHECK(tracker_fix_check(100000, 100000, true, 0, 120000) == TRACKER_FIX_NEW);
+    /* A new fix counts also when it comes at the last moment. */
+    CHECK(tracker_fix_check(100000, 220000, true, 2, 120000) == TRACKER_FIX_NEW);
+}
+
 static void test_lorawan(void)
 {
     /* Worked out with OpenSSL and accepted by the LoRaWAN code of Smart Parks Protect
@@ -140,6 +159,7 @@ int main(void)
 {
     test_messages();
     test_records();
+    test_waiting_for_a_fix();
     test_lorawan();
     printf("%d checks, %d failures\n", s_checks, s_failures);
     return s_failures == 0 ? 0 : 1;

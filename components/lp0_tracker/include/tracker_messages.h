@@ -52,6 +52,20 @@ void tracker_message_status(const tracker_status_t *status, uint8_t out[TRACKER_
 void tracker_message_position(uint32_t fix_unix_seconds, int32_t latitude_e7, int32_t longitude_e7,
                               uint16_t accuracy_m, uint8_t out[TRACKER_MESSAGE_BYTES]);
 
+/** What a tracker that asked its GNSS receiver for a fix does next. */
+typedef enum {
+    TRACKER_FIX_WAIT,    /**< no fix since it asked, and time is left */
+    TRACKER_FIX_NEW,     /**< a fix from after it asked: report it */
+    TRACKER_FIX_NONE,    /**< no fix in the time allowed: no position this time, as on a collar */
+} tracker_fix_t;
+
+/**
+ * A tracker asked for a fix at `asked_ms` and looks at `now_ms`. `has_fix` and `fix_age_seconds`
+ * say when the receiver last had one; a fix counts when it is not older than the asking.
+ */
+tracker_fix_t tracker_fix_check(int64_t asked_ms, int64_t now_ms, bool has_fix, int64_t fix_age_seconds,
+                                int64_t allowed_ms);
+
 /** One stored message, as a collar keeps it in its flash log. */
 typedef struct {
     uint8_t port;

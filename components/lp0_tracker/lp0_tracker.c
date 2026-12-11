@@ -40,8 +40,8 @@ static const char *TAG = "tracker";
 #define COUNTER_BLOCK      64u
 /* A station acknowledges a repeated FINISH for a while and hears no DISCOVER meanwhile. */
 #define VISIT_SECONDS_MIN  30u
-/* A position older than this is not sent again. */
-#define POSITION_MAX_AGE_S 3600
+/* How long the tracker waits for a fix it asked for, at most; a shorter position interval is the limit. */
+#define FIX_WAIT_MS_MAX    180000
 /* The M5 has no type of its own among the OpenCollar devices: it reports as a RangerEdge. */
 #define DEVICE_TYPE        0x55
 
@@ -63,6 +63,8 @@ static uint16_t s_counter_end;
 static int64_t s_next_status_ms;
 static int64_t s_next_position_ms;
 static int64_t s_next_visit_ms;
+static int64_t s_fix_asked_ms;   /* when the tracker asked the GNSS receiver for a fix; 0: it waits for none */
+static bool s_visit_after_fix;   /* look for a station as soon as that fix is reported */
 static uint8_t s_window_records[LP0_CODEC_WINDOW_MAX]; /* how many records each frame of the window holds */
 static uint32_t s_messages_confirmed;
 /* The last messages made, the oldest first, for a host that shows them. */
@@ -152,12 +154,12 @@ static void queue_status(void)
     queue_message(TRACKER_PORT_STATUS, message, "status message");
 }
 
-/* The last GNSS fix as a position message. Nothing without a fix, or with one that is too old. */
+/* The GNSS fix the tracker asked for, as a position message. */
 static void queue_position(void)
 {
     int32_t latitude = 0, longitude = 0;
     int64_t age = 0;
-    if (!timekeeping_position(&latitude, &longitude, &age) || age > POSITION_MAX_AGE_S) {
+    if (!timekeeping_position(&latitude, &longitude, &age)) {
         return;
     }
     timekeeping_gnss_t gnss;
@@ -166,6 +168,43 @@ static void queue_position(void)
     uint8_t message[TRACKER_MESSAGE_BYTES];
     tracker_message_position((uint32_t)(now - age), latitude, longitude, gnss.accuracy_m, message);
     queue_message(TRACKER_PORT_POSITION, message, "position");
+}
+
+/* Wake the GNSS receiver for a new fix; the position is reported when it has one. */
+static void ask_for_fix(int64_t now)
+{
+    s_fix_asked_ms = now;
+    timekeeping_gnss_wake();
+}
+
+/* A position goes out only after a fix from after the asking, as on a collar. */
+static void follow_fix(int64_t now)
+{
+    if (s_fix_asked_ms == 0) {
+        return;
+    }
+    int32_t latitude = 0, longitude = 0;
+    int64_t age = 0;
+    const bool has_fix = timekeeping_position(&latitude, &longitude, &age);
+    const int64_t interval_ms = (int64_t)s_settings.position_seconds * 1000;
+    const int64_t allowed_ms = interval_ms > 0 && interval_ms < FIX_WAIT_MS_MAX ? interval_ms : FIX_WAIT_MS_MAX;
+    switch (tracker_fix_check(s_fix_asked_ms, now, has_fix, age, allowed_ms)) {
+    case TRACKER_FIX_NEW:
+        queue_position();
+        s_fix_asked_ms = 0;
+        if (s_visit_after_fix) {
+            s_visit_after_fix = false;
+            s_next_visit_ms = now;
+        }
+        break;
+    case TRACKER_FIX_NONE:
+        ESP_LOGW(TAG, "no GNSS fix in %lld s: no position this time", (long long)(allowed_ms / 1000));
+        s_fix_asked_ms = 0;
+        s_visit_after_fix = false;
+        break;
+    case TRACKER_FIX_WAIT:
+        break;
+    }
 }
 
 /* ---- what the protocol logic needs from the device ---- */
@@ -410,6 +449,8 @@ esp_err_t lp0_tracker_begin(void)
         queue_status();
         s_next_status_ms = now + (int64_t)s_settings.status_seconds * 1000;
         s_next_position_ms = now;
+        s_fix_asked_ms = 0;
+        s_visit_after_fix = false;
         s_next_visit_ms = now + 5000;
     }
     xSemaphoreGive(s_lock);
@@ -498,9 +539,12 @@ esp_err_t lp0_tracker_send_now(void)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     const bool active = s_active;
     if (active) {
+        /* The status goes at once. The position follows with a new fix, and with it another visit. */
+        const int64_t now = now_ms();
         queue_status();
-        queue_position();
-        s_next_visit_ms = now_ms();
+        ask_for_fix(now);
+        s_visit_after_fix = true;
+        s_next_visit_ms = now;
     }
     xSemaphoreGive(s_lock);
     return active ? ESP_OK : ESP_ERR_INVALID_STATE;
@@ -560,8 +604,9 @@ void lp0_tracker_tick(void)
         }
         if (s_settings.position_seconds != 0 && now >= s_next_position_ms) {
             s_next_position_ms = now + (int64_t)s_settings.position_seconds * 1000;
-            queue_position();
+            ask_for_fix(now);
         }
+        follow_fix(now);
         const lp0_tracker_phase_t before = s_tracker.phase;
         const lp0_tracker_counters_t counters = s_tracker.counters;
         if (s_tracker.phase == LP0_TRACKER_IDLE && s_queue.count > 0 && now >= s_next_visit_ms) {
