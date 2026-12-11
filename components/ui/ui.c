@@ -318,6 +318,9 @@ static void ui_task(void *arg)
         if (!first && differs(&now, &shown) && now_ms - last_refresh_ms >= REFRESH_MIN_MS) {
             refresh = true;
         }
+        if (!first && strcmp(now.mode, shown.mode) != 0) {
+            refresh = true; /* a mode someone chose, at the station or from a host, shows at once */
+        }
         if (refresh && display_ok) {
             fill_status(&now); /* after a mode change, what is true now */
             screen_draw_status(&now, font, picture);
