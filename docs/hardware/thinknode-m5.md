@@ -56,6 +56,8 @@ espefuse.py summary
 
 Then restore the backup once to prove recovery. Keep the backup and the command output out of the repository: they hold the device's MAC address and its original firmware.
 
+On Windows the port is `COMx`, and Espressif's standalone `esptool.exe` and `espefuse.exe` need no Python; esptool 5 writes the commands with a hyphen (`chip-id`, `read-flash 0 ALL`, `write-flash`). A Linux under WSL does not see the port, but it can start the Windows programs. Two reads of the same flash differ in a few sectors, because the original firmware starts between them and writes its own settings.
+
 ## What the M1 firmware checks
 
 Flash the firmware on unit B after the restore is proven, and read the log at 921600 baud. The boot ROM prints its first lines at 115200, so they look garbled. A good run prints, in this order:
@@ -108,7 +110,7 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 | PCB revision as the firmware reads it, against the print on the PCB | B | 2026-12-11 | v2.0 from IO7; the PCB print not yet read |
 | SX1262 answers on SPI: status byte and version string | B | 2026-12-11 | Status 0x2a (standby), `SX1261 V2D 2D02`, which the SX1262 also reports |
 | Frames received in `lp1_monitor` next to a tracker; RSSI and SNR plausible | | | |
-| Frames received in `lp0_discovery`: DISCOVER pings of a tracker | B | 2026-12-11 | A frame of a RangerEdge on firmware 8.0.4 in LP0 station mode, next to the station, was received with a good checksum: RSSI -11 dBm, SNR 14 dB. So the TCXO on DIO3, DIO2 as RF switch and DIO1 work. DISCOVER pings of a tracker not yet tried |
+| Frames received in `lp0_discovery`: DISCOVER pings of a tracker | B | 2026-12-11 | A frame of a RangerEdge on firmware 8.0.4 in LP0 station mode, next to the station, was received with a good checksum: RSSI -11 dBm, SNR 14 dB. So the TCXO on DIO3, DIO2 as RF switch and DIO1 work. The screen shows the sender's LP0 address as the sender's own settings give it. DISCOVER pings of a tracker not yet tried |
 | Serial at 921600 baud through the USB-UART bridge, no lost characters | B | 2026-12-11 | The log reads clean, and the Manage page works over USB. Chrome opening the port does not restart the station; a port opened with DTR and RTS low does |
 | E-paper: the logo shows, upright and not mirrored, after one refresh | B | 2026-12-11 | Yes |
 | Clock chip answers; a time set by `time set` is still there after a restart | B | 2026-12-11 | Yes: set by the Manage page, right after the knob was turned off and on |
@@ -129,4 +131,6 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 | Station app, Flash: after Connect the installer opens with the picked port at step 3; also from Chrome on an Android phone with a USB cable | | | |
 | GNSS accuracy: `accuracy_m` in `status` against the distance to a known point, under an open sky | | | |
 | `heard`: an LP1 tracker in LP1 monitor mode and a tracker's offload in LP0 station mode appear with the right address or EUI, count and signal | | | |
+| Station app, Manage, over USB: status, clock set, mode changed | B | 2026-12-11 | Yes, from Chrome on Windows. The station's clock was set and shown as in step; a mode chosen on the page shows on the station at once |
+| LP0 station variant starts; without a key it only listens | B | 2026-12-11 | Yes: the screen shows `RX+TX`, the mode stays a passive one. It has not transmitted yet |
 | Station app, Manage: settings exported from one station and imported on the other; both then answer `lp0 get` alike | | | |
