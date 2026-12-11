@@ -2,7 +2,29 @@
 
 The sequence proves the radio link and the Protect round trip with the least code first: frames out over USB into the existing pipeline by M3, before any display, BLE or WiFi work. Milestones and acceptance criteria come from the architecture review of 2026-12-02, adjusted to the decisions in `docs/decisions.md`.
 
-**Current: first unit on the bench.** M1 is met on unit B (2026-12-11): the backup restored the original firmware, and the station firmware starts with the expander, power rails, PCB revision and SX1262 as expected. M2 runs; its criteria need a tracker and a gateway. Next: the remaining checks in `docs/hardware/thinknode-m5.md`, then the M2 criteria below.
+**Current: first unit on the bench.** M1 is met on unit B (2026-12-11): the backup restored the original firmware, and the station firmware starts with the expander, power rails, PCB revision and SX1262 as expected. M2 runs: unit B received its first frame, from a RangerEdge on the LP0 discovery channel. Its criteria still need a tracker and a gateway. Unit A is in its box on the original firmware.
+
+## Where the bench stands
+
+Unit B runs the LP0 station variant of commit `9c2b6cd`, the build the station app offers. It has no cluster key yet, so it has never transmitted. Each row of what was seen is in the results table of `docs/hardware/thinknode-m5.md`.
+
+Next, in this order:
+
+1. **The first offload.** Set the power to 14 dBm, check that the LP0 radio settings match the tracker's, give the station the cluster key on the Manage page, and put a tracker next to it. It is not known whether the trackers' firmware 8.0.4 speaks the protocol version this station follows, development version 6 (D35): this test shows it. Record the station's log while it runs.
+2. **Pull the stored frames** with the Manage page and upload the file to Protect on the dev server (M3, done by Tim).
+3. **The checks that are still open in the results table:** the blink of the blue LED for a frame, the low battery flash of the red LED on the battery, GNSS outdoors with a fix, the battery voltage against a multimeter, the update over the cable, Bluetooth during an offload, the Flash page from an Android phone.
+4. **The M2 criteria:** LP1 frames against a ChirpStack gateway, the packet error rate, the DISCOVER pings of a tracker.
+
+Found on the bench and not fixed yet:
+
+| What | Where |
+| --- | --- |
+| The GNSS line of the status screen is cut off: `searching 0 sats` is longer than the 20 columns | `components/ui` |
+| The Flash page's port list also offers a computer's built-in serial port; picking it gives "Failed to initialize". The list can be limited to USB serial chips | `station-app/index.html` |
+| The flash runs in DIO mode at 80 MHz, though the chip has quad flash; the processor runs at 160 MHz. Neither is a fault | `sdkconfig.defaults` |
+| The 8 MB of PSRAM is not used | `sdkconfig.defaults` |
+| `tools/station.py` needs a serial port of Linux or macOS; on Windows the station is reached with the Manage page | `tools/` |
+| Some documents still describe the state before a unit was at hand: the out-of-scope list in `CLAUDE.md`, "two commands" in the README, `lp0_core` "called by nothing" and "added later" in `ARCHITECTURE.md`, the "now" column in `SECURITY.md`, a comment in `main/CMakeLists.txt` | The files named |
 
 | Milestone | Depends on | Deliverables | Acceptance criteria |
 | --- | --- | --- | --- |
