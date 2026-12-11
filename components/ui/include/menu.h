@@ -42,6 +42,7 @@ typedef struct {
     bool tracker_ready;   /**< the tracker mode can be chosen: the cluster key is set */
     bool bluetooth;
     bool gnss_always_on;
+    bool sound;           /**< the buzzer sounds for stored frames */
     int8_t power_dbm;
 } menu_context_t;
 
@@ -54,6 +55,7 @@ typedef enum {
     MENU_SET_TRACKER,
     MENU_TOGGLE_BLUETOOTH,
     MENU_TOGGLE_GNSS,      /**< between always on and saving power */
+    MENU_TOGGLE_SOUND,
     MENU_NEXT_POWER,       /**< the next transmit power of MENU_POWERS_DBM */
     MENU_TRACKER_SEND,
     MENU_REFRESH,          /**< draw the page again: the GNSS screen with new values */

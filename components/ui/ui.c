@@ -18,6 +18,7 @@
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "nvs.h"
 #include "sdkconfig.h"
 
 #include "board.h"
@@ -40,6 +41,11 @@ static const char *TAG = "ui";
 #define BLUETOOTH_MINUTES    10
 #define LIGHT_MS             30000   /* the front light stays on this long after button A */
 #define GNSS_SWITCHED_OFF    "switch off" /* what the status screen says with the GPS switch off */
+#define BEEP_MS              80      /* the sound for a stored frame */
+#define BEEP_PAUSE_MS        120     /* between two of them */
+/* Whether the station sounds is kept in the default settings partition. */
+#define NVS_NAMESPACE        "ui"
+#define NVS_SOUND            "sound"
 #define MENU_IDLE_MS         30000   /* a menu nobody touches goes back to the status */
 /* Fast updates leave a faint trace of earlier pictures after a while; a full refresh clears it. */
 #define FAST_UPDATES_BEFORE_FULL 20
@@ -79,6 +85,8 @@ static atomic_uint s_code;          /* the code a Bluetooth host must give */
 static atomic_bool s_code_shown;    /* the screen shows the code, not the status */
 static atomic_bool s_code_changed;
 static atomic_bool s_frame_seen;    /* a frame came in that the blue LED has not shown yet */
+static atomic_bool s_sound;         /* the buzzer sounds for every frame the station stores */
+static atomic_uint s_beeps_wanted;  /* beeps asked for and not yet given */
 
 /* The last frame heard; written by the task that reads the radio. */
 static portMUX_TYPE s_last_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -123,6 +131,37 @@ void ui_show_code(bool show, uint32_t code)
     atomic_store(&s_code, code);
     atomic_store(&s_code_shown, show);
     atomic_store(&s_code_changed, true);
+}
+
+void ui_note_stored(void)
+{
+    if (atomic_load(&s_sound)) {
+        atomic_fetch_add(&s_beeps_wanted, 1);
+    }
+}
+
+void ui_beep(void)
+{
+    atomic_fetch_add(&s_beeps_wanted, 1);
+}
+
+bool ui_sound(void)
+{
+    return atomic_load(&s_sound);
+}
+
+esp_err_t ui_set_sound(bool on)
+{
+    nvs_handle_t nvs;
+    ESP_RETURN_ON_ERROR(nvs_open(NVS_NAMESPACE, NVS_READWRITE, &nvs), TAG, "sound setting");
+    esp_err_t err = nvs_set_u8(nvs, NVS_SOUND, on ? 1 : 0);
+    if (err == ESP_OK) {
+        err = nvs_commit(nvs);
+    }
+    nvs_close(nvs);
+    ESP_RETURN_ON_ERROR(err, TAG, "sound setting");
+    atomic_store(&s_sound, on);
+    return ESP_OK;
 }
 
 uint16_t ui_battery_mv(void)
@@ -171,6 +210,7 @@ static void fill_menu_context(menu_context_t *context)
                     : MENU_MODE_LP1,
         .bluetooth = transfer_ble_is_on(),
         .gnss_always_on = timekeeping_gnss_always_on(),
+        .sound = ui_sound(),
     };
 #if CONFIG_STATION_RADIO_TX_ENABLE
     lp0_station_settings_t settings;
@@ -237,6 +277,12 @@ static void carry_out(menu_action_t action)
         break;
     case MENU_TOGGLE_GNSS:
         err = timekeeping_gnss_set_always_on(!timekeeping_gnss_always_on());
+        break;
+    case MENU_TOGGLE_SOUND:
+        err = ui_set_sound(!ui_sound());
+        if (err == ESP_OK && ui_sound()) {
+            ui_beep(); /* so that it is heard what was switched on */
+        }
         break;
     default:
         break;
@@ -417,6 +463,8 @@ static void ui_task(void *arg)
     int64_t light_off_ms = 0; /* when the front light goes off again; 0 while it is off */
     int64_t frame_until_ms = 0; /* until when the blue LED shows a received frame; 0 for none */
     bool blue = false, red = false, battery_low = false;
+    bool buzzing = false;
+    int64_t buzzer_change_ms = 0; /* when the buzzer goes silent, or may sound again */
     menu_t menu = {.page = MENU_CLOSED};
     int64_t menu_until_ms = 0; /* when a menu nobody touches closes */
     for (int i = 0; i < 2 * LED_START_BLINKS; i++) {
@@ -502,6 +550,17 @@ static void ui_task(void *arg)
                 ESP_LOGE(TAG, "the red LED did not switch %s", red ? "on" : "off");
             }
         }
+        /* One short sound for each frame the station stored, with a pause between two. */
+        if (now_ms >= buzzer_change_ms && (buzzing || atomic_load(&s_beeps_wanted) > 0)) {
+            if (!buzzing) {
+                atomic_fetch_sub(&s_beeps_wanted, 1);
+            }
+            buzzing = !buzzing;
+            if (board_buzzer(buzzing) != ESP_OK) {
+                ESP_LOGE(TAG, "the buzzer did not switch %s", buzzing ? "on" : "off");
+            }
+            buzzer_change_ms = now_ms + (buzzing ? BEEP_MS : BEEP_PAUSE_MS);
+        }
         if (light_off_ms != 0 && now_ms >= light_off_ms) {
             front_light(false);
             light_off_ms = 0;
@@ -580,6 +639,16 @@ esp_err_t ui_start(void)
                             memcmp(small_logo_pbm_start, SMALL_LOGO_PBM_HEADER, strlen(SMALL_LOGO_PBM_HEADER)) == 0,
                         ESP_ERR_INVALID_SIZE, TAG, "the embedded small logo is not the 100 x 100 binary PBM");
     s_pins = board_ui_pins();
+    /* The sound setting from before the restart; without one the station is silent. */
+    nvs_handle_t nvs;
+    uint8_t sound = 0;
+    if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &nvs) == ESP_OK) {
+        if (nvs_get_u8(nvs, NVS_SOUND, &sound) != ESP_OK) {
+            sound = 0;
+        }
+        nvs_close(nvs);
+    }
+    atomic_store(&s_sound, sound != 0);
 
     const gpio_config_t buttons = {
         .pin_bit_mask = (1ULL << s_pins->button_a) | (1ULL << s_pins->button_b),

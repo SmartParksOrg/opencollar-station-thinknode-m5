@@ -25,6 +25,7 @@ typedef enum {
     LINE_TRACKER,
     LINE_BLUETOOTH,
     LINE_GNSS_POWER,
+    LINE_SOUND,
     LINE_POWER,
     LINE_TRACKER_SEND,
 } line_kind_t;
@@ -90,6 +91,7 @@ static int page_lines(const menu_t *menu, const menu_context_t *context, line_ki
         LINE(LINE_GNSS_POWER, "GNSS   %s", context->gnss_always_on ? "always on" : "saving");
         if (context->may_transmit) {
             LINE(LINE_POWER, "LP0 power %d dBm", (int)context->power_dbm);
+            LINE(LINE_SOUND, "Sound       %s", context->sound ? "on" : "off");
         }
         LINE(LINE_BACK, "Back");
         break;
@@ -208,6 +210,8 @@ menu_action_t menu_choose(menu_t *menu, const menu_context_t *context)
         return MENU_TOGGLE_GNSS;
     case LINE_POWER:
         return MENU_NEXT_POWER;
+    case LINE_SOUND:
+        return MENU_TOGGLE_SOUND;
     case LINE_TRACKER_SEND:
         menu_close(menu);
         return MENU_TRACKER_SEND;

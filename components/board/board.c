@@ -2,7 +2,7 @@
  * Board support for the Elecrow ThinkNode M5: pins, I/O expander, power rails and
  * PCB revision detection.
  *
- * The buzzer is left alone.
+ * The buzzer gets a tone from the LEDC timer when the station wants to be heard.
  */
 
 #include "board.h"
@@ -11,6 +11,7 @@
 #include <stdint.h>
 
 #include "driver/i2c_master.h"
+#include "driver/ledc.h"
 #include "esp_check.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -263,6 +264,34 @@ esp_err_t board_red_led(bool on)
     ESP_RETURN_ON_ERROR(expander_write(PCA9557_REG_CONFIG, inputs), TAG, "expander config");
     s_expander_inputs = inputs;
     return ESP_OK;
+}
+
+esp_err_t board_buzzer(bool on)
+{
+    /* A buzzer without an oscillator of its own: it sounds while the pin carries a square wave. */
+    static bool ready;
+    if (!ready) {
+        const ledc_timer_config_t timer = {
+            .speed_mode = LEDC_LOW_SPEED_MODE,
+            .duty_resolution = LEDC_TIMER_10_BIT,
+            .timer_num = LEDC_TIMER_0,
+            .freq_hz = BOARD_BUZZER_HZ,
+            .clk_cfg = LEDC_AUTO_CLK,
+        };
+        ESP_RETURN_ON_ERROR(ledc_timer_config(&timer), TAG, "buzzer timer");
+        const ledc_channel_config_t channel = {
+            .gpio_num = BOARD_BUZZER_PIN,
+            .speed_mode = LEDC_LOW_SPEED_MODE,
+            .channel = LEDC_CHANNEL_0,
+            .timer_sel = LEDC_TIMER_0,
+            .duty = 0,
+        };
+        ESP_RETURN_ON_ERROR(ledc_channel_config(&channel), TAG, "buzzer channel");
+        ready = true;
+    }
+    /* Half of the time high is the loudest; no wave at all is silence, with the pin low. */
+    ESP_RETURN_ON_ERROR(ledc_set_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0, on ? 512 : 0), TAG, "buzzer duty");
+    return ledc_update_duty(LEDC_LOW_SPEED_MODE, LEDC_CHANNEL_0);
 }
 
 board_pcb_revision_t board_pcb_revision(void)

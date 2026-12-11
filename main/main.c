@@ -120,6 +120,7 @@ static void frame_task(void *arg)
 #if CONFIG_STATION_RADIO_TX_ENABLE
 static void on_stored(const char *line)
 {
+    ui_note_stored();
     ESP_ERROR_CHECK(transfer_serial_write_line(line));
 }
 #endif

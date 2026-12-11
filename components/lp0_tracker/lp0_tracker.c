@@ -68,7 +68,7 @@ static bool s_visit_after_fix;   /* look for a station as soon as that fix is re
 static uint8_t s_window_records[LP0_CODEC_WINDOW_MAX]; /* how many records each frame of the window holds */
 static uint32_t s_messages_confirmed;
 /* The last messages made, the oldest first, for a host that shows them. */
-static lp0_tracker_report_t s_reports[LP0_TRACKER_REPORTS];
+static lp0_tracker_report_t s_reports[LP0_TRACKER_LOG];
 static size_t s_report_count;
 static uint32_t s_report_id;
 
@@ -87,8 +87,8 @@ static void queue_message(uint8_t port, const uint8_t message[TRACKER_MESSAGE_BY
         ESP_LOGW(TAG, "the message queue is full: a %s is dropped", what);
         return;
     }
-    if (s_report_count == LP0_TRACKER_REPORTS) {
-        memmove(&s_reports[0], &s_reports[1], (LP0_TRACKER_REPORTS - 1) * sizeof(s_reports[0]));
+    if (s_report_count == LP0_TRACKER_LOG) {
+        memmove(&s_reports[0], &s_reports[1], (LP0_TRACKER_LOG - 1) * sizeof(s_reports[0]));
         s_report_count--;
     }
     lp0_tracker_report_t *report = &s_reports[s_report_count++];
@@ -545,15 +545,28 @@ void lp0_tracker_get_counts(lp0_tracker_counts_t *counts)
     xSemaphoreGive(s_lock);
 }
 
-size_t lp0_tracker_reports(lp0_tracker_report_t reports[LP0_TRACKER_REPORTS])
+size_t lp0_tracker_reports(lp0_tracker_report_t *reports, size_t capacity)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    const size_t count = s_report_count;
+    const size_t count = MIN(s_report_count, capacity);
     for (size_t i = 0; i < count; i++) {
-        reports[i] = s_reports[count - 1 - i];
+        reports[i] = s_reports[s_report_count - 1 - i];
     }
     xSemaphoreGive(s_lock);
     return count;
+}
+
+esp_err_t lp0_tracker_clear(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+    /* In a visit the frames on their way are made of these messages. */
+    const bool busy = s_active && s_tracker.phase != LP0_TRACKER_IDLE;
+    if (!busy) {
+        s_queue.count = 0;
+        s_report_count = 0;
+    }
+    xSemaphoreGive(s_lock);
+    return busy ? ESP_ERR_INVALID_STATE : ESP_OK;
 }
 
 esp_err_t lp0_tracker_send_now(void)
