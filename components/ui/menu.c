@@ -15,6 +15,7 @@ typedef enum {
     LINE_OPEN_GNSS,
     LINE_OPEN_SETTINGS,
     LINE_OPEN_MODE,
+    LINE_OPEN_ABOUT,
     LINE_BACK,       /* to the first page */
     LINE_CANCEL_MODE, /* to the settings, with nothing changed */
     LINE_CLOSE,      /* to the status screen */
@@ -62,6 +63,7 @@ static int page_lines(const menu_t *menu, const menu_context_t *context, line_ki
         LINE(LINE_OPEN_ACTIONS, "Actions");
         LINE(LINE_OPEN_GNSS, "GNSS");
         LINE(LINE_OPEN_SETTINGS, "Settings");
+        LINE(LINE_OPEN_ABOUT, "About");
         LINE(LINE_CLOSE, "Back");
         break;
     case MENU_MODE:
@@ -113,7 +115,7 @@ void menu_close(menu_t *menu)
 
 int menu_lines(const menu_t *menu, const menu_context_t *context, const char **title, menu_line_t lines[MENU_ITEMS_MAX])
 {
-    static const char *const TITLES[] = {"", " Menu", " Actions", " GNSS", " Settings", " Mode"};
+    static const char *const TITLES[] = {"", " Menu", " Actions", " GNSS", " Settings", " Mode", " About"};
     line_kind_t kinds[MENU_ITEMS_MAX];
     *title = TITLES[menu->page];
     return page_lines(menu, context, kinds, lines);
@@ -124,6 +126,9 @@ menu_action_t menu_next(menu_t *menu, const menu_context_t *context)
     line_kind_t kinds[MENU_ITEMS_MAX];
     if (menu->page == MENU_GNSS) {
         return MENU_REFRESH;
+    }
+    if (menu->page == MENU_ABOUT) {
+        return MENU_NOTHING;
     }
     const int count = page_lines(menu, context, kinds, NULL);
     if (count > 0) {
@@ -145,10 +150,10 @@ menu_action_t menu_choose(menu_t *menu, const menu_context_t *context)
     if (menu->page == MENU_CLOSED) {
         return MENU_NOTHING;
     }
-    if (menu->page == MENU_GNSS) {
+    if (menu->page == MENU_GNSS || menu->page == MENU_ABOUT) {
         /* Back to the line it was opened from. */
+        menu->cursor = menu->page == MENU_GNSS ? 1 : 3;
         menu->page = MENU_MAIN;
-        menu->cursor = 1;
         return MENU_NOTHING;
     }
     const int count = page_lines(menu, context, kinds, NULL);
@@ -168,6 +173,9 @@ menu_action_t menu_choose(menu_t *menu, const menu_context_t *context)
         return MENU_NOTHING;
     case LINE_OPEN_GNSS:
         go_to(menu, MENU_GNSS);
+        return MENU_NOTHING;
+    case LINE_OPEN_ABOUT:
+        go_to(menu, MENU_ABOUT);
         return MENU_NOTHING;
     case LINE_OPEN_SETTINGS:
         go_to(menu, MENU_SETTINGS);

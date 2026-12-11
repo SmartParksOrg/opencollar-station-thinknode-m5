@@ -39,7 +39,10 @@ static const char *TAG = "ui";
 #define LONG_PRESS_POLLS     75      /* held for a second and a half */
 #define BLUETOOTH_MINUTES    10
 #define LIGHT_MS             30000   /* the front light stays on this long after button A */
+#define GNSS_SWITCHED_OFF    "switch off" /* what the status screen says with the GPS switch off */
 #define MENU_IDLE_MS         30000   /* a menu nobody touches goes back to the status */
+/* Fast updates leave a faint trace of earlier pictures after a while; a full refresh clears it. */
+#define FAST_UPDATES_BEFORE_FULL 20
 /* The blue LED: off without Bluetooth, a short flash every two seconds while Bluetooth waits
    for a host, steady with a host that gave the code. A received frame turns it over for a moment. */
 #define LED_WAIT_PERIOD_MS   2000
@@ -53,8 +56,7 @@ static const char *TAG = "ui";
 #define LED_START_BLINKS     3       /* at start, so a restart is seen without the screen */
 #define LED_START_BLINK_MS   150
 #define SPLASH_MS            8000    /* the logo stays this long after start */
-/* An e-paper refresh takes seconds and flashes. The screen follows changes slowly, and a
-   button at once. */
+/* The screen follows changes slowly, and a button at once. */
 #define REFRESH_MIN_MS       60000
 #define BATTERY_EVERY_MS     30000
 #define TASK_STACK_BYTES     4096
@@ -63,6 +65,10 @@ static const char *TAG = "ui";
 extern const uint8_t font_pbm_start[] asm("_binary_font_10x18_pbm_start");
 extern const uint8_t font_pbm_end[] asm("_binary_font_10x18_pbm_end");
 static const char FONT_PBM_HEADER[] = "P4\n190 90\n";
+/* The Smart Parks logo of the About screen: a binary PBM of 100 x 100. */
+extern const uint8_t small_logo_pbm_start[] asm("_binary_logo_100x100_pbm_start");
+extern const uint8_t small_logo_pbm_end[] asm("_binary_logo_100x100_pbm_end");
+static const char SMALL_LOGO_PBM_HEADER[] = "P4\n100 100\n";
 
 static const board_ui_pins_t *s_pins;
 static adc_oneshot_unit_handle_t s_adc;
@@ -140,6 +146,19 @@ static void measure_power(void)
         return;
     }
     atomic_store(&s_battery_mv, (unsigned)(pin_mv * s_pins->battery_divider));
+}
+
+/*
+ * A picture on the e-paper, without the flash of a full refresh. Only the status screen may
+ * get that flash, and only after so many fast updates that the panel needs cleaning: never a
+ * step in the menu, the GNSS screen or the Bluetooth code.
+ */
+static esp_err_t show(const uint8_t *picture, bool is_status)
+{
+    static unsigned fast_updates; /* since the last full refresh; the logo at start is one */
+    const bool full = is_status && fast_updates >= FAST_UPDATES_BEFORE_FULL;
+    fast_updates = full ? 0 : fast_updates + 1;
+    return display_show(picture, full ? DISPLAY_UPDATE_FULL : DISPLAY_UPDATE_FAST);
 }
 
 /* What the menu needs to know for its lines. */
@@ -244,6 +263,9 @@ static void show_menu(const menu_t *menu, const uint8_t *font, uint8_t *picture)
         shown.time_source = timekeeping_source_name(source);
         shown.has_position = timekeeping_position(&shown.latitude_e7, &shown.longitude_e7, &shown.fix_age_seconds);
         screen_draw_gnss(&shown, font, picture);
+    } else if (menu->page == MENU_ABOUT) {
+        screen_draw_about(small_logo_pbm_start + strlen(SMALL_LOGO_PBM_HEADER), esp_app_get_description()->version, font,
+                          picture);
     } else {
         menu_context_t context;
         fill_menu_context(&context);
@@ -256,7 +278,7 @@ static void show_menu(const menu_t *menu, const uint8_t *font, uint8_t *picture)
         }
         screen_draw_menu(title, labels, count, menu->cursor, font, picture);
     }
-    if (display_show(picture) != ESP_OK) {
+    if (show(picture, false) != ESP_OK) {
         ESP_LOGE(TAG, "the display did not take the menu");
     }
 }
@@ -283,6 +305,9 @@ static void fill_status(screen_status_t *status)
         break;
     case TIMEKEEPING_GNSS_FIX:
         snprintf(gnss_text, sizeof(gnss_text), "fix %u sat", gnss.satellites);
+        break;
+    case TIMEKEEPING_GNSS_OFF:
+        snprintf(gnss_text, sizeof(gnss_text), GNSS_SWITCHED_OFF);
         break;
     case TIMEKEEPING_GNSS_ASLEEP:
         snprintf(gnss_text, sizeof(gnss_text), "asleep %um", (unsigned)(gnss.state_seconds / 60 % 1000));
@@ -427,14 +452,17 @@ static void ui_task(void *arg)
             /* In the menu button A goes to the next line and button B chooses it. */
             menu_context_t context;
             fill_menu_context(&context);
+            /* The page is drawn again only when a press changed something on it. */
+            const menu_t before = menu;
             if (press_a == PRESS_SHORT) {
-                carry_out(menu_next(&menu, &context));
-                menu_changed = true;
+                const menu_action_t action = menu_next(&menu, &context);
+                carry_out(action);
+                menu_changed = action != MENU_NOTHING || menu.page != before.page || menu.cursor != before.cursor;
             } else if (press_b == PRESS_SHORT) {
                 const menu_action_t action = menu_choose(&menu, &context);
                 ESP_LOGI(TAG, "menu: choice %d", (int)action);
                 carry_out(action);
-                menu_changed = true;
+                menu_changed = action != MENU_NOTHING || menu.page != before.page || menu.cursor != before.cursor;
             } else if (now_ms >= menu_until_ms) {
                 menu_close(&menu);
                 menu_changed = true;
@@ -490,7 +518,9 @@ static void ui_task(void *arg)
                 char digits[SCREEN_CODE_DIGITS_MAX + 8];
                 snprintf(digits, sizeof(digits), "%04u", (unsigned)atomic_load(&s_code));
                 screen_draw_code(digits, font, picture);
-                display_show(picture);
+                if (show(picture, false) != ESP_OK) {
+                    ESP_LOGE(TAG, "the display did not take the Bluetooth code");
+                }
                 last_refresh_ms = esp_timer_get_time() / 1000;
                 continue;
             }
@@ -524,10 +554,13 @@ static void ui_task(void *arg)
         if (!first && strcmp(now.mode, shown.mode) != 0) {
             refresh = true; /* a mode someone chose, at the station or from a host, shows at once */
         }
+        if (!first && (strcmp(now.gnss, GNSS_SWITCHED_OFF) == 0) != (strcmp(gnss_shown, GNSS_SWITCHED_OFF) == 0)) {
+            refresh = true; /* and so does the GPS switch, which someone just moved */
+        }
         if (refresh && display_ok) {
             fill_status(&now); /* after a mode change, what is true now */
             screen_draw_status(&now, font, picture);
-            if (display_show(picture) != ESP_OK) {
+            if (show(picture, true) != ESP_OK) {
                 ESP_LOGE(TAG, "the display did not take the status screen");
             }
             shown = now;
@@ -543,6 +576,9 @@ esp_err_t ui_start(void)
     ESP_RETURN_ON_FALSE((size_t)(font_pbm_end - font_pbm_start) == strlen(FONT_PBM_HEADER) + SCREEN_FONT_BYTES &&
                             memcmp(font_pbm_start, FONT_PBM_HEADER, strlen(FONT_PBM_HEADER)) == 0,
                         ESP_ERR_INVALID_SIZE, TAG, "the embedded font is not the 190 x 90 binary PBM");
+    ESP_RETURN_ON_FALSE((size_t)(small_logo_pbm_end - small_logo_pbm_start) == strlen(SMALL_LOGO_PBM_HEADER) + SCREEN_LOGO_BYTES &&
+                            memcmp(small_logo_pbm_start, SMALL_LOGO_PBM_HEADER, strlen(SMALL_LOGO_PBM_HEADER)) == 0,
+                        ESP_ERR_INVALID_SIZE, TAG, "the embedded small logo is not the 100 x 100 binary PBM");
     s_pins = board_ui_pins();
 
     const gpio_config_t buttons = {

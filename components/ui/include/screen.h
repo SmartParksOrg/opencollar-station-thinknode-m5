@@ -72,9 +72,21 @@ void screen_draw_code(const char *digits, const uint8_t *font, uint8_t *picture)
 void screen_draw_menu(const char *title, const char *const *lines, int count, int cursor, const uint8_t *font,
                       uint8_t *picture);
 
+/* The logo of the About screen: a quarter of the screen, as one bit per pixel with 1 for black, rows padded to whole bytes. */
+#define SCREEN_LOGO_WIDTH     100
+#define SCREEN_LOGO_HEIGHT    100
+#define SCREEN_LOGO_ROW_BYTES ((SCREEN_LOGO_WIDTH + 7) / 8)
+#define SCREEN_LOGO_BYTES     (SCREEN_LOGO_ROW_BYTES * SCREEN_LOGO_HEIGHT)
+
+/**
+ * Draw the About screen: the Smart Parks logo at the top in the middle, as it is in `logo`,
+ * then the station's name, its firmware version and where Smart Parks is found.
+ */
+void screen_draw_about(const uint8_t *logo, const char *version, const uint8_t *font, uint8_t *picture);
+
 /** What the GNSS screen shows. */
 typedef struct {
-    const char *state;        /**< "searching", "fix", "asleep", "lost" or "absent" */
+    const char *state;        /**< "searching", "fix", "asleep", "lost", "absent" or "off" */
     uint8_t satellites;       /**< used in the fix, by the receiver's last report */
     uint16_t accuracy_m;      /**< 0 when not known */
     bool has_position;        /**< there has been a fix since start: the three fields below count */

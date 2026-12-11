@@ -57,15 +57,22 @@ static void test_menu(void)
 
     menu_open(&menu);
     CHECK(menu.page == MENU_MAIN && menu.cursor == 0);
-    CHECK(menu_lines(&menu, &context, &title, lines) == 4 && strcmp(title, " Menu") == 0);
+    CHECK(menu_lines(&menu, &context, &title, lines) == 5 && strcmp(title, " Menu") == 0);
     CHECK(strcmp(lines[0].label, "Actions") == 0 && strcmp(lines[1].label, "GNSS") == 0);
-    CHECK(strcmp(lines[2].label, "Settings") == 0 && strcmp(lines[3].label, "Back") == 0);
+    CHECK(strcmp(lines[2].label, "Settings") == 0 && strcmp(lines[3].label, "About") == 0);
+    CHECK(strcmp(lines[4].label, "Back") == 0);
     /* Button A goes down the lines and from the last to the first. */
-    for (int i = 1; i <= 4; i++) {
-        CHECK(menu_next(&menu, &context) == MENU_NOTHING && menu.cursor == i % 4);
+    for (int i = 1; i <= 5; i++) {
+        CHECK(menu_next(&menu, &context) == MENU_NOTHING && menu.cursor == i % 5);
     }
-    /* Back leaves the menu. */
+    /* About is a screen without lines: button A changes nothing, button B goes back to its line. */
     menu.cursor = 3;
+    CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_ABOUT);
+    CHECK(menu_lines(&menu, &context, &title, lines) == 0 && strcmp(title, " About") == 0);
+    CHECK(menu_next(&menu, &context) == MENU_NOTHING && menu.page == MENU_ABOUT);
+    CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_MAIN && menu.cursor == 3);
+    /* Back leaves the menu. */
+    menu.cursor = 4;
     CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_CLOSED);
 
     /* Settings: the mode first, with the one in use, then the values that change in place. */
@@ -290,6 +297,41 @@ int main(int argc, char **argv)
     gnss = (screen_gnss_t){.state = "searching", .time_source = "none", .always_on = true};
     screen_draw_gnss(&gnss, font, other);
     CHECK(!same_row(picture, other, 4) && !same_row(picture, other, 7) && !same_row(picture, other, 8));
+
+    /* The About screen: the logo in the top half, in the middle, and three lines of text under it. */
+    static uint8_t logo[SCREEN_LOGO_BYTES];
+    memset(logo, 0xFF, sizeof(logo)); /* a black square stands in for the logo */
+    screen_draw_about(logo, "0.1.0-dev", font, picture);
+    for (int y = 0; y < SCREEN_HEIGHT; y++) {
+        for (int x = 0; x < SCREEN_WIDTH; x++) {
+            const int black = (picture[y * SCREEN_ROW_BYTES + x / 8] >> (7 - x % 8)) & 1;
+            if (y < SCREEN_LOGO_HEIGHT) {
+                CHECK(black == (x >= 50 && x < 150)); /* every pixel of the logo, and nothing beside it */
+            }
+        }
+    }
+    CHECK(black_pixels(picture, 6) > 20 && black_pixels(picture, 7) > 20 && black_pixels(picture, 8) > 20);
+    CHECK(black_pixels(picture, 9) == 0 && black_pixels(picture, 10) > 5);
+    /* The text stands in the middle: as much white left of it as right of it, within a character. */
+    for (int row = 6; row <= 8; row++) {
+        int first = SCREEN_WIDTH, last = 0;
+        for (int y = row * SCREEN_FONT_HEIGHT; y < (row + 1) * SCREEN_FONT_HEIGHT; y++) {
+            for (int x = 0; x < SCREEN_WIDTH; x++) {
+                if ((picture[y * SCREEN_ROW_BYTES + x / 8] >> (7 - x % 8)) & 1) {
+                    first = x < first ? x : first;
+                    last = x > last ? x : last;
+                }
+            }
+        }
+        CHECK(first - (SCREEN_WIDTH - 1 - last) <= SCREEN_FONT_WIDTH && (SCREEN_WIDTH - 1 - last) - first <= SCREEN_FONT_WIDTH);
+    }
+    /* Another version changes its row only. */
+    screen_draw_about(logo, "1.2.3", font, other);
+    for (int row = 0; row < SCREEN_ROWS; row++) {
+        CHECK(same_row(picture, other, row) == (row != 7));
+    }
+    /* A version too long for the row stays inside the screen. */
+    screen_draw_about(logo, "a.very.long.version.string.indeed", font, other);
 
     test_menu();
 

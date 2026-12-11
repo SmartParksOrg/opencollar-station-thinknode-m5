@@ -75,17 +75,12 @@ class FlashManifestTest(unittest.TestCase):
             end = part["offset"] + size
             self.assertFalse(part["offset"] < 0xD000 and end > 0x9000, part["path"])
 
-    def test_a_second_firmware_gets_its_own_folder_and_name(self) -> None:
-        """The LP0 station variant beside the default must not overwrite it."""
-        build = fake_build(Path(self.folder.name) / "station")
-        chip, parts = self.tool.firmware_parts(build, self.out, "firmware-lp0")
-        station = self.tool.manifest(build, chip, parts, "OpenCollar LP0 station (ThinkNode M5), experimental")
-        self.assertIn("experimental", station["name"])
-        for part in station["builds"][0]["parts"]:
-            self.assertTrue(part["path"].startswith("firmware-lp0/"))
-            self.assertTrue((self.out / part["path"]).is_file())
+    def test_the_page_carries_one_firmware(self) -> None:
+        """Only the latest build is offered: one folder of parts, and nothing beside it."""
+        self.assertEqual([path.name for path in self.out.iterdir()], ["firmware"])
         for part in self.manifest["builds"][0]["parts"]:
             self.assertTrue(part["path"].startswith("firmware/"))
+            self.assertTrue((self.out / part["path"]).is_file())
 
     def test_the_user_is_asked_before_an_erase(self) -> None:
         self.assertIs(self.manifest["new_install_prompt_erase"], True)

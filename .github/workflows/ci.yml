@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           . "$IDF_PATH/export.sh"
-          python tools/build_station_app.py build station-app-site --station-build build-lp0
+          python tools/build_station_app.py build-lp0 station-app-site
 
       - uses: actions/upload-artifact@v7
         with:

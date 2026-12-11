@@ -71,7 +71,7 @@
     main { flex: 1; }
 
     /* Three steps. Each is one block: its number, its picture, what it is, what to do, and its control. */
-    .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; padding: 0; margin: 0; list-style: none; }
+    .steps { display: grid; grid-template-columns: repeat(2, minmax(0, 22rem)); justify-content: center; gap: 1.25rem; padding: 0; margin: 0; list-style: none; }
     .step {
       position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.5rem;
       padding: 1.5rem 1.25rem 1.4rem; background: var(--card); border: 1px solid var(--border); border-radius: 1.1rem;
@@ -152,7 +152,7 @@
     .step:nth-child(2) { animation-delay: 0.06s; }
     .step:nth-child(3) { animation-delay: 0.12s; }
     button.busy { animation: pulse-ring 1.1s ease-out infinite; }
-    /* While the installer is open, the lightning bolt says that step 3 is at work. */
+    /* While the installer is open, the lightning bolt says that step 2 is at work. */
     .installing .step:nth-child(3) .art { animation: breathe 1.2s ease-in-out infinite; }
 
     @media (max-width: 46rem) {
@@ -183,7 +183,7 @@
       .tabs { margin-top: 0; }
       .lead { display: none; }
       .rule { order: 2; margin: 0.1rem auto 0.9rem; }
-      .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; }
+      .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem; }
       .step { padding: 1rem 0.8rem; gap: 0.3rem; }
       .step[data-state="now"] { transform: translateY(-2px); }
       .art { height: 4rem; margin-top: 0; }
@@ -236,28 +236,13 @@
         </div>
       </li>
 
-      <li class="step" id="step-firmware" data-state="later">
-        <span class="number">2</span>
-        <svg class="art icon" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V18a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-          <path d="M12 10.5v6M9.5 14l2.5 2.5 2.5-2.5"/>
-        </svg>
-        <h2>Firmware</h2>
-        <p id="firmware-text">Choose the firmware once the M5 is connected.</p>
-        <div class="control">
-          <select id="firmware" aria-label="Firmware" hidden>
-            <option value="manifest.json">Receive only</option>
-          </select>
-        </div>
-      </li>
-
       <li class="step" id="step-flash" data-state="later">
-        <span class="number">3</span>
+        <span class="number">2</span>
         <svg class="art icon" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M13 2.5 4.5 13.5H11l-1 8 8.5-11H12z"/>
         </svg>
         <h2>Flash</h2>
-        <p id="flash-text">Writes the firmware to the M5. Takes about a minute.</p>
+        <p id="flash-text">Writes the latest OpenCollar firmware to the M5. Takes about a minute.</p>
         <div class="control">
           <button class="flash" id="flash" disabled>Flash</button>
         </div>
@@ -276,7 +261,7 @@
   </footer>
 
   <script type="module">
-    import { FlashFlow, NOTES } from "./flash-flow.js";
+    import { FlashFlow, NOTE } from "./flash-flow.js";
     import { loadInstallDialog, openNoPortPicked, requestUsbSerialPort } from "./esp-web-tools-entry.js";
 
     const $ = (id) => document.getElementById(id);
@@ -286,20 +271,20 @@
       $("message").hidden = !text;
     };
 
-    // The firmwares this page carries, and its own version in the footer.
-    const response = await fetch("manifest.json");
+    // The one firmware this page carries: the latest build. Its version stands in the footer and in step 2.
+    const MANIFEST = "manifest.json";
+    const response = await fetch(MANIFEST, { cache: "no-store" });
     if (!response.ok) throw new Error(`manifest.json: ${response.status}`);
     const manifest = await response.json();
-    $("build").textContent = "v" + manifest.version + (manifest.commit ? " · " + manifest.commit : "");
-    if ((await fetch("manifest-lp0.json")).ok) {
-      $("firmware").add(new Option("LP0 station (test)", "manifest-lp0.json"));
-    }
+    const version = "v" + manifest.version + (manifest.commit ? " · " + manifest.commit : "");
+    $("build").textContent = version;
+    $("flash-text").textContent = `Writes the latest OpenCollar firmware, ${version}, to the M5. ${NOTE} Takes about a minute.`;
 
-    // The three steps follow one small piece of logic: what is done, what is next.
+    // The two steps follow one small piece of logic: what is done, what is next.
     const flow = new FlashFlow();
     const render = () => {
       const steps = flow.steps();
-      for (const [id, state] of Object.entries({ "step-connect": steps.connect, "step-firmware": steps.firmware, "step-flash": steps.flash })) {
+      for (const [id, state] of Object.entries({ "step-connect": steps.connect, "step-flash": steps.flash })) {
         $(id).dataset.state = state;
         const number = $(id).querySelector(".number");
         const digit = String([...$(id).parentElement.children].indexOf($(id)) + 1);
@@ -312,8 +297,6 @@
       $("connect-text").textContent = flow.connected
         ? "A USB device is connected. The installer checks that it is a ThinkNode M5."
         : "Plug the ThinkNode M5 into this device with a USB data cable.";
-      $("firmware").hidden = !flow.connected;
-      $("firmware-text").textContent = flow.connected ? NOTES[$("firmware").value] : "Choose the firmware once the M5 is connected.";
       $("flash").disabled = !flow.ready;
     };
 
@@ -351,11 +334,6 @@
       disconnect();
       connect();
     });
-    $("firmware").addEventListener("change", () => {
-      $("firmware").blur();
-      flow.choose();
-      render();
-    });
     // A cable that is pulled takes the page back to step 1.
     navigator.serial?.addEventListener("disconnect", (event) => {
       if (event.target === port) disconnect();
@@ -373,16 +351,15 @@
       // The installer's own dialog: it checks the chip, asks about erasing, writes and verifies.
       const dialog = document.createElement("ewt-install-dialog");
       dialog.port = port;
-      dialog.manifestPath = $("firmware").value;
+      dialog.manifestPath = MANIFEST;
       dialog.addEventListener("closed", () => port?.close().catch(() => {}), { once: true });
       document.body.appendChild(dialog);
     });
-    // While the installer is open, step 3 shows that it is at work.
+    // While the installer is open, step 2 shows that it is at work.
     new MutationObserver(() => {
       document.body.classList.toggle("installing", document.querySelector("ewt-install-dialog") !== null);
     }).observe(document.body, { childList: true });
 
-    flow.choose(); // one firmware is always selected
     render();
   </script>
 </body>

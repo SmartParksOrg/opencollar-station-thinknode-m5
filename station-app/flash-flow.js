@@ -1,16 +1,12 @@
-// The order of the Flash page's three steps: what is done, what is to do now, and what
+// The order of the Flash page's two steps: what is done, what is to do now, and what
 // waits. No browser API is used here, so the tests run this file in Node.
 
-/** What each firmware is, in one line, by its manifest. */
-export const NOTES = {
-  "manifest.json": "Receive only: listens to trackers and never transmits.",
-  "manifest-lp0.json": "LP0 station, test firmware: takes offloads and transmits.",
-};
+/** What the one firmware of the page is, in a line for the person who flashes it. */
+export const NOTE = "It listens until it is set up; then it can be an LP0 station or an LP0 tracker, and transmit.";
 
 export class FlashFlow {
   constructor() {
     this.connected = false;
-    this.chosen = false;
   }
 
   /** A USB device was picked. */
@@ -23,19 +19,13 @@ export class FlashFlow {
     this.connected = false;
   }
 
-  /** A firmware is selected. One always is, so this only matters once. */
-  choose() {
-    this.chosen = true;
-  }
-
-  /** Flashing may start: a device is connected and a firmware is selected. */
+  /** Flashing may start: a device is connected. */
   get ready() {
-    return this.connected && this.chosen;
+    return this.connected;
   }
 
-  /** Each step as "done", "now" (the one to do) or "later" (waits for an earlier step). */
+  /** Each step as "done", "now" (the one to do) or "later" (waits for the step before it). */
   steps() {
-    if (!this.connected) return { connect: "now", firmware: "later", flash: "later" };
-    return { connect: "done", firmware: this.chosen ? "done" : "now", flash: this.ready ? "now" : "later" };
+    return this.connected ? { connect: "done", flash: "now" } : { connect: "now", flash: "later" };
   }
 }

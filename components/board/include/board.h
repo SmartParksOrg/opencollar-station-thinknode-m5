@@ -95,6 +95,12 @@ const board_rtc_bus_t *board_rtc_bus(void);
 esp_err_t board_gnss_power_on(board_gnss_uart_t *uart);
 
 /**
+ * The GPS switch on the side of the case: true when it is set to on. The switch is a signal
+ * only; the firmware lets the receiver sleep when it is off. Call after board_gnss_power_on().
+ */
+bool board_gnss_switch_on(void);
+
+/**
  * Let the GNSS receiver sleep, or wake it. A sleeping receiver keeps what it knows where
  * the PCB revision allows it. Call after board_gnss_power_on().
  */

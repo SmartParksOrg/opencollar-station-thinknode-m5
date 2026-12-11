@@ -187,3 +187,32 @@ void screen_draw_gnss(const screen_gnss_t *gnss, const uint8_t *font, uint8_t *p
         draw_text(picture, font, row, text[row], row == 0);
     }
 }
+
+/* A row of text in the middle of the screen. */
+static void draw_centred(uint8_t *picture, const uint8_t *font, int row, const char *text)
+{
+    char padded[SCREEN_COLUMNS + 1];
+    const int length = (int)strnlen(text, SCREEN_COLUMNS);
+    snprintf(padded, sizeof(padded), "%*s%.*s", (SCREEN_COLUMNS - length) / 2, "", length, text);
+    draw_text(picture, font, row, padded, false);
+}
+
+void screen_draw_about(const uint8_t *logo, const char *version, const uint8_t *font, uint8_t *picture)
+{
+    char text[SCREEN_COLUMNS + 24];
+    memset(picture, 0, SCREEN_BYTES);
+    /* The logo as it is, pixel for pixel, at the top in the middle. */
+    const int left = (SCREEN_WIDTH - SCREEN_LOGO_WIDTH) / 2;
+    for (int y = 0; y < SCREEN_LOGO_HEIGHT; y++) {
+        for (int x = 0; x < SCREEN_LOGO_WIDTH; x++) {
+            if (logo[y * SCREEN_LOGO_ROW_BYTES + x / 8] & (0x80 >> (x % 8))) {
+                set_pixel(picture, left + x, y, true);
+            }
+        }
+    }
+    draw_centred(picture, font, 6, "OpenCollar station");
+    snprintf(text, sizeof(text), "Firmware %s", version);
+    draw_centred(picture, font, 7, text);
+    draw_centred(picture, font, 8, "www.smartparks.org");
+    draw_text(picture, font, SCREEN_ROWS - 1, "              O back", false);
+}
