@@ -5,12 +5,20 @@
 import { frameLine, LineSplitter, parseLine } from "./station-protocol.js";
 
 const EUI = "012345FFFE6789AB";
-const FRAME =
-  '{"gatewayEui": "012345FFFE6789AB", "rxpk": {"time": "2026-12-02T10:42:16Z", "tmst": 1796208136, ' +
-  '"freq": 863.501000, "chan": 0, "rfch": 0, "stat": 1, "modu": "LORA", "datr": "SF7BW250", "codr": "4/5", ' +
-  '"rssi": -80, "lsnr": 9, "size": 23, "data": "QAQDAgEAAQABAAECAwQFBgcICaq7zN0="}, ' +
-  '"station": {"v": 1, "seq": 0, "time_source": "host", "mode": "lp0"}, ' +
-  '"lp0": {"version": 6, "source_eui": "A0A1A2A3A4A5A6A7", "session": 1, "window": 1, "slot": 0}}';
+// A stored frame as a station keeps it: a made-up LoRaWAN uplink on port 29 from a made-up tracker.
+const demoFrame = (seq) => {
+  const bytes = [0x40, 0x0d, 0x0c, 0x0b, 0x0a, 0x00, seq & 0xff, (seq >> 8) & 0xff, 29];
+  for (let i = 0; i < 21 + (seq % 3) * 21; i++) bytes.push((seq * 7 + i * 13) & 0xff);
+  bytes.push(0xaa, 0xbb, 0xcc, 0xdd);
+  const seconds = Math.floor(Date.now() / 1000) - (60 - (seq % 50)) * 20;
+  return (
+    `{"gatewayEui": "${EUI}", "rxpk": {"time": "${new Date(seconds * 1000).toISOString().replace(".000", "")}", "tmst": ${seconds}, ` +
+    '"freq": 863.501000, "chan": 0, "rfch": 0, "stat": 1, "modu": "LORA", "datr": "SF7BW250", "codr": "4/5", ' +
+    `"rssi": ${-78 - (seq % 9)}, "lsnr": ${9 - (seq % 4)}, "size": ${bytes.length}, "data": "${btoa(String.fromCharCode(...bytes))}"}, ` +
+    `"station": {"v": 1, "seq": ${seq}, "time_source": "host", "mode": "lp0"}, ` +
+    `"lp0": {"version": 6, "source_eui": "A0A1A2A3A4A5A6A7", "session": 1, "window": ${1 + Math.floor((seq - 40) / 5)}, "slot": ${(seq - 40) % 5}}}`
+  );
+};
 
 export class DemoStation {
   constructor({ frames = 5, perRead = 2, lines = null, build = "lp0_station", provisioned = true, live = false, code = null, asTracker = false } = {}) {
@@ -30,7 +38,7 @@ export class DemoStation {
       : [];
     this.kind = "demo";
     this.frames = new Map();
-    for (let i = 0; i < frames; i++) this.frames.set(40 + i, lines ? lines[i % lines.length] : FRAME);
+    for (let i = 0; i < frames; i++) this.frames.set(40 + i, lines ? lines[i % lines.length] : demoFrame(40 + i));
     this.firstUnacked = frames > 0 ? 40 : 0;
     this.nextSeq = frames > 0 ? 40 + frames : 0;
     this.perRead = perRead;
@@ -50,6 +58,8 @@ export class DemoStation {
       devaddr: "010B1C2D", nwkskey: "000102030405060708090A0B0C0D0E0F", appskey: "F0E1D2C3B4A5968778695A4B3C2D1E0F",
       eui: "012345FFFE6789AB", status_s: 300, position_s: 60, visit_s: 60, queued: 0,
     };
+    this.sound = false;
+    this.beeps = 0; // for the tests: how often the buzzer was asked to sound
     this.reports = [];
     this.reportId = 0;
     this.confirmed = 0;
@@ -131,7 +141,8 @@ export class DemoStation {
         // Six beats: wait, wait, a tracker is found, the link, two beats of frames coming in.
         state = ["listening", "listening", "discovered", "linking", "receiving", "receiving"][this.beat++ % 6];
         if (state === "receiving") {
-          this.frames.set(this.nextSeq++, [...this.frames.values()][0] ?? "{}");
+          this.frames.set(this.nextSeq, demoFrame(this.nextSeq));
+          this.nextSeq++;
           if (this.firstUnacked === 0 && this.frames.size === 1) this.firstUnacked = this.nextSeq - 1;
           // The tracker of the visit is heard again, a little stronger or weaker each time.
           const tracker = this.senders[0];
@@ -142,12 +153,13 @@ export class DemoStation {
         `ok mode=${this.mode} state=${state} stored=${this.frames.size} first_unacked=${this.firstUnacked} next_seq=${this.nextSeq} full=0 ` +
           `time=${this.clockOffset === null ? 321 : Math.floor(Date.now() / 1000) + this.clockOffset} ` +
           `time_source=${this.clockOffset === null ? "none" : "host"} uptime=321 rx=${this.nextSeq} crc_errors=0 dropped=0 ` +
-          `battery_mv=3987 usb=1 ble=0 ${this.gnss()}`,
+          `battery_mv=3987 usb=1 ble=0 ${this.gnss()} sound=${this.sound ? 1 : 0}`,
       ];
     }
     if (words[0] === "frames" && words[1] === "read") {
       const start = Number(words[2]);
-      const chosen = [...this.frames.keys()].filter((seq) => seq >= start).sort((a, b) => a - b).slice(0, this.perRead);
+      const limit = Math.min(this.perRead, words[3] === undefined ? this.perRead : Number(words[3]));
+      const chosen = [...this.frames.keys()].filter((seq) => seq >= start).sort((a, b) => a - b).slice(0, limit);
       const next = chosen.length > 0 ? chosen[chosen.length - 1] + 1 : start;
       const more = [...this.frames.keys()].some((seq) => seq >= next) ? 1 : 0;
       return [...chosen.map((seq) => `frame ${seq} ${this.frames.get(seq)}`), `ok count=${chosen.length} next=${next} more=${more}`];
@@ -260,8 +272,22 @@ export class DemoStation {
       this.report();
       return ["ok"];
     }
-    if (this.build === "lp0_station" && text === "tracker reports") {
-      const newest = [...this.reports].reverse();
+    if (text === "sound on" || text === "sound off") {
+      this.sound = text === "sound on";
+      return [`ok sound=${this.sound ? 1 : 0}`];
+    }
+    if (text === "sound test") {
+      this.beeps++;
+      return ["ok"];
+    }
+    if (this.build === "lp0_station" && text === "tracker clear") {
+      if (this.trackerState && !["waiting", "off"].includes(this.trackerState)) return ["err busy"];
+      this.reports = [];
+      this.tracker.queued = 0;
+      return ["ok"];
+    }
+    if (this.build === "lp0_station" && (text === "tracker reports" || text.startsWith("tracker reports "))) {
+      const newest = [...this.reports].reverse().slice(0, words[2] === undefined ? 20 : Math.min(120, Number(words[2])));
       return [
         ...newest.map((r) => `report id=${r.id} port=${r.port} time=${r.time} confirmed=${r.confirmed ? 1 : 0} message=${r.message}`),
         `ok count=${newest.length}`,
@@ -282,7 +308,7 @@ export class DemoStation {
       { port: 13, message: `930E${le32(now - 3)}${le32(lat)}${le32(lon)}0400`.toUpperCase() },
     ];
     for (const one of made) this.reports.push({ id: ++this.reportId, time: now, confirmed: false, ...one });
-    this.reports = this.reports.slice(-20);
+    this.reports = this.reports.slice(-120);
     this.tracker.queued += made.length;
   }
 

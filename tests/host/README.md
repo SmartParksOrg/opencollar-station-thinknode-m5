@@ -21,6 +21,7 @@ python3 -m unittest discover -s tests/host -v
 | `test_lp0_tracker.py` | Builds and runs the two C tests of `components/lp0_tracker/tests/`: whole LP0 visits between the tracker and this repository's station logic over a simulated radio, with lost frames, a lost receipt, a full station and a station that goes away; and the tracker's messages, flash log records and LoRaWAN frames against the examples of the OpenCollar documentation |
 | `test_lp0_core.py` | Builds and runs `third_party/lp0_core/tests/test_lp0_core.c`: the CMAC against RFC 4493 and the time on air against known LoRa figures, then the ported LP0 crypto, codec, timing, profile and channel plan |
 | `test_station_app_site.py` | The Flash page's manifest names the build's own parts, in order, and never covers the `nvs` partition |
+| `test_screen_pictures.py` | The pictures in `docs/device-guide.md` are what the firmware's screen code draws now, and the guide uses every one of them |
 | `test_logo_bitmap.py` | The embedded logo has the size and format the firmware expects, and the tool that makes it sets the right bits |
 | `test_image_size.py` | The image size gate reads `partitions.csv` and fails at the limit |
 

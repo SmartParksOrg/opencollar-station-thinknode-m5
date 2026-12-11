@@ -60,7 +60,9 @@ typedef struct {
     uint32_t next_visit_seconds; /**< until it looks for a station again; 0 when it does so now or has nothing to offload */
 } lp0_tracker_counts_t;
 
-/** How many of its last messages the tracker remembers, for a host that shows them. */
+/** How many of its last messages the tracker remembers, for a host that shows or saves them: its log. */
+#define LP0_TRACKER_LOG     TRACKER_QUEUE_RECORDS
+/** How many of them a host gets when it does not say. */
 #define LP0_TRACKER_REPORTS 20
 
 /** One message the tracker made, as it would go on the air. */
@@ -99,8 +101,14 @@ const char *lp0_tracker_state(void);
 
 void lp0_tracker_get_counts(lp0_tracker_counts_t *counts);
 
-/** The tracker's last messages, the newest first, into `reports` of LP0_TRACKER_REPORTS. Returns how many. */
-size_t lp0_tracker_reports(lp0_tracker_report_t reports[LP0_TRACKER_REPORTS]);
+/** The tracker's last messages, the newest first, at most `capacity` of them into `reports`. Returns how many. */
+size_t lp0_tracker_reports(lp0_tracker_report_t *reports, size_t capacity);
+
+/**
+ * Erase the tracker's log: the messages it remembers and those that wait for a station, which
+ * are then never offloaded. Refused with ESP_ERR_INVALID_STATE while a visit is going on.
+ */
+esp_err_t lp0_tracker_clear(void);
 
 /** Make a status message and look for a station at once; take a new fix, and report it when it is there. */
 esp_err_t lp0_tracker_send_now(void);

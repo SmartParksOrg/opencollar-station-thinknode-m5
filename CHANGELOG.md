@@ -52,6 +52,9 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - In tracker mode the Manage page shows a tracker (D97): what it is doing, its position on a small OpenStreetMap picture, and its last reports, decoded and marked as waiting or confirmed. `tracker reports` gives the last 20 messages. The demo is a whole device: it starts as a station or as a tracker, from two buttons or with `manage.html?demo=1` and `manage.html?demo=tracker`.
 - An About screen in the menu (D100): the Smart Parks logo, the firmware version and www.smartparks.org.
 - The GPS switch on the side of the case is followed (D102): with it off the GNSS receiver sleeps and its state is `off`. A receiver that falls silent for another reason is shown as absent (D101).
+- The Manage page shows the stored data in every mode (D105): a station lists its newest stored frames with what can be read of each without its keys, and a tracker's log can be saved as a CSV file and erased. `tracker reports [count]` gives up to 120 reports and `tracker clear` erases the log.
+- A guide to the device with pictures of its screens, `docs/device-guide.md` (D106). The pictures are drawn by the firmware's screen code, and a host test keeps them up to date.
+- Sound for stored frames (D107): with it on, the buzzer gives a short sound for every frame the LP0 station stores. Off by default. Not run on a device.
 
 ### Changed
 

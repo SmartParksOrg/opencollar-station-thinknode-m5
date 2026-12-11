@@ -114,9 +114,15 @@ static void test_menu(void)
 
     /* Its settings also hold the transmit power. A value changes in place, and the page shows it. */
     menu.page = MENU_SETTINGS;
-    CHECK(line_count(&menu, &context) == 5);
+    CHECK(line_count(&menu, &context) == 6);
     CHECK(strcmp(label(&menu, &context, 0), "Mode   LP0 station") == 0);
-    CHECK(strcmp(label(&menu, &context, 3), "LP0 power 14 dBm") == 0 && strcmp(label(&menu, &context, 4), "Back") == 0);
+    CHECK(strcmp(label(&menu, &context, 3), "LP0 power 14 dBm") == 0 && strcmp(label(&menu, &context, 4), "Sound       off") == 0);
+    CHECK(strcmp(label(&menu, &context, 5), "Back") == 0);
+    /* Sound is switched in place, like the other values. */
+    menu.cursor = 4;
+    CHECK(menu_choose(&menu, &context) == MENU_TOGGLE_SOUND && menu.page == MENU_SETTINGS && menu.cursor == 4);
+    context.sound = true;
+    CHECK(strcmp(label(&menu, &context, 4), "Sound       on") == 0);
     menu.cursor = 2;
     CHECK(menu_choose(&menu, &context) == MENU_TOGGLE_GNSS && menu.page == MENU_SETTINGS && menu.cursor == 2);
     context.gnss_always_on = true;
@@ -129,7 +135,7 @@ static void test_menu(void)
     context.bluetooth = true;
     menu.page = MENU_SETTINGS;
     CHECK(strcmp(label(&menu, &context, 1), "Bluetooth   on") == 0);
-    menu.cursor = 4;
+    menu.cursor = 5;
     CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_MAIN);
 
     /* The GNSS screen: button A draws it again, button B goes back to its line. */

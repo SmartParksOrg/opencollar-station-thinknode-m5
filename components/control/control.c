@@ -140,7 +140,8 @@ static void on_status(const context_t *context)
     respond(context,
             "ok mode=%s state=%s stored=%" PRIu32 " first_unacked=%" PRIu32 " next_seq=%" PRIu32
             " full=%d time=%lld time_source=%s uptime=%lld rx=%" PRIu32 " crc_errors=%" PRIu32 " dropped=%" PRIu32
-            " battery_mv=%u usb=%d ble=%d gnss=%s gnss_age=%lld sats=%u accuracy_m=%u lat=%s%ld.%07ld lon=%s%ld.%07ld fix_age=%lld",
+            " battery_mv=%u usb=%d ble=%d gnss=%s gnss_age=%lld sats=%u accuracy_m=%u lat=%s%ld.%07ld lon=%s%ld.%07ld fix_age=%lld"
+            " sound=%d",
             mode_name(), station_state(), log.records, log.first_unacknowledged,
             log.next_sequence, log.free_bytes == 0, (long long)now, timekeeping_source_name(source),
             (long long)(esp_timer_get_time() / 1000000), radio.frames, radio.crc_errors, radio.dropped,
@@ -149,7 +150,7 @@ static void on_status(const context_t *context)
             latitude < 0 ? "-" : "",
             labs(latitude) / 10000000, labs(latitude) % 10000000, longitude < 0 ? "-" : "", labs(longitude) / 10000000,
             labs(longitude) % 10000000,
-            (long long)(has_fix ? fix_age : -1));
+            (long long)(has_fix ? fix_age : -1), (int)ui_sound());
 }
 
 static void on_time(const context_t *context, const char *arguments)
@@ -431,10 +432,16 @@ static void on_tracker(const context_t *context, const char *arguments)
         respond(context, radio_set_profile(RADIO_PROFILE_LP1_MONITOR) == ESP_OK ? "ok mode=lp1_monitor" : "err radio");
     } else if (strcmp(arguments, "send") == 0) {
         respond(context, lp0_tracker_send_now() == ESP_OK ? "ok" : "err not_active");
-    } else if (strcmp(arguments, "reports") == 0) {
-        /* The tracker's last messages as it would send them, the newest first. */
-        static lp0_tracker_report_t reports[LP0_TRACKER_REPORTS];
-        const size_t count = lp0_tracker_reports(reports);
+    } else if (strcmp(arguments, "clear") == 0) {
+        respond(context, lp0_tracker_clear() == ESP_OK ? "ok" : "err busy");
+    } else if (strcmp(arguments, "reports") == 0 || strncmp(arguments, "reports ", 8) == 0) {
+        /* The tracker's last messages as it would send them, the newest first: 20, or as many as asked for. */
+        static lp0_tracker_report_t reports[LP0_TRACKER_LOG];
+        unsigned long wanted = LP0_TRACKER_REPORTS;
+        if (arguments[7] == ' ') {
+            wanted = strtoul(arguments + 8, NULL, 10);
+        }
+        const size_t count = lp0_tracker_reports(reports, wanted < LP0_TRACKER_LOG ? wanted : LP0_TRACKER_LOG);
         for (size_t i = 0; i < count; i++) {
             char message[2 * TRACKER_MESSAGE_BYTES + 1];
             format_hex(message, reports[i].message, TRACKER_MESSAGE_BYTES);
@@ -444,7 +451,7 @@ static void on_tracker(const context_t *context, const char *arguments)
         respond(context, "ok count=%u", (unsigned)count);
     } else {
         respond(context, "err usage tracker get | tracker set name=value ... | tracker start | tracker stop | tracker send | "
-                         "tracker reports");
+                         "tracker reports [count] | tracker clear");
     }
 }
 #endif
@@ -459,6 +466,20 @@ static void on_ble(const context_t *context, const char *arguments)
         respond(context, transfer_ble_on(minutes) == ESP_OK ? "ok ble=1" : "err bluetooth");
     } else {
         respond(context, "err usage ble on [minutes] | ble off");
+    }
+}
+
+/* The buzzer: on or off for stored frames, and one sound to hear it. */
+static void on_sound(const context_t *context, const char *arguments)
+{
+    if (strcmp(arguments, "test") == 0) {
+        ui_beep();
+        respond(context, "ok");
+    } else if (strcmp(arguments, "on") == 0 || strcmp(arguments, "off") == 0) {
+        const bool on = strcmp(arguments, "on") == 0;
+        respond(context, ui_set_sound(on) == ESP_OK ? "ok sound=%d" : "err flash", (int)on);
+    } else {
+        respond(context, "err usage sound on | sound off | sound test");
     }
 }
 
@@ -564,6 +585,8 @@ static void handle_line(char *line, control_reply_t reply, void *arg)
         respond(&context, "%s", control_ota_command(text + 4, reply_text, sizeof(reply_text)));
     } else if (strncmp(text, "ble ", 4) == 0) {
         on_ble(&context, text + 4);
+    } else if (strncmp(text, "sound ", 6) == 0) {
+        on_sound(&context, text + 6);
     } else if (strcmp(text, "heard") == 0) {
         on_heard(&context, "");
     } else if (strncmp(text, "heard ", 6) == 0) {

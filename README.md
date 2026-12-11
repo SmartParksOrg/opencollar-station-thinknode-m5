@@ -163,6 +163,8 @@ The console is UART0 through the board's USB-UART bridge, at 921600 baud. `proto
 
 ## On the device
 
+`docs/device-guide.md` shows every screen and explains the buttons and lights. In short:
+
 After the Smart Parks logo the screen shows the station's status: mode, state, frames saved and heard, the last sender with its signal, battery, time, EUI and firmware version. It refreshes at most once a minute, and on a button when it is out of date. The clock alone does not count, so the time shown can be a minute old.
 
 - **Button A** (">"): the front light on for 30 seconds, and the status shown again when it is out of date; the knob on top sets the brightness. Held for a second and a half: Bluetooth on for ten minutes, or off. The screen then shows a four-digit code that a host must give.
@@ -170,7 +172,7 @@ After the Smart Parks logo the screen shows the station's status: mode, state, f
   - **Actions:** what can be done now. For a tracker: "send now".
   - **About:** the Smart Parks logo, the firmware version and www.smartparks.org.
   - **GNSS:** how the receiver is doing, the satellites it uses, how far the position may be off, the position, how old the fix is, and the time. ">" draws it again.
-  - **Settings:** the mode; Bluetooth on or off; GNSS always on or saving power; in the station variant the LP0 transmit power. The mode has a page of its own: LP1 monitor, LP0 listen, and in the station variant LP0 station when it has its key and place, and LP0 tracker once it has the cluster key. The mode in use has a mark; Cancel changes nothing.
+  - **Settings:** the mode; Bluetooth on or off; GNSS always on or saving power; in the station variant the LP0 transmit power and the sound for stored frames. The mode has a page of its own: LP1 monitor, LP0 listen, and in the station variant LP0 station when it has its key and place, and LP0 tracker once it has the cluster key. The mode in use has a mark; Cancel changes nothing.
 
 A menu nobody touches closes after half a minute. The e-paper changes without flashing; only at start, and now and then on the status screen to clean the panel, it flashes black and white for a moment (D99).
 
@@ -207,7 +209,7 @@ The station app is a web app for Chrome or Edge, public at **https://smartparkso
 
 **1 · Flash** installs the firmware over the USB cable, for people who do not want a toolchain. It is built on [ESP Web Tools](https://esphome.github.io/esp-web-tools/). Until the first release it carries development builds of `main` that have not been validated on a device. It offers one firmware, the latest build of the LP0 variant (D103 in `docs/decisions.md`): step 1 connects the M5, step 2 names the version and step 3 flashes. It needs Chrome or Edge on a computer; ESP Web Tools also supports Chrome on Android over a USB cable, which is not tried with an M5 yet.
 
-**2 · Manage** talks to a station over the USB cable or over Bluetooth: status, who the station heard, the mode, the LP0 settings with the cluster key (hidden until you ask for it), and the stored frames as a file for Protect. The LP0 settings can be saved as a file, with or without the key, and given to another station. It follows a connected station by itself, keeps its clock in step and shows what the station is doing. A station in LP0 tracker mode is shown as a tracker: what it is doing, where it is on a small map from openstreetmap.org, and its last reports. Its Demo card connects to a made-up device, to try the page without an M5: as an LP0 station with made-up settings and frames, or as an LP0 tracker with made-up reports. Adding `?demo=1` or `?demo=tracker` to the address does the same. For Bluetooth, hold the ">" button on the station until the screen shows a code, and type that code on the page. There is no pairing in the system's settings.
+**2 · Manage** talks to a station over the USB cable or over Bluetooth: status, who the station heard, the mode, the LP0 settings with the cluster key (hidden until you ask for it), the newest stored frames with what can be read of each without its keys, and all stored frames as a file for Protect. The LP0 settings can be saved as a file, with or without the key, and given to another station. It follows a connected station by itself, keeps its clock in step and shows what the station is doing. A station in LP0 tracker mode is shown as a tracker: what it is doing, where it is on a small map from openstreetmap.org, and its last reports. Its Demo card connects to a made-up device, to try the page without an M5: as an LP0 station with made-up settings and frames, or as an LP0 tracker with made-up reports. Adding `?demo=1` or `?demo=tracker` to the address does the same. For Bluetooth, hold the ">" button on the station until the screen shows a code, and type that code on the page. There is no pairing in the system's settings.
 
 To try the app with your own builds:
 

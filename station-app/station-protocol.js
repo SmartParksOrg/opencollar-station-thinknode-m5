@@ -179,6 +179,26 @@ export class Station {
   }
 
   /**
+   * The newest stored frames, at most `count`, the newest first, as station lines. Nothing is
+   * confirmed or changed: this is a look, not the hand-over of readFrames().
+   */
+  async recentFrames(count = 30) {
+    const status = await this.ok("status");
+    let position = Math.max(Number(status.first_unacked), Number(status.next_seq) - count);
+    const lines = [];
+    for (;;) {
+      const reply = await this.request(`frames read ${position} ${count - lines.length}`);
+      const final = reply[reply.length - 1];
+      if (!final.startsWith("ok")) throw new Error(`The station refused: ${final}`);
+      for (const line of reply.slice(0, -1)) lines.push(line.slice(line.indexOf(" ", line.indexOf(" ") + 1) + 1));
+      const result = fields(final);
+      position = Number(result.next);
+      if (result.more !== "1" || lines.length >= count || reply.length === 1) break;
+    }
+    return lines.reverse();
+  }
+
+  /**
    * Who the station heard since it started, the last one first: `kind`, `id`, `frames`,
    * `age` in seconds, `rssi` and `snr`. Null from a firmware that keeps no such list.
    */
@@ -195,10 +215,10 @@ export class Station {
 
   /**
    * A tracker's last messages, the newest first: `id`, `port`, `time`, `confirmed` and the
-   * `message` in hex. Null from a firmware that has no tracker.
+   * `message` in hex; 20 of them, or the `count` asked for. Null from a firmware that has no tracker.
    */
-  async trackerReports() {
-    const reply = await this.request("tracker reports");
+  async trackerReports(count = null) {
+    const reply = await this.request(count === null ? "tracker reports" : `tracker reports ${count}`);
     const final = reply[reply.length - 1];
     if (!final.startsWith("ok")) return null;
     return reply.slice(0, -1).map((line) => {

@@ -114,6 +114,11 @@ esp_err_t board_gnss_sleep(bool sleep);
 esp_err_t board_front_light(bool on);
 
 /**
+ * Sound the buzzer, or silence it. It is silent after board_init(). Call from one task only.
+ */
+esp_err_t board_buzzer(bool on);
+
+/**
  * Switch the blue LED on or off; it is off after board_init(). Call from the task that
  * calls board_front_light().
  */

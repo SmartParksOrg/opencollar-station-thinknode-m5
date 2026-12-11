@@ -151,6 +151,8 @@
     /* A tracker's reports: the same rows without the signal bars. */
     .heard.reports li { grid-template-columns: 1fr auto; }
     .heard.reports .waiting { color: var(--muted-foreground); font-weight: 500; }
+    #frames-list:not(:empty) { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+    #sound-row { margin-top: 1rem; align-items: center; }
     .map { display: block; width: 100%; height: 15rem; border: 1px solid var(--border); border-radius: 0.6rem; margin-bottom: 0.9rem; }
     .heard .sub.when { text-align: right; }
 
@@ -388,6 +390,11 @@
         <header><h2>Reports</h2></header>
         <ul class="heard reports" id="tracker-reports"></ul>
         <p class="hint" id="tracker-reports-note"></p>
+        <div class="row">
+          <button id="tracker-log-download" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download log</button>
+          <button id="tracker-log-erase" class="danger"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Erase log</button>
+        </div>
+        <p class="hint" id="tracker-log-note" aria-live="polite">The list shows the last 20 reports. The log holds up to 120, until the tracker restarts.</p>
       </section>
 
       <section class="card" id="heard-card" hidden>
@@ -417,6 +424,12 @@
         </div>
         <div class="progress" id="progress" hidden><div></div></div>
         <p class="hint" id="frames-note" aria-live="polite">Clear the station only when you have the file.</p>
+        <ul class="heard reports" id="frames-list"></ul>
+        <p class="hint" id="frames-list-note" hidden></p>
+        <div class="row" id="sound-row" hidden>
+          <label class="check"><input type="checkbox" id="sound">Sound for every new frame</label>
+          <button id="sound-test" class="quiet">Test</button>
+        </div>
       </section>
 
       <section class="card" id="lp0" hidden>
@@ -586,7 +599,7 @@
 
   <script type="module">
     import { Station } from "./station-protocol.js";
-    import { bandFor, decodeReport, idChoices, mapUrl, milliwatts, POWER_DBM, readSettingsFile, reportText, settingsFile, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand } from "./station-settings.js";
+    import { bandFor, decodeReport, frameSummary, idChoices, mapUrl, milliwatts, POWER_DBM, readSettingsFile, reportText, settingsFile, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand, trackerLogCsv } from "./station-settings.js";
     import { bluetoothSupported, connectBluetooth, connectSerial, serialSupported } from "./station-transports.js";
 
     const $ = (id) => document.getElementById(id);
@@ -837,6 +850,45 @@
       showTuner("radio-power");
     };
 
+    // The newest stored frames, as far as they can be read without keys: who sent each, the open
+    // part of its LoRaWAN header, and how well it came in. Read again only when the store changed.
+    const FRAMES_SHOWN = 30;
+    let framesShown = "";
+    const showFrames = async (status) => {
+      const key = `${status.first_unacked}-${status.next_seq}-${status.stored}`;
+      if (key === framesShown) return;
+      const lines = Number(status.stored) > 0 ? await station.recentFrames(FRAMES_SHOWN) : [];
+      framesShown = key;
+      const now = Math.floor(Date.now() / 1000);
+      $("frames-list").replaceChildren(
+        ...lines.map((line) => {
+          const frame = frameSummary(line);
+          const row = document.createElement("li");
+          const cell = (className, content) => Object.assign(document.createElement("span"), { className, textContent: content });
+          if (frame === null) {
+            row.append(cell("id", "A frame this page cannot read"), cell("count", ""));
+            return row;
+          }
+          const details = [
+            frame.devaddr === null ? null : `address ${frame.devaddr}`,
+            frame.counter === null ? null : `counter ${frame.counter}`,
+            frame.window === null ? null : `window ${frame.window}, slot ${frame.slot}`,
+            `${frame.rssi} dBm`,
+          ].filter((part) => part !== null);
+          row.append(
+            cell("id", frame.source ?? frame.devaddr ?? "unknown sender"),
+            cell("count", `${frame.port === null ? "" : `port ${frame.port} · `}${frame.bytes} B`),
+            cell("sub", details.join(" · ")),
+            cell("sub when", frame.time === null ? "time not set" : `${span(Math.max(0, now - frame.time))} ago`),
+          );
+          return row;
+        }),
+      );
+      const more = Number(status.stored) - lines.length;
+      $("frames-list-note").hidden = more <= 0;
+      $("frames-list-note").textContent = more > 0 ? `The newest ${lines.length} of ${status.stored} frames. The download holds them all.` : "";
+    };
+
     // The tracker: its own address, keys and intervals, and what it has done.
     const intervalChoices = (select, kind, current) => {
       const offered = [...new Set([...TRACKER_INTERVALS[kind], current])].sort((a, b) => a - b);
@@ -962,7 +1014,39 @@
         $("mode-tracker").hidden = true;
       }
       await showTrackerView(status, tracker ?? null);
+      if (!reading && status.mode !== "lp0_tracker") await showFrames(status);
+      // The sound for stored frames: a firmware that knows it says so in its status.
+      $("sound-row").hidden = !("sound" in status) || !isStation;
+      if (document.activeElement !== $("sound")) $("sound").checked = status.sound === "1";
     };
+
+    $("sound").addEventListener("change", guard(async () => {
+      await station.ok(`sound ${$("sound").checked ? "on" : "off"}`);
+    }));
+    $("sound-test").addEventListener("click", guard(async () => {
+      await station.ok("sound test");
+      tick($("sound-test"));
+    }));
+    // The tracker's log: every report it remembers, as a file; and its erasure.
+    $("tracker-log-download").addEventListener("click", guard(async () => {
+      const reports = (await station.trackerReports(120)) ?? [];
+      if (reports.length === 0) throw new Error("The log is empty.");
+      const info = await station.ok("info");
+      const name = `tracker-${info.eui}_${Math.floor(Date.now() / 1000)}.csv`;
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([trackerLogCsv(reports)], { type: "text/csv" }));
+      link.download = name;
+      link.click();
+      URL.revokeObjectURL(link.href);
+      $("tracker-log-note").textContent = `${reports.length} reports in ${name}.`;
+      tick($("tracker-log-download"));
+    }));
+    $("tracker-log-erase").addEventListener("click", guard(async () => {
+      if (!confirm("Erase the tracker's log? Reports that still wait for a station are lost.")) return;
+      await station.ok("tracker clear");
+      $("tracker-log-note").textContent = "The log is erased.";
+      await refresh({ settings: false });
+    }));
 
     $("tracker-keys-show").addEventListener("click", () => {
       const visible = $("tracker-nwkskey").type === "password";

@@ -40,7 +40,7 @@ Only when all of this works, on a bench, with an antenna on the radio:
 | RTC | PCF8563 at 0x51 on I2C SCL 1, SDA 2 | 2026-12-11, unit B, PCB v2.0: answers, gave the correct UTC time at start |
 | GNSS | PCB v1.0: L76K; v2.0: AG3352 (IO7 high). UART on GPIO 19 and 20, swapped between revisions; v2.0 needs GPIO10 high for the 0.8 V core rail; reset GPIO13; standby or RTC interrupt GPIO11 | 2026-12-11, unit B, PCB v2.0: AG3352, heard at 115200 baud. No fix tried yet |
 | Buttons | GPIO21 and GPIO14, pull-ups required. GPIO21 is A, marked ">" on the case; GPIO14 is B, marked "O" | 2026-12-11, unit B, PCB v2.0: both work as A and B |
-| Buzzer | GPIO9 | |
+| Buzzer | GPIO9, driven with a square wave of 2.7 kHz: it is taken to have no oscillator of its own | Not verified |
 | Battery | ADC on GPIO8 (ADC1 channel 7), divider factor 2; USB power detect GPIO12 | 2026-12-11, unit B, PCB v2.0: 4.12 V on USB, USB sensed. Not yet checked against a multimeter |
 | GPS switch | A slide switch on the side, marked GPS. It is a signal, not a power switch: GPIO18 on PCB v2.0, GPIO10 on v1.0, read as an input, high when on (from the board file of the original firmware) | 2026-12-11, unit B, PCB v2.0: with the switch off the firmware reads it as off and the screen says so |
 | Knob | The knob on top is a hardware power switch for the whole board, the USB bridge included, and dims the front light while IO5 is on. It has no pin to the processor, so the firmware cannot read it | 2026-12-11, unit B, PCB v2.0: off and on restarts the station; with IO5 on, turning it brightens the light |
