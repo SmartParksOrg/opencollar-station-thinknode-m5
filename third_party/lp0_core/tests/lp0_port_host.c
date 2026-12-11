@@ -105,6 +105,12 @@ static void aes128_encrypt(const uint8_t key[16], const uint8_t in[16], uint8_t 
     memcpy(out, state, 16);
 }
 
+int lp0_port_aes128_encrypt(const uint8_t key[16], const uint8_t in[16], uint8_t out[16])
+{
+    aes128_encrypt(key, in, out);
+    return 0;
+}
+
 /* Multiply by x in GF(2^128), as RFC 4493 does for its subkeys. */
 static void double_block(const uint8_t in[16], uint8_t out[16])
 {

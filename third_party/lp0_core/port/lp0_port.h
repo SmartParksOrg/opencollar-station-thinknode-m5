@@ -1,6 +1,6 @@
 /*
  * What the LP0 core needs from its platform: byte order helpers, three frame size
- * constants and AES-128 CMAC. This file is this repository's own work (MIT); it stands in
+ * constants, AES-128 CMAC and the AES-128 block itself. This file is this repository's own work (MIT); it stands in
  * for the Zephyr, tinycrypt and lorawan_tools headers the collar firmware uses.
  *
  * Two back ends implement the CMAC: lp0_port_mbedtls.c on the station and
@@ -67,6 +67,12 @@ struct lp0_port_part {
 };
 
 int lp0_port_cmac(const uint8_t key[16], const struct lp0_port_part *parts, size_t count, uint8_t tag[16]);
+
+/**
+ * One block of AES-128, encrypted. The LP0 core does not use it; the test tracker builds the
+ * LoRaWAN frames it offloads with it. Returns 0, or a non-zero value on a crypto failure.
+ */
+int lp0_port_aes128_encrypt(const uint8_t key[16], const uint8_t in[16], uint8_t out[16]);
 
 #ifdef __cplusplus
 }
