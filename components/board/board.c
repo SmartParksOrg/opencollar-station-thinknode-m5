@@ -2,7 +2,7 @@
  * Board support for the Elecrow ThinkNode M5: pins, I/O expander, power rails and
  * PCB revision detection.
  *
- * The LEDs and the buzzer are left alone.
+ * The buzzer is left alone.
  */
 
 #include "board.h"
@@ -67,6 +67,7 @@ static const board_rtc_bus_t s_rtc_bus = {
 
 static i2c_master_dev_handle_t s_expander;
 static uint8_t s_expander_levels; /* what the expander's output register holds */
+static uint8_t s_expander_inputs; /* what its configuration register holds: 1 = input */
 static board_pcb_revision_t s_revision;
 
 static esp_err_t expander_write(uint8_t reg, uint8_t value)
@@ -111,12 +112,15 @@ static esp_err_t expander_init(void)
 static esp_err_t peripheral_power_on(void)
 {
     /* The levels first, then the direction, so the power pin never drives low. The front
-       light's supply starts off. Every other pin stays an input, as after reset. */
+       light and the blue LED start off. Every other pin stays an input, as after reset: the
+       red LED is the board's own power and charging light. */
     const uint8_t power = 1u << BOARD_EXPANDER_IO_PERIPH_POWER;
-    const uint8_t outputs = power | 1u << BOARD_EXPANDER_IO_BACKLIGHT;
+    const uint8_t outputs = power | 1u << BOARD_EXPANDER_IO_BACKLIGHT | 1u << BOARD_EXPANDER_IO_LED_BLUE |
+                            1u << BOARD_EXPANDER_IO_LED_SUPPLY;
     ESP_RETURN_ON_ERROR(expander_write(PCA9557_REG_OUTPUT, power), TAG, "expander output");
     ESP_RETURN_ON_ERROR(expander_write(PCA9557_REG_CONFIG, (uint8_t)~outputs), TAG, "expander config");
     s_expander_levels = power;
+    s_expander_inputs = (uint8_t)~outputs;
     return ESP_OK;
 }
 
@@ -210,12 +214,43 @@ esp_err_t board_gnss_sleep(bool sleep)
     return gpio_set_level(BOARD_GNSS_PIN_STANDBY, sleep ? 0 : 1);
 }
 
+static esp_err_t expander_set(uint8_t levels)
+{
+    ESP_RETURN_ON_ERROR(expander_write(PCA9557_REG_OUTPUT, levels), TAG, "expander output");
+    s_expander_levels = levels;
+    return ESP_OK;
+}
+
 esp_err_t board_front_light(bool on)
 {
     const uint8_t light = 1u << BOARD_EXPANDER_IO_BACKLIGHT;
-    const uint8_t levels = on ? s_expander_levels | light : s_expander_levels & (uint8_t)~light;
-    ESP_RETURN_ON_ERROR(expander_write(PCA9557_REG_OUTPUT, levels), TAG, "front light");
-    s_expander_levels = levels;
+    return expander_set(on ? s_expander_levels | light : s_expander_levels & (uint8_t)~light);
+}
+
+/* Set one LED's level; the LEDs' supply is on while one of them is. */
+static esp_err_t led_set(uint8_t led, bool on)
+{
+    const uint8_t leds = 1u << BOARD_EXPANDER_IO_LED_BLUE | 1u << BOARD_EXPANDER_IO_LED_RED;
+    const uint8_t supply = 1u << BOARD_EXPANDER_IO_LED_SUPPLY;
+    uint8_t levels = on ? s_expander_levels | led : s_expander_levels & (uint8_t)~led;
+    levels = (levels & leds) ? levels | supply : levels & (uint8_t)~supply;
+    return expander_set(levels);
+}
+
+esp_err_t board_blue_led(bool on)
+{
+    return led_set(1u << BOARD_EXPANDER_IO_LED_BLUE, on);
+}
+
+esp_err_t board_red_led(bool on)
+{
+    /* The pin drives only while the LED is lit; otherwise it is an input again and the
+       LED is the board's own. */
+    const uint8_t red = 1u << BOARD_EXPANDER_IO_LED_RED;
+    ESP_RETURN_ON_ERROR(led_set(red, on), TAG, "red LED");
+    const uint8_t inputs = on ? s_expander_inputs & (uint8_t)~red : s_expander_inputs | red;
+    ESP_RETURN_ON_ERROR(expander_write(PCA9557_REG_CONFIG, inputs), TAG, "expander config");
+    s_expander_inputs = inputs;
     return ESP_OK;
 }
 

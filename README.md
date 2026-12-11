@@ -160,6 +160,8 @@ After the Smart Parks logo the screen shows the station's status: mode, state, f
 
 The knob on top also switches the station off and on.
 
+The blue LED blinks three times when the station starts. After that it is about communication: it blinks for every frame the station receives, flashes every two seconds while Bluetooth waits for a host, and is lit steadily while a host is connected. The red LED is the board's own charging light while USB power is there. On the battery it gives a short flash every five seconds once the battery is low, below 3.5 V.
+
 Everything else is set over the cable, see `protocol/serial.md`.
 
 ## Capture a file for Protect

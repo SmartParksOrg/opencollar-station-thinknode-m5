@@ -120,6 +120,9 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 | Bluetooth: visible after a long press, the code on the screen accepted, `status` answered; an LP0 offload still works while it is on | B | 2026-12-11 | Manage page from Chrome on Windows: the code is asked and accepted, the status follows, the code shows again after a disconnect, three wrong codes switch Bluetooth off. With the earlier pairing, Chrome on Windows never asked for the code; it worked only after pairing in the system's settings (D87). Not tried during an LP0 offload |
 | Buttons: which is A (GPIO21) and which is B (GPIO14); pressed reads low | B | 2026-12-11 | A is ">", B is "O"; both work |
 | Battery voltage against a multimeter (divider 2); USB power sense | | | |
+| LEDs: blue on IO1, red on IO3, their supply on IO2, each lit by a high level | B | 2026-12-11 | Both switch from the firmware. The board also lights the red LED by itself as its charging light |
+| Blue LED: three blinks at start, a blink for a received frame, a flash every two seconds while Bluetooth waits, steady with a host connected | B | 2026-12-11 | The blinks at start and the three Bluetooth states are as described. The blink for a frame waits for a tracker |
+| Red LED: dark on the battery by itself; flashes every five seconds below 3.5 V; the board's charging light with USB power | | | |
 | Front light: off after start, on for 30 s after a short press on A, dimmed by the knob | B | 2026-12-11 | Yes; a second press restarts the 30 s; a press on a current screen does not refresh it |
 | Status screen readable, 20 columns by 11 rows | B | 2026-12-11 | Readable. The GNSS line is cut off: `searching 0 sats` is too long |
 | Station app, Flash: port found, bootloader entered without a button, firmware boots | B | 2026-12-11 | Yes, on Windows with Chrome. The port picker also offers the laptop's own serial port; picking that one gives "Failed to initialize" |
