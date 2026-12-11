@@ -121,7 +121,7 @@ static void on_serial_line(char *line)
     control_handle_line(line, serial_reply, NULL);
 }
 
-/* The same commands over Bluetooth, for a host that paired with the code on the screen. */
+/* The same commands over Bluetooth, for a host that gave the code on the screen. */
 static void ble_reply(const char *line, void *arg)
 {
     transfer_ble_write_line(line);
@@ -129,10 +129,14 @@ static void ble_reply(const char *line, void *arg)
 
 static void on_ble_line(char *line)
 {
-    control_handle_line(line, ble_reply, NULL);
+    if (transfer_ble_unlocked()) {
+        control_handle_line(line, ble_reply, NULL);
+    } else {
+        control_handle_locked_line(line, ble_reply, NULL, transfer_ble_try_code);
+    }
 }
 
-/* The default settings partition: the Bluetooth stack keeps its pairing keys there. */
+/* The default settings partition: the radio calibration of Bluetooth is kept there. */
 static void settings_init(void)
 {
     esp_err_t err = nvs_flash_init();
@@ -172,7 +176,7 @@ void app_main(void)
     }
 #endif
     /* Bluetooth is prepared and stays off until it is switched on at the station. */
-    transfer_ble_init(on_ble_line, ui_show_passkey);
+    transfer_ble_init(on_ble_line, ui_show_code);
     /* The clock chip and GNSS, when they are there. */
     timekeeping_start();
     /* The screen and the buttons last: they show what the others do. */

@@ -370,6 +370,19 @@ void control_handle_line(char *line, control_reply_t reply, void *arg)
     xSemaphoreGive(lock);
 }
 
+void control_handle_locked_line(char *line, control_reply_t reply, void *arg, bool (*try_code)(const char *digits))
+{
+    context_t context = {.reply = reply, .arg = arg};
+    if (control_line_parse(line, &context.request) != 0) {
+        return;
+    }
+    if (strncmp(context.request.text, "code ", 5) != 0) {
+        respond(&context, "err locked");
+    } else {
+        respond(&context, try_code(context.request.text + 5) ? "ok" : "err wrong_code");
+    }
+}
+
 static void handle_line(char *line, control_reply_t reply, void *arg)
 {
     context_t context = {.reply = reply, .arg = arg};

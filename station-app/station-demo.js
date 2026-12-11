@@ -13,7 +13,10 @@ const FRAME =
   '"lp0": {"version": 6, "source_eui": "A0A1A2A3A4A5A6A7", "session": 1, "window": 1, "slot": 0}}';
 
 export class DemoStation {
-  constructor({ frames = 5, perRead = 2, lines = null, build = "lp0_station", provisioned = true, live = false } = {}) {
+  constructor({ frames = 5, perRead = 2, lines = null, build = "lp0_station", provisioned = true, live = false, code = null } = {}) {
+    // A station reached over Bluetooth wants the code on its screen first; `code` is that code.
+    this.code = code;
+    this.wrongCodes = 0;
     // A live demo plays a tracker's visit over and over, so the page has something to show.
     this.live = live;
     this.beat = 0;
@@ -54,7 +57,7 @@ export class DemoStation {
     const parsed = parseLine(text);
     if (parsed === null) throw new Error("the app sent a line the station cannot read");
     this.requests.push(parsed.text);
-    const replies = this.answer(parsed.text).map((reply) => frameLine(parsed.id, reply));
+    const replies = (this.code === null ? this.answer(parsed.text) : this.locked(parsed.text)).map((reply) => frameLine(parsed.id, reply));
     if (this.loseReplies > 0) {
       this.loseReplies--;
       return;
@@ -69,6 +72,17 @@ export class DemoStation {
     queueMicrotask(() => {
       for (let i = 0; i < stream.length; i += 37) splitter.push(stream.slice(i, i + 37));
     });
+  }
+
+  // What a station answers before it has the code: the third wrong code closes it for good.
+  locked(text) {
+    if (!text.startsWith("code ")) return ["err locked"];
+    if (this.wrongCodes < 3 && text.slice(5) === this.code) {
+      this.code = null;
+      return ["ok"];
+    }
+    this.wrongCodes++;
+    return ["err wrong_code"];
   }
 
   // The receiver as a station reports it. A live demo has a fix, with a made-up position

@@ -155,7 +155,7 @@ The console is UART0 through the board's USB-UART bridge, at 921600 baud. `proto
 
 After the Smart Parks logo the screen shows the station's status: mode, state, frames saved and heard, the last sender with its signal, battery, time, EUI and firmware version. It refreshes at most once a minute, and on a button when it is out of date. The clock alone does not count, so the time shown can be a minute old.
 
-- **Button A** (">"): the front light on for 30 seconds, and the status shown again when it is out of date; the knob on top sets the brightness. Held for a second and a half: Bluetooth on for ten minutes, or off. A host that connects must type the six-digit code the screen shows.
+- **Button A** (">"): the front light on for 30 seconds, and the status shown again when it is out of date; the knob on top sets the brightness. Held for a second and a half: Bluetooth on for ten minutes, or off. The screen then shows a six-digit code that a host must give.
 - **Button B** ("O"): the next mode: LP1 monitor, LP0 listen, and LP0 station when the firmware is the station variant and has its key and place.
 
 The knob on top also switches the station off and on.
@@ -187,7 +187,7 @@ The station app is a web app for Chrome or Edge, public at **https://smartparkso
 
 **1 · Flash** installs the firmware over the USB cable, for people who do not want a toolchain. It is built on [ESP Web Tools](https://esphome.github.io/esp-web-tools/). Until the first release it carries development builds of `main` that have not been validated on a device. Step 1 connects the M5, step 2 then offers the receive-only firmware, the default, and the LP0 station, marked as a test firmware (D57 in `docs/decisions.md`), and step 3 flashes. It needs Chrome or Edge on a computer; ESP Web Tools also supports Chrome on Android over a USB cable, which is not tried with an M5 yet.
 
-**2 · Manage** talks to a station over the USB cable or over Bluetooth: status, who the station heard, the mode, the LP0 settings with the cluster key (hidden until you ask for it), and the stored frames as a file for Protect. The LP0 settings can be saved as a file, with or without the key, and given to another station. It follows a connected station by itself, keeps its clock in step and shows what the station is doing. Its Demo card connects to a simulated LP0 station with made-up settings and frames, to try the page without a device; adding `?demo=1` to the address does the same. For Bluetooth, hold button A on the station until the screen shows `BT`; the first time, type the code from its screen.
+**2 · Manage** talks to a station over the USB cable or over Bluetooth: status, who the station heard, the mode, the LP0 settings with the cluster key (hidden until you ask for it), and the stored frames as a file for Protect. The LP0 settings can be saved as a file, with or without the key, and given to another station. It follows a connected station by itself, keeps its clock in step and shows what the station is doing. Its Demo card connects to a simulated LP0 station with made-up settings and frames, to try the page without a device; adding `?demo=1` to the address does the same. For Bluetooth, hold the ">" button on the station until the screen shows a code, and type that code on the page. There is no pairing in the system's settings.
 
 To try the app with your own builds:
 

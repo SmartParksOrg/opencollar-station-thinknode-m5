@@ -132,6 +132,16 @@ export class Station {
     return result;
   }
 
+  /**
+   * Give the six-digit code the station shows on its screen while Bluetooth is on. Until
+   * then a station answers every other command over Bluetooth with "err locked". True when
+   * the station now takes commands; the third wrong code makes it switch Bluetooth off.
+   */
+  async unlock(code) {
+    const lines = await this.request(`code ${code}`);
+    return lines[lines.length - 1].startsWith("ok");
+  }
+
   /** Send a command that answers with one "ok key=value ..." line; an "err" is thrown. */
   async ok(text) {
     const lines = await this.request(text);

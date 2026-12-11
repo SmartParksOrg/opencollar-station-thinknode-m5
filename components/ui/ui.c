@@ -1,5 +1,5 @@
 /*
- * The station's own controls, see ui.h. Not run on a device yet.
+ * The station's own controls, see ui.h.
  */
 
 #include "ui.h"
@@ -54,8 +54,9 @@ static adc_oneshot_unit_handle_t s_adc;
 static adc_cali_handle_t s_calibration;
 static atomic_uint s_battery_mv;
 static atomic_bool s_usb_power;
-static atomic_uint s_passkey;       /* a pairing code to show, 0 for none */
-static atomic_bool s_passkey_changed;
+static atomic_uint s_code;          /* the code a Bluetooth host must give */
+static atomic_bool s_code_shown;    /* the screen shows the code, not the status */
+static atomic_bool s_code_changed;
 
 /* The last frame heard; written by the task that reads the radio. */
 static portMUX_TYPE s_last_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -85,10 +86,11 @@ void ui_note_frame(uint32_t address, int16_t rssi_dbm, int8_t snr_db)
     portEXIT_CRITICAL(&s_last_lock);
 }
 
-void ui_show_passkey(uint32_t passkey)
+void ui_show_code(bool show, uint32_t code)
 {
-    atomic_store(&s_passkey, passkey);
-    atomic_store(&s_passkey_changed, true);
+    atomic_store(&s_code, code);
+    atomic_store(&s_code_shown, show);
+    atomic_store(&s_code_changed, true);
 }
 
 uint16_t ui_battery_mv(void)
@@ -284,13 +286,14 @@ static void ui_task(void *arg)
             last_second_ms = now_ms;
             transfer_ble_tick();
         }
-        /* A pairing code goes on the screen at once, and comes off when pairing is over. */
-        if (atomic_exchange(&s_passkey_changed, false)) {
-            const unsigned passkey = atomic_load(&s_passkey);
-            if (passkey != 0 && display_ok) {
-                char code[SCREEN_COLUMNS + 1];
-                snprintf(code, sizeof(code), "      %03u %03u", passkey / 1000, passkey % 1000);
-                const char *const message[] = {"Bluetooth pairing", "Type this code:", code};
+        /* The Bluetooth code goes on the screen at once, and stays until a host has given it
+           or Bluetooth is off. */
+        if (atomic_exchange(&s_code_changed, false)) {
+            if (atomic_load(&s_code_shown) && display_ok) {
+                const unsigned code = atomic_load(&s_code);
+                char digits[SCREEN_COLUMNS + 1];
+                snprintf(digits, sizeof(digits), "      %03u %03u", code / 1000, code % 1000);
+                const char *const message[] = {"Bluetooth is on", "Type this code:", digits};
                 screen_draw_message(message, 3, font, picture);
                 display_show(picture);
                 last_refresh_ms = esp_timer_get_time() / 1000;
@@ -301,6 +304,9 @@ static void ui_task(void *arg)
         if (now_ms - last_battery_ms >= BATTERY_EVERY_MS) {
             last_battery_ms = now_ms;
             measure_power();
+        }
+        if (atomic_load(&s_code_shown) && display_ok) {
+            continue; /* the code keeps the screen */
         }
         fill_status(&now);
         if (first && now_ms >= SPLASH_MS) {
