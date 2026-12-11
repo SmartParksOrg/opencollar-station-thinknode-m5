@@ -92,8 +92,8 @@ int main(int argc, char **argv)
     screen_draw_status(&status, font, other);
     CHECK(black_pixels(other, 8) > 20);
 
-    /* The pairing screen: the title, three lines with a row between them, nothing else. */
-    const char *const message[] = {"Bluetooth pairing", "Type this code:", "      123 456"};
+    /* The code screen: the title, three lines with a row between them, nothing else. */
+    const char *const message[] = {"Bluetooth is on", "Type this code:", "      123 456"};
     screen_draw_message(message, 3, font, other);
     CHECK(black_pixels(other, 0) > SCREEN_WIDTH * SCREEN_FONT_HEIGHT / 2);
     CHECK(black_pixels(other, 2) > 20 && black_pixels(other, 4) > 20 && black_pixels(other, 6) > 20);

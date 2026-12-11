@@ -176,3 +176,19 @@ test("a firmware that keeps no list of senders gives none", async () => {
   demo.answer = (text) => (text === "heard" ? ["err unknown_command"] : answer(text));
   assert.equal(await new Station(demo, { timeoutMs: 20 }).heard(), null);
 });
+
+test("over Bluetooth a station takes commands only after the code on its screen", async () => {
+  const fake = new DemoStation({ code: "012345" });
+  const station = new Station(fake, { timeoutMs: 20 });
+  await assert.rejects(station.ok("info"), /locked/);
+  assert.equal(await station.unlock("123456"), false);
+  assert.equal(await station.unlock("012345"), true);
+  assert.equal((await station.ok("info")).build, "lp0_station");
+});
+
+test("the third wrong code closes a station, also for the right code", async () => {
+  const station = new Station(new DemoStation({ code: "012345" }), { timeoutMs: 20 });
+  for (const wrong of ["1", "22", "333333"]) assert.equal(await station.unlock(wrong), false);
+  assert.equal(await station.unlock("012345"), false);
+  await assert.rejects(station.ok("status"), /locked/);
+});

@@ -102,12 +102,13 @@ The same lines travel over Bluetooth LE, framed or bare, with the same replies. 
 - **Lines:** a line may be split over several writes and several notifications; a newline ends it. A notification carries at most the connection's MTU minus 3 bytes.
 - **Name:** `OpenCollar` and the last four digits of the station EUI.
 - **Off by default.** Bluetooth is switched on at the station: hold button A for a second and a half, or send `ble on` over the cable. It switches itself off after ten minutes without a host; `ble on <minutes>` sets another time.
-- **Pairing:** a host must pair. The station shows a six-digit code on its screen and the host types it. The keys are kept, so a host pairs once. Without an encrypted link from such a pairing the station takes no line and sends none.
+- **The code:** there is no pairing, and the link is not encrypted (D87). While Bluetooth is on and no host has given it, the station shows a six-digit code on its screen, new each time Bluetooth is switched on. A host gives it with `code`, once per connection. Until then the station answers every other command with `err locked`. The third wrong code since Bluetooth was switched on switches it off.
 
 | Command | Reply | Meaning |
 | --- | --- | --- |
 | `ble on [minutes]` | `ok ble=1` | Switch Bluetooth on and make the station visible, for ten minutes or the minutes given |
 | `ble off` | `ok ble=0` | Switch Bluetooth off; a connected host is dropped |
+| `code <six digits>` | `ok`, or `err wrong_code` | Over Bluetooth only, from a host that has not given the code yet: the code on the station's screen |
 
 ## The settings file
 

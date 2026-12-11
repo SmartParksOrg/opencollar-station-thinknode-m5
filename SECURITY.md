@@ -16,7 +16,7 @@ There is no release yet. After the first release, only the latest tagged release
 | --- | --- | --- |
 | Received frames | Not stored; printed over USB serial | Stored in flash, each inner frame still encrypted under the tracker's own keys |
 | DevAddr of trackers in range | In clear text in every frame | The same |
-| Cluster master key | Not present in the default firmware | In the LP0 station variant: in the `cfg` partition, in the clear. It is set and can be read back over the cable in the clear, or over a paired Bluetooth link (D68) |
+| Cluster master key | Not present in the default firmware | In the LP0 station variant: in the `cfg` partition, in the clear. It is set and can be read back in the clear, over the cable or over Bluetooth by a host that gave the code on the screen (D68, D87) |
 | The station's own GNSS track | Not present | Stored with the frames from M5 |
 | Device keys of trackers, LP1 session keys | Never | Never; they do not leave the server |
 
@@ -24,7 +24,9 @@ A station cannot decrypt the frames it carries. A person who holds a station can
 
 ## Bluetooth
 
-Bluetooth is off until someone switches it on at the station, and it switches itself off again. A host must pair with a six-digit code that the station shows on its screen; only then does the station take commands, which include reading and setting the cluster key, erasing frames and installing firmware. The pairing keys are kept in flash, in the clear until flash encryption.
+Bluetooth is off until someone switches it on at the station, and it switches itself off again. A host must give the six-digit code that the station shows on its screen, new each time Bluetooth is switched on; only then does the station take commands, which include reading and setting the cluster key, erasing frames and installing firmware. Three wrong codes switch Bluetooth off.
+
+There is no pairing and the link is not encrypted (D87 in `docs/decisions.md`), as with the OpenCollar trackers. Someone who listens to the radio link nearby while a host is connected can read what passes, the code and the cluster key included. Set or show the key over the cable where that matters.
 
 A person who holds the station can switch Bluetooth on and read the code: holding the station is holding its commands, as it is with the cable.
 

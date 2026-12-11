@@ -54,8 +54,8 @@ export async function connectSerial() {
 }
 
 /**
- * The browser shows stations nearby whose Bluetooth is switched on. The first time, the
- * system asks for the six-digit code on the station's screen.
+ * The browser shows stations nearby whose Bluetooth is switched on. There is no pairing:
+ * the station takes commands once it has the code on its screen, see Station.unlock().
  */
 export async function connectBluetooth() {
   const device = await navigator.bluetooth.requestDevice({

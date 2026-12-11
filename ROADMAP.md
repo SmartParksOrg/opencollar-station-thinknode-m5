@@ -34,7 +34,7 @@ Preparation that needs no device:
 | M5, on-device controls: status screen, two buttons, battery and USB power | Done (D48, D49). Not run on a device |
 | Power saving: the radio sleeps between listens while waiting for a tracker; GNSS sleeps after a fix | Done (D65). Not run on a device; the processor still stays awake |
 | The station app's Manage page, over USB and Bluetooth: status, time, mode, LP0 settings, stored frames as a file | Done (D64). Tried against a simulated station only |
-| M6: the command protocol over Bluetooth LE, off until asked, with pairing by a code on the screen | Done (D53, D54). Not run on a device |
+| M6: the command protocol over Bluetooth LE, off until asked, with a code on the screen | Done (D53, D54, D87). Tried on unit B with the Manage page from Chrome on Windows |
 | M7: firmware update over the cable with a checksum and rollback | Done (D51). Not run on a device |
 | M7: signed images, Secure Boot, flash encryption | Not done and not planned (D60). A PIN for connecting may come later (D61) |
 | M5: the clock chip and GNSS for time and position | Done (D50). Not run on a device. The station's own track is not stored yet |

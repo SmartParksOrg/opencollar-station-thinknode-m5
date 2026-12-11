@@ -299,13 +299,28 @@
     <div class="message" id="message" role="status" hidden></div>
 
     <div id="disconnected">
-      <section class="card">
+      <section class="card" id="connect-card">
         <header><h2>Connect</h2></header>
         <div class="row">
           <button id="connect-usb" class="connect"><svg class="icon" aria-hidden="true"><use href="#i-usb"/></svg>USB</button>
           <button id="connect-ble" class="connect"><svg class="icon" aria-hidden="true"><use href="#i-bluetooth"/></svg>Bluetooth</button>
         </div>
-        <p class="hint">Bluetooth: hold button A on the station until its screen shows BT.</p>
+        <p class="hint">Bluetooth: hold the &gt; button on the station until its screen shows a code.</p>
+      </section>
+
+      <section class="card" id="code-card" hidden>
+        <header><h2>Code</h2></header>
+        <form id="code-form">
+          <div class="field">
+            <label for="code">The six digits on the station's screen</label>
+            <input id="code" inputmode="numeric" autocomplete="off" maxlength="7" placeholder="123 456" required>
+          </div>
+          <div class="row">
+            <button class="connect" type="submit">Connect</button>
+            <button class="quiet" type="button" id="code-cancel">Cancel</button>
+          </div>
+        </form>
+        <p class="hint">After three wrong codes the station switches Bluetooth off.</p>
       </section>
 
       <section class="card">
@@ -814,7 +829,49 @@
     if (!serialSupported() && !bluetoothSupported()) say("This browser cannot reach a station. Use Chrome or Edge.");
 
     $("connect-usb").addEventListener("click", guard(async () => connected(await connectSerial())));
-    $("connect-ble").addEventListener("click", guard(async () => connected(await connectBluetooth())));
+    // Over Bluetooth the station takes commands only after the code on its screen. Resolves
+    // with true when the station took the code, and with false when the user gave up.
+    const giveCode = (made) =>
+      new Promise((resolve, reject) => {
+        const probe = new Station(made);
+        const done = (result, error) => {
+          $("code-form").onsubmit = $("code-cancel").onclick = null;
+          $("code-card").hidden = true;
+          $("connect-card").hidden = false;
+          if (error) reject(error);
+          else resolve(result);
+        };
+        made.onClosed = () => done(false, new Error("The station closed the connection. If its Bluetooth is off, hold the > button again."));
+        $("code-cancel").onclick = () => {
+          made.onClosed = () => {};
+          made.close();
+          done(false);
+        };
+        $("code-form").onsubmit = async (event) => {
+          event.preventDefault();
+          say("");
+          try {
+            if (await probe.unlock($("code").value.replace(/\D/g, ""))) done(true);
+            else {
+              say("That is not the code on the station's screen.");
+              $("code").select();
+            }
+          } catch (error) {
+            say(error.message);
+          }
+        };
+        $("code").value = "";
+        $("connect-card").hidden = true;
+        $("code-card").hidden = false;
+        $("code").focus();
+      });
+    $("connect-ble").addEventListener(
+      "click",
+      guard(async () => {
+        const made = await connectBluetooth();
+        if (await giveCode(made)) await connected(made);
+      }),
+    );
     $("disconnect").addEventListener("click", guard(() => transport.close()));
     $("refresh").addEventListener("click", guard(() => refresh()));
     // A choice that was made lets go of its field, so it does not stay marked.

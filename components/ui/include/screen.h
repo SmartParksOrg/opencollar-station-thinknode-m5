@@ -58,7 +58,7 @@ void screen_draw_status(const screen_status_t *status, const uint8_t *font, uint
 
 /**
  * Draw a screen of a few lines of text under the title, for a moment that needs a person:
- * the pairing code. `lines` holds `count` texts of at most SCREEN_COLUMNS characters.
+ * the Bluetooth code. `lines` holds `count` texts of at most SCREEN_COLUMNS characters.
  */
 void screen_draw_message(const char *const *lines, int count, const uint8_t *font, uint8_t *picture);
 

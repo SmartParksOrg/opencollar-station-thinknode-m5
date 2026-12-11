@@ -41,4 +41,6 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - The Manage page sets frequencies and power on a scale with a slider, and offers reply slots and station id as choices.
 - The Manage page exports an LP0 station's settings to a file, with or without the key, and imports such a file.
 - The front light: a short press on button A lights the screen for 30 seconds, and the knob sets how bright (D85). The press refreshes the screen only when it is out of date (D86).
+- Bluetooth without pairing: the station shows a six-digit code while Bluetooth is on, the Manage page asks for it, and three wrong codes switch Bluetooth off (D87). The link is no longer encrypted. Before, a host had to pair, which Chrome on Windows could only do through the system's settings.
+- A mode chosen from a host shows on the station's screen at once.
 - The hardware facts of the ThinkNode M5 verified on unit B: chip, flash, 8 MB PSRAM, eFuses, backup and restore, expander, radio, display, clock chip, GNSS, buttons, knob and battery.
