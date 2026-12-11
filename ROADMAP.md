@@ -6,11 +6,11 @@ The sequence proves the radio link and the Protect round trip with the least cod
 
 ## Where the bench stands
 
-Unit B runs the LP0 station variant of commit `9c2b6cd`, the build the station app offers. It has no cluster key yet, so it has never transmitted. Each row of what was seen is in the results table of `docs/hardware/thinknode-m5.md`.
+Both units run the firmware the station app offers. On 2026-12-11 unit A, as an LP0 tracker, offloaded its status reports to unit B, as an LP0 station, over an evening: ten visits, each frame stored on the station and confirmed to the tracker, both at 22 dBm on one desk. That is this firmware's tracker against this firmware's station; a real tracker has not been tried. Each row of what was seen is in the results table of `docs/hardware/thinknode-m5.md`.
 
 Next, in this order:
 
-1. **The first offload.** Set the power to 14 dBm, check that the LP0 radio settings match the tracker's, give the station the cluster key on the Manage page, and put a tracker next to it. It is not known whether the trackers' firmware 8.0.4 speaks the protocol version this station follows, development version 6 (D35): this test shows it. Record the station's log while it runs.
+1. **The first offload from a real tracker.** Set the power to 14 dBm, check that the LP0 radio settings match the tracker's, give the station the cluster key on the Manage page, and put a tracker next to it. It is not known whether the trackers' firmware 8.0.4 speaks the protocol version this station follows, development version 6 (D35): this test shows it. Record the station's log while it runs.
 2. **Pull the stored frames** with the Manage page and upload the file to Protect on the dev server (M3, done by Tim).
 3. **The checks that are still open in the results table:** the blink of the blue LED for a frame, the low battery flash of the red LED on the battery, GNSS outdoors with a fix, the battery voltage against a multimeter, the update over the cable, Bluetooth during an offload, the Flash page from an Android phone.
 4. **The M2 criteria:** LP1 frames against a ChirpStack gateway, the packet error rate, the DISCOVER pings of a tracker.
