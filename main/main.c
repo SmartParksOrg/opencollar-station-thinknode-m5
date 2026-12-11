@@ -37,14 +37,21 @@ static const char *TAG = "main";
 #define FRAME_TASK_STACK_BYTES 4096
 #define COUNTERS_LOG_SECONDS   60
 
-/* The address a LoRaWAN frame says it comes from: four bytes after the first, low byte first. */
-static uint32_t lorawan_address(const radio_frame_t *frame)
+/*
+ * The address a frame says it comes from, 0 when it is too short to hold one. A LoRaWAN
+ * uplink has its device address after its first byte, low byte first; an LP0 frame has it
+ * after its two marker bytes, high byte first.
+ */
+static uint32_t sender_address(const radio_frame_t *frame)
 {
-    if (frame->size < 12) {
-        return 0;
+    if (strcmp(frame->profile.mode, "lp1") == 0) {
+        return frame->size < 12 ? 0
+                                : (uint32_t)frame->data[1] | (uint32_t)frame->data[2] << 8 |
+                                      (uint32_t)frame->data[3] << 16 | (uint32_t)frame->data[4] << 24;
     }
-    return (uint32_t)frame->data[1] | (uint32_t)frame->data[2] << 8 | (uint32_t)frame->data[3] << 16 |
-           (uint32_t)frame->data[4] << 24;
+    return frame->size < 6 ? 0
+                           : (uint32_t)frame->data[2] << 24 | (uint32_t)frame->data[3] << 16 |
+                                 (uint32_t)frame->data[4] << 8 | frame->data[5];
 }
 
 /*
@@ -76,10 +83,7 @@ static void frame_task(void *arg)
             /* The station takes every event; what it stores it also prints. */
             if (received) {
                 if (frame.event == RADIO_EVENT_FRAME && frame.size >= 6) {
-                    /* An LP0 frame carries its sender's address in its header, high byte first. */
-                    ui_note_frame((uint32_t)frame.data[2] << 24 | (uint32_t)frame.data[3] << 16 |
-                                      (uint32_t)frame.data[4] << 8 | frame.data[5],
-                                  frame.rssi_dbm, frame.snr_db);
+                    ui_note_frame(sender_address(&frame), frame.rssi_dbm, frame.snr_db);
                 }
                 lp0_station_handle(&frame);
             }
@@ -87,7 +91,7 @@ static void frame_task(void *arg)
         } else
 #endif
         if (received && frame.event == RADIO_EVENT_FRAME) {
-            ui_note_frame(lorawan_address(&frame), frame.rssi_dbm, frame.snr_db);
+            ui_note_frame(sender_address(&frame), frame.rssi_dbm, frame.snr_db);
             note_sender(&frame);
             ESP_ERROR_CHECK(capture_line(&frame, line, sizeof(line)));
             ESP_ERROR_CHECK(transfer_serial_write_line(line));

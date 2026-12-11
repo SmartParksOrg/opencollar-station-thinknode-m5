@@ -108,7 +108,7 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 | PCB revision as the firmware reads it, against the print on the PCB | B | 2026-12-11 | v2.0 from IO7; the PCB print not yet read |
 | SX1262 answers on SPI: status byte and version string | B | 2026-12-11 | Status 0x2a (standby), `SX1261 V2D 2D02`, which the SX1262 also reports |
 | Frames received in `lp1_monitor` next to a tracker; RSSI and SNR plausible | | | |
-| Frames received in `lp0_discovery`: DISCOVER pings of a tracker | | | |
+| Frames received in `lp0_discovery`: DISCOVER pings of a tracker | B | 2026-12-11 | A frame of a RangerEdge on firmware 8.0.4 in LP0 station mode, next to the station, was received with a good checksum: RSSI -11 dBm, SNR 14 dB. So the TCXO on DIO3, DIO2 as RF switch and DIO1 work. DISCOVER pings of a tracker not yet tried |
 | Serial at 921600 baud through the USB-UART bridge, no lost characters | B | 2026-12-11 | The log reads clean, and the Manage page works over USB. Chrome opening the port does not restart the station; a port opened with DTR and RTS low does |
 | E-paper: the logo shows, upright and not mirrored, after one refresh | B | 2026-12-11 | Yes |
 | Clock chip answers; a time set by `time set` is still there after a restart | B | 2026-12-11 | Yes: set by the Manage page, right after the knob was turned off and on |

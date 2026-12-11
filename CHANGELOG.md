@@ -46,3 +46,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - The blue LED blinks three times at start, blinks for every received frame, flashes every two seconds while Bluetooth waits for a host, and is steady while a host is connected (D89).
 - The red LED flashes every five seconds when the station runs on a low battery (D90). Not yet tried on a device.
 - The hardware facts of the ThinkNode M5 verified on unit B: chip, flash, 8 MB PSRAM, eFuses, backup and restore, expander, radio, display, clock chip, GNSS, buttons, knob and battery.
+
+### Fixed
+
+- In LP0 listen mode the screen showed a wrong sender: it read an LP0 frame's address as that of a LoRaWAN uplink.
