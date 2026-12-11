@@ -487,11 +487,9 @@ static void ui_task(void *arg)
         if (atomic_exchange(&s_code_changed, false)) {
             if (atomic_load(&s_code_shown) && display_ok) {
                 menu_close(&menu); /* the code takes the screen */
-                const unsigned code = atomic_load(&s_code);
-                char digits[SCREEN_COLUMNS + 1];
-                snprintf(digits, sizeof(digits), "      %03u %03u", code / 1000, code % 1000);
-                const char *const message[] = {"Bluetooth is on", "Type this code:", digits};
-                screen_draw_message(message, 3, font, picture);
+                char digits[SCREEN_CODE_DIGITS_MAX + 8];
+                snprintf(digits, sizeof(digits), "%04u", (unsigned)atomic_load(&s_code));
+                screen_draw_code(digits, font, picture);
                 display_show(picture);
                 last_refresh_ms = esp_timer_get_time() / 1000;
                 continue;

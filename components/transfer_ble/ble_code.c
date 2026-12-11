@@ -9,7 +9,7 @@
 
 void ble_code_begin(ble_code_t *gate, uint32_t random)
 {
-    gate->code = random % 1000000;
+    gate->code = random % 10000;
     gate->wrong = 0;
 }
 

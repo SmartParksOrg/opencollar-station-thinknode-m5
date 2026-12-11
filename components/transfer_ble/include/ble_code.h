@@ -1,6 +1,6 @@
 /*
  * The code a host must give before the station takes its commands over Bluetooth
- * (docs/decisions.md, D87): six digits that the station shows on its screen while
+ * (docs/decisions.md, D87 and D96): four digits that the station shows on its screen while
  * Bluetooth is on. Three wrong codes close the gate until Bluetooth is switched on again.
  *
  * C library only, so the host tests build this file.
@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define BLE_CODE_DIGITS 6
+#define BLE_CODE_DIGITS 4
 #define BLE_CODE_TRIES  3
 
 typedef struct {
@@ -31,7 +31,7 @@ typedef enum {
 /** A new code, from a random number, and no wrong tries. */
 void ble_code_begin(ble_code_t *gate, uint32_t random);
 
-/** Check what a host gave: exactly six digits. A wrong one counts, a right one does not reset the count. */
+/** Check what a host gave: exactly four digits. A wrong one counts, a right one does not reset the count. */
 ble_code_result_t ble_code_try(ble_code_t *gate, const char *digits);
 
 #ifdef __cplusplus

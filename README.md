@@ -163,7 +163,7 @@ The console is UART0 through the board's USB-UART bridge, at 921600 baud. `proto
 
 After the Smart Parks logo the screen shows the station's status: mode, state, frames saved and heard, the last sender with its signal, battery, time, EUI and firmware version. It refreshes at most once a minute, and on a button when it is out of date. The clock alone does not count, so the time shown can be a minute old.
 
-- **Button A** (">"): the front light on for 30 seconds, and the status shown again when it is out of date; the knob on top sets the brightness. Held for a second and a half: Bluetooth on for ten minutes, or off. The screen then shows a six-digit code that a host must give.
+- **Button A** (">"): the front light on for 30 seconds, and the status shown again when it is out of date; the knob on top sets the brightness. Held for a second and a half: Bluetooth on for ten minutes, or off. The screen then shows a four-digit code that a host must give.
 - **Button B** ("O"), held for a second and a half: the menu. In the menu ">" goes to the next line and "O" chooses it. A short press outside the menu does nothing, so a mode is not changed by accident.
   - **Actions:** what can be done now. For a tracker: "send now".
   - **GNSS:** how the receiver is doing, the satellites it uses, how far the position may be off, the position, how old the fix is, and the time. ">" draws it again.

@@ -56,11 +56,14 @@ typedef struct {
  */
 void screen_draw_status(const screen_status_t *status, const uint8_t *font, uint8_t *picture);
 
+/** The most digits screen_draw_code() has room for at its size. */
+#define SCREEN_CODE_DIGITS_MAX 5
+
 /**
- * Draw a screen of a few lines of text under the title, for a moment that needs a person:
- * the Bluetooth code. `lines` holds `count` texts of at most SCREEN_COLUMNS characters.
+ * Draw the screen with the code a Bluetooth host must give: the digits four times as large as
+ * other text, so they are read at arm's length. `digits` is a text of digits.
  */
-void screen_draw_message(const char *const *lines, int count, const uint8_t *font, uint8_t *picture);
+void screen_draw_code(const char *digits, const uint8_t *font, uint8_t *picture);
 
 /**
  * Draw a page of the menu: its title, its lines from the third row on with the one under the

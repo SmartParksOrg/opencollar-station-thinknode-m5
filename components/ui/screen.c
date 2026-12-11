@@ -84,16 +84,39 @@ void screen_draw_status(const screen_status_t *status, const uint8_t *font, uint
     }
 }
 
-void screen_draw_message(const char *const *lines, int count, const uint8_t *font, uint8_t *picture)
+/* One character, each of its pixels drawn as a square of `scale` pixels, with its top left corner at x, y. */
+static void draw_large(uint8_t *picture, const uint8_t *font, int x, int y, int scale, char c)
 {
+    const int glyph = c - ' ';
+    const int glyph_x = (glyph % SCREEN_FONT_PER_ROW) * SCREEN_FONT_WIDTH;
+    const int glyph_y = (glyph / SCREEN_FONT_PER_ROW) * SCREEN_FONT_HEIGHT;
+    for (int row = 0; row < SCREEN_FONT_HEIGHT * scale; row++) {
+        for (int column = 0; column < SCREEN_FONT_WIDTH * scale; column++) {
+            const int fx = glyph_x + column / scale;
+            if (font[(glyph_y + row / scale) * SCREEN_FONT_ROW_BYTES + fx / 8] & (0x80 >> (fx % 8))) {
+                set_pixel(picture, x + column, y + row, true);
+            }
+        }
+    }
+}
+
+void screen_draw_code(const char *digits, const uint8_t *font, uint8_t *picture)
+{
+    enum { SCALE = 4, TOP_ROW = 4 };
     memset(picture, 0, SCREEN_BYTES);
     draw_text(picture, font, 0, " OpenCollar station", true);
-    for (int row = 1; row < SCREEN_ROWS; row++) {
-        /* The lines start on the third row, with a row between them. */
-        const int index = (row - 2) / 2;
-        const bool used = row >= 2 && (row - 2) % 2 == 0 && index < count;
-        draw_text(picture, font, row, used ? lines[index] : "", false);
+    draw_text(picture, font, 2, "  Bluetooth is on", false);
+    /* The digits four times as large, in the middle of the screen. */
+    int count = 0;
+    while (count < SCREEN_CODE_DIGITS_MAX && digits[count] >= '0' && digits[count] <= '9') {
+        count++;
     }
+    const int left = (SCREEN_WIDTH - count * SCREEN_FONT_WIDTH * SCALE) / 2;
+    for (int i = 0; i < count; i++) {
+        draw_large(picture, font, left + i * SCREEN_FONT_WIDTH * SCALE, TOP_ROW * SCREEN_FONT_HEIGHT, SCALE, digits[i]);
+    }
+    draw_text(picture, font, 9, " Type this code on", false);
+    draw_text(picture, font, 10, " the Manage page", false);
 }
 
 void screen_draw_menu(const char *title, const char *const *lines, int count, int cursor, const uint8_t *font,

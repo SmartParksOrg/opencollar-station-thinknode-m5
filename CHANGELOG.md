@@ -53,6 +53,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 ### Changed
 
 - A short press on button B no longer changes the mode: the mode is chosen in the menu (D94). Every press lights the screen.
+- The Bluetooth code has four digits and is shown large on the screen (D96); it had six small ones.
 
 ### Fixed
 

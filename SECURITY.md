@@ -24,7 +24,7 @@ A station cannot decrypt the frames it carries. A person who holds a station can
 
 ## Bluetooth
 
-Bluetooth is off until someone switches it on at the station, and it switches itself off again. A host must give the six-digit code that the station shows on its screen, new each time Bluetooth is switched on; only then does the station take commands, which include reading and setting the cluster key, erasing frames and installing firmware. Three wrong codes switch Bluetooth off.
+Bluetooth is off until someone switches it on at the station, and it switches itself off again. A host must give the four-digit code that the station shows on its screen, new each time Bluetooth is switched on; only then does the station take commands, which include reading and setting the cluster key, erasing frames and installing firmware. Three wrong codes switch Bluetooth off.
 
 There is no pairing and the link is not encrypted (D87 in `docs/decisions.md`), as with the OpenCollar trackers. Someone who listens to the radio link nearby while a host is connected can read what passes, the code and the cluster key included. Set or show the key over the cable where that matters.
 

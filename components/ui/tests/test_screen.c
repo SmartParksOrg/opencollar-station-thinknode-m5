@@ -141,14 +141,12 @@ static void test_menu(void)
     context.mode = MENU_MODE_TRACKER;
     CHECK(line_count(&menu, &context) == 2 && strcmp(label(&menu, &context, 0), "Tracker: send now") == 0);
     CHECK(menu_choose(&menu, &context) == MENU_TRACKER_SEND && menu.page == MENU_CLOSED);
-    /* A cursor on a line that went away chooses nothing. */
+    /* A cursor on a line that went away chooses nothing, and goes to the first line. */
     menu.page = MENU_ACTIONS;
     menu.cursor = 1;
     context.mode = MENU_MODE_STATION;
-    CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_MAIN);
-    menu.page = MENU_ACTIONS;
-    menu.cursor = 3;
     CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_ACTIONS && menu.cursor == 0);
+    CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_MAIN);
 
     /* The powers go up in steps and start again at the lowest. */
     CHECK(menu_next_power(-9) == 2 && menu_next_power(2) == 10 && menu_next_power(12) == 14);
@@ -225,12 +223,30 @@ int main(int argc, char **argv)
     screen_draw_status(&status, font, other);
     CHECK(black_pixels(other, 8) > 20);
 
-    /* The code screen: the title, three lines with a row between them, nothing else. */
-    const char *const message[] = {"Bluetooth is on", "Type this code:", "      123 456"};
-    screen_draw_message(message, 3, font, other);
+    /* The code screen: the title, a line, the four digits over four rows, and what to do with them. */
+    screen_draw_code("0345", font, other);
     CHECK(black_pixels(other, 0) > SCREEN_WIDTH * SCREEN_FONT_HEIGHT / 2);
-    CHECK(black_pixels(other, 2) > 20 && black_pixels(other, 4) > 20 && black_pixels(other, 6) > 20);
+    CHECK(black_pixels(other, 2) > 20 && black_pixels(other, 9) > 20 && black_pixels(other, 10) > 20);
     CHECK(black_pixels(other, 1) == 0 && black_pixels(other, 3) == 0 && black_pixels(other, 8) == 0);
+    /* Each digit is sixteen times the ink of a small one, and the four stand inside a margin. */
+    int large = 0;
+    for (int row = 4; row < 8; row++) {
+        large += black_pixels(other, row);
+    }
+    CHECK(large > 16 * 4 * 30);
+    for (int y = 4 * SCREEN_FONT_HEIGHT; y < 8 * SCREEN_FONT_HEIGHT; y++) {
+        CHECK(other[y * SCREEN_ROW_BYTES] == 0 && other[y * SCREEN_ROW_BYTES + 1] == 0);
+        CHECK(other[y * SCREEN_ROW_BYTES + SCREEN_ROW_BYTES - 1] == 0 && other[y * SCREEN_ROW_BYTES + SCREEN_ROW_BYTES - 2] == 0);
+    }
+    /* Another code is another picture, in those rows only. */
+    screen_draw_code("0346", font, picture);
+    for (int row = 0; row < SCREEN_ROWS; row++) {
+        CHECK(same_row(picture, other, row) == (row < 4 || row > 7));
+    }
+    /* Text that is no code draws no digits and stays inside the screen. */
+    screen_draw_code("12345678", font, picture);
+    screen_draw_code("ab", font, picture);
+    CHECK(black_pixels(picture, 5) == 0);
     /* Bluetooth switched on shows on the last row of the status and nowhere else. */
     status = (screen_status_t){.mode = "LP1 monitor", .state = "listening", .time_source = "none",
                                .eui = "012345FFFE6789AB", .version = "0.1.0-dev"};

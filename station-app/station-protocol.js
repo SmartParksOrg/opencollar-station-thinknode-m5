@@ -133,7 +133,7 @@ export class Station {
   }
 
   /**
-   * Give the six-digit code the station shows on its screen while Bluetooth is on. Until
+   * Give the four-digit code the station shows on its screen while Bluetooth is on. Until
    * then a station answers every other command over Bluetooth with "err locked". True when
    * the station now takes commands; the third wrong code makes it switch Bluetooth off.
    */

@@ -4,7 +4,7 @@
  *
  * Bluetooth is off until it is switched on at the station, by a long press on button A or
  * by a command over the cable, and it switches itself off again. There is no pairing and
- * the link is not encrypted (docs/decisions.md, D87). A host must give the six-digit code
+ * the link is not encrypted (docs/decisions.md, D87). A host must give the four-digit code
  * the station shows on its screen; until then the station takes no command from it.
  */
 
