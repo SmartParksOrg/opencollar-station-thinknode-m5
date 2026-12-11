@@ -1,5 +1,5 @@
 /*
- * The LP0 station on the device, see lp0_station.h. Not run on a device yet.
+ * The LP0 station on the device, see lp0_station.h. Runs on unit B (docs/hardware/thinknode-m5.md).
  */
 
 #include "lp0_station.h"

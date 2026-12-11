@@ -1,7 +1,7 @@
 /*
  * SX1262 radio: receive only.
  *
- * Written from the SX1261/2 datasheet (DS.SX1261-2.W.APP). Not yet run on a device.
+ * Written from the SX1261/2 datasheet (DS.SX1261-2.W.APP). Receives and transmits on units A and B.
  *
  * In the default build the command set below is what continuous LoRa reception needs and
  * nothing more: no SetTx, no PA configuration, no write to the data buffer. Such a firmware

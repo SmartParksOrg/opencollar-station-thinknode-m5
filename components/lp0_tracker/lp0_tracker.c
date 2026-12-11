@@ -1,5 +1,5 @@
 /*
- * The LP0 tracker on the device, see lp0_tracker.h. Not run on a device yet.
+ * The LP0 tracker on the device, see lp0_tracker.h. Runs on unit A (docs/hardware/thinknode-m5.md).
  */
 
 #include "lp0_tracker.h"

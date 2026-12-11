@@ -11,7 +11,8 @@ menu "OpenCollar station radio"
             mode, in which the device is a tracker and sends by itself.
             Nothing transmits on LP1, with or without this option.
 
-            Not validated on a device yet.
+            Runs on two units, one as station and one as tracker; not tried against a
+            real tracker yet.
 
     config STATION_LP0_TX_POWER_DBM
         int "Transmit power of the LP0 station in dBm"

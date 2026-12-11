@@ -68,7 +68,7 @@ A station file can also be uploaded to Protect by hand, without Protect Go.
 
 | Piece | Purpose | State |
 | --- | --- | --- |
-| Station firmware (`main/`, `components/`) | Runs on the ThinkNode M5: board support, the SX1262 radio, the e-paper with the Smart Parks logo, turning a received frame into a station line, sending lines to the host | M2 passive reception, not yet run on a device. LP0 offload comes in M4 |
+| Station firmware (`main/`, `components/`) | Runs on the ThinkNode M5: board support, the SX1262 radio, the e-paper with the Smart Parks logo, turning a received frame into a station line, sending lines to the host | Runs on two units: passive reception, the LP0 station and the LP0 tracker. Not tried against a real tracker |
 | Station line format (`protocol/station-line.md`) | The contract with Protect: one JSON line per frame, parsed by Protect's own parser without change | Defined, tested in CI against Protect's parser |
 | Serial protocol (`protocol/serial.md`) | How Protect Go reads a station over USB | Plain lines defined for M2; the command set comes later |
 | Station app (`station-app/`) | A web app with two pages: Flash puts the firmware on a ThinkNode M5 from the browser, Manage sets up and reads out a station over USB or Bluetooth | Public, with development builds. Flash is not yet tried on a device; Manage only against a simulated station |
@@ -159,7 +159,7 @@ Flash this firmware and watch the log:
 idf.py -p /dev/ttyUSB0 flash monitor
 ```
 
-The console is UART0 through the board's USB-UART bridge, at 921600 baud. `protocol/serial.md` says what the station prints and which two commands it takes. Keep backups out of the repository; `*.bin` is ignored by git and refused by the pre-commit hook.
+The console is UART0 through the board's USB-UART bridge, at 921600 baud. `protocol/serial.md` says what the station prints and which commands it takes. Keep backups out of the repository; `*.bin` is ignored by git and refused by the pre-commit hook.
 
 ## On the device
 
