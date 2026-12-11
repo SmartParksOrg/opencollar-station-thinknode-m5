@@ -107,6 +107,19 @@ esp_err_t board_gnss_sleep(bool sleep);
  */
 esp_err_t board_front_light(bool on);
 
+/**
+ * Switch the blue LED on or off; it is off after board_init(). Call from the task that
+ * calls board_front_light().
+ */
+esp_err_t board_blue_led(bool on);
+
+/**
+ * Light the red LED, or give it back to the board. With USB power the board uses it as its
+ * own charging light; on the battery it is dark unless the firmware lights it. Call from
+ * the task that calls board_front_light().
+ */
+esp_err_t board_red_led(bool on);
+
 /** The PCB revision read by board_init(). */
 board_pcb_revision_t board_pcb_revision(void);
 

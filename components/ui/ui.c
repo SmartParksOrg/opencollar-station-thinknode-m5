@@ -37,6 +37,18 @@ static const char *TAG = "ui";
 #define LONG_PRESS_POLLS     75      /* held for a second and a half */
 #define BLUETOOTH_MINUTES    10
 #define LIGHT_MS             30000   /* the front light stays on this long after button A */
+/* The blue LED: off without Bluetooth, a short flash every two seconds while Bluetooth waits
+   for a host, steady with a host that gave the code. A received frame turns it over for a moment. */
+#define LED_WAIT_PERIOD_MS   2000
+#define LED_WAIT_ON_MS       100
+#define LED_FRAME_MS         100
+/* The red LED: on the battery, a short flash every five seconds once the battery is low. */
+#define LOW_BATTERY_MV       3500    /* about 15 % left */
+#define LOW_BATTERY_OVER_MV  3600
+#define LED_LOW_PERIOD_MS    5000
+#define LED_LOW_ON_MS        100
+#define LED_START_BLINKS     3       /* at start, so a restart is seen without the screen */
+#define LED_START_BLINK_MS   150
 #define SPLASH_MS            8000    /* the logo stays this long after start */
 /* An e-paper refresh takes seconds and flashes. The screen follows changes slowly, and a
    button at once. */
@@ -57,6 +69,7 @@ static atomic_bool s_usb_power;
 static atomic_uint s_code;          /* the code a Bluetooth host must give */
 static atomic_bool s_code_shown;    /* the screen shows the code, not the status */
 static atomic_bool s_code_changed;
+static atomic_bool s_frame_seen;    /* a frame came in that the blue LED has not shown yet */
 
 /* The last frame heard; written by the task that reads the radio. */
 static portMUX_TYPE s_last_lock = portMUX_INITIALIZER_UNLOCKED;
@@ -78,6 +91,7 @@ static bool station_active(void)
 
 void ui_note_frame(uint32_t address, int16_t rssi_dbm, int8_t snr_db)
 {
+    atomic_store(&s_frame_seen, true);
     portENTER_CRITICAL(&s_last_lock);
     s_last.heard = true;
     s_last.address = address;
@@ -236,6 +250,27 @@ static void front_light(bool on)
     }
 }
 
+/* What the blue LED shows now; see the LED_ values. */
+static bool blue_led_wanted(int64_t now_ms, int64_t *frame_until_ms)
+{
+    bool on = false;
+    if (transfer_ble_unlocked()) {
+        on = true;
+    } else if (transfer_ble_is_on()) {
+        on = now_ms % LED_WAIT_PERIOD_MS < LED_WAIT_ON_MS;
+    }
+    if (*frame_until_ms == 0 && atomic_exchange(&s_frame_seen, false)) {
+        *frame_until_ms = now_ms + LED_FRAME_MS;
+    } else if (*frame_until_ms != 0 && now_ms >= *frame_until_ms) {
+        *frame_until_ms = 0;
+    }
+    if (*frame_until_ms != 0) {
+        /* Over the steady light of a connected host a frame shows as a short dark moment. */
+        on = !transfer_ble_unlocked();
+    }
+    return on;
+}
+
 static void ui_task(void *arg)
 {
     static uint8_t picture[SCREEN_BYTES];
@@ -244,6 +279,14 @@ static void ui_task(void *arg)
     uint8_t held_a = 0, held_b = 0;
     int64_t last_refresh_ms = 0, last_battery_ms = -BATTERY_EVERY_MS, last_second_ms = 0;
     int64_t light_off_ms = 0; /* when the front light goes off again; 0 while it is off */
+    int64_t frame_until_ms = 0; /* until when the blue LED shows a received frame; 0 for none */
+    bool blue = false, red = false, battery_low = false;
+    for (int i = 0; i < 2 * LED_START_BLINKS; i++) {
+        if (board_blue_led(i % 2 == 0) != ESP_OK) {
+            ESP_LOGE(TAG, "the blue LED did not switch");
+        }
+        vTaskDelay(pdMS_TO_TICKS(LED_START_BLINK_MS));
+    }
     bool display_ok = display_init() == ESP_OK && display_show_logo() == ESP_OK;
     bool first = true;
     if (!display_ok) {
@@ -277,6 +320,26 @@ static void ui_task(void *arg)
             ESP_LOGI(TAG, "button B: next mode");
             next_mode();
             refresh = true;
+        }
+        /* A screen refresh takes this task for two seconds: the LED stands still meanwhile. */
+        if (blue_led_wanted(now_ms, &frame_until_ms) != blue) {
+            blue = !blue;
+            if (board_blue_led(blue) != ESP_OK) {
+                ESP_LOGE(TAG, "the blue LED did not switch %s", blue ? "on" : "off");
+            }
+        }
+        /* Low is below one voltage and over at a higher one, so the LED does not come and go. */
+        const unsigned battery_mv = ui_battery_mv();
+        if (ui_usb_power() || battery_mv == 0 || battery_mv >= LOW_BATTERY_OVER_MV) {
+            battery_low = false;
+        } else if (battery_mv < LOW_BATTERY_MV) {
+            battery_low = true;
+        }
+        if ((battery_low && now_ms % LED_LOW_PERIOD_MS < LED_LOW_ON_MS) != red) {
+            red = !red;
+            if (board_red_led(red) != ESP_OK) {
+                ESP_LOGE(TAG, "the red LED did not switch %s", red ? "on" : "off");
+            }
         }
         if (light_off_ms != 0 && now_ms >= light_off_ms) {
             front_light(false);
