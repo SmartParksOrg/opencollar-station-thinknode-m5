@@ -4,12 +4,10 @@
 
 #include "lp0_tracker.h"
 
-#include <stdlib.h>
 #include <string.h>
 
 #include "bootloader_random.h"
 #include "driver/temperature_sensor.h"
-#include "esp_app_desc.h"
 #include "esp_check.h"
 #include "esp_log.h"
 #include "esp_random.h"
@@ -46,6 +44,9 @@ static const char *TAG = "tracker";
 #define FIRST_STATUS_MS    15000
 /* The M5 has no type of its own among the OpenCollar devices: it reports as a RangerEdge. */
 #define DEVICE_TYPE        0x55
+/* The firmware version in a status report: that of the OpenCollar firmware whose messages the
+   tracker sends, 8.0, so that a decoder reads them with the right layout. Not this firmware's own. */
+#define REPORTED_FIRMWARE  0x80
 
 static nvs_handle_t s_nvs;
 static SemaphoreHandle_t s_lock;
@@ -137,11 +138,6 @@ static void queue_status(void)
     if (s_temperature == NULL || temperature_sensor_get_celsius(s_temperature, &celsius) != ESP_OK) {
         celsius = 0;
     }
-    /* "0.1.0-dev" gives major 0 and minor 1. */
-    const char *version = esp_app_get_description()->version;
-    char *rest = NULL;
-    const unsigned long major = strtoul(version, &rest, 10);
-    const unsigned long minor = *rest == '.' ? strtoul(rest + 1, NULL, 10) : 0;
     const tracker_status_t status = {
         .reset = reset_bits(),
         .battery_mv = s_battery_mv != NULL ? s_battery_mv() : 0,
@@ -149,7 +145,7 @@ static void queue_status(void)
         .uptime_seconds = (uint32_t)(esp_timer_get_time() / 1000000),
         /* The M5 has no accelerometer: no acceleration at all, which no collar at rest reports. */
         .hardware_version = board_pcb_revision() == BOARD_PCB_V2_0 ? 0x20 : 0x10,
-        .firmware_version = (uint8_t)((major & 0x0F) << 4 | (minor & 0x0F)),
+        .firmware_version = REPORTED_FIRMWARE,
         .type = DEVICE_TYPE,
     };
     uint8_t message[TRACKER_MESSAGE_BYTES];
