@@ -1,10 +1,12 @@
 /*
- * AES-128 CMAC for the LP0 core on the station, with the mbedTLS of ESP-IDF.
+ * AES-128 CMAC for the LP0 core on the station, and the AES-128 block for the test tracker,
+ * with the mbedTLS of ESP-IDF.
  * This repository's own work (MIT).
  */
 
 #include "lp0_port.h"
 
+#include "mbedtls/aes.h"
 #include "mbedtls/cipher.h"
 #include "mbedtls/cmac.h"
 
@@ -25,5 +27,17 @@ int lp0_port_cmac(const uint8_t key[16], const struct lp0_port_part *parts, size
         err = mbedtls_cipher_cmac_finish(&context, tag);
     }
     mbedtls_cipher_free(&context);
+    return err;
+}
+
+int lp0_port_aes128_encrypt(const uint8_t key[16], const uint8_t in[16], uint8_t out[16])
+{
+    mbedtls_aes_context context;
+    mbedtls_aes_init(&context);
+    int err = mbedtls_aes_setkey_enc(&context, key, 128);
+    if (err == 0) {
+        err = mbedtls_aes_crypt_ecb(&context, MBEDTLS_AES_ENCRYPT, in, out);
+    }
+    mbedtls_aes_free(&context);
     return err;
 }

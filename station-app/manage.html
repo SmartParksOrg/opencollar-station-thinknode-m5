@@ -372,6 +372,7 @@
           <button data-mode="lp1" data-name="lp1_monitor" aria-pressed="false">LP1 monitor</button>
           <button data-mode="lp0" data-name="lp0_discovery" aria-pressed="false">LP0 listen</button>
           <button data-mode="station" data-name="lp0_station" aria-pressed="false" id="mode-station" hidden>LP0 station</button>
+          <button data-mode="tracker" data-name="lp0_tracker" aria-pressed="false" id="mode-tracker" hidden>LP0 tracker</button>
         </div>
       </section>
 
@@ -496,6 +497,51 @@
         </div>
         <p class="hint" id="settings-note" aria-live="polite">A file with the key is as secret as the key.</p>
       </section>
+
+      <section class="card" id="tracker" hidden>
+        <header><h2>LP0 test tracker</h2></header>
+        <p class="hint">Lets this M5 play a tracker, to test another station. It offloads status and position messages of its own, under the device address and keys below. In this mode it transmits by itself. The cluster key, reply slots and radio settings are those of the LP0 station above.</p>
+        <div class="fields">
+          <div class="field">
+            <label for="tracker-devaddr">Device address</label>
+            <input class="key" id="tracker-devaddr" autocomplete="off" spellcheck="false" placeholder="8 hex digits" maxlength="8">
+          </div>
+          <div class="field">
+            <label for="tracker-eui">Tracker EUI</label>
+            <input class="key" id="tracker-eui" autocomplete="off" spellcheck="false" placeholder="16 hex digits" maxlength="16">
+          </div>
+        </div>
+        <div class="field">
+          <label for="tracker-nwkskey">Network session key</label>
+          <div class="row">
+            <input class="key" id="tracker-nwkskey" type="password" autocomplete="off" spellcheck="false" placeholder="32 hex digits" maxlength="32">
+            <button class="quiet" id="tracker-keys-show" type="button" aria-pressed="false">Show keys</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="tracker-appskey">Application session key</label>
+          <input class="key" id="tracker-appskey" type="password" autocomplete="off" spellcheck="false" placeholder="32 hex digits" maxlength="32">
+        </div>
+        <div class="fields">
+          <div class="field">
+            <label for="tracker-status">Status message every</label>
+            <select id="tracker-status"></select>
+          </div>
+          <div class="field">
+            <label for="tracker-position">Position every</label>
+            <select id="tracker-position"></select>
+          </div>
+          <div class="field">
+            <label for="tracker-visit">Looks for a station every</label>
+            <select id="tracker-visit"></select>
+          </div>
+        </div>
+        <div class="row">
+          <button id="save-tracker"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
+          <button id="tracker-send" class="quiet">Send now</button>
+        </div>
+        <dl id="tracker-counts"></dl>
+      </section>
     </div>
   </main>
 
@@ -509,7 +555,7 @@
 
   <script type="module">
     import { Station } from "./station-protocol.js";
-    import { bandFor, idChoices, milliwatts, POWER_DBM, readSettingsFile, settingsFile, signalBars, slotChoices, snap, span, stepFrequency } from "./station-settings.js";
+    import { bandFor, idChoices, milliwatts, POWER_DBM, readSettingsFile, settingsFile, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand } from "./station-settings.js";
     import { bluetoothSupported, connectBluetooth, connectSerial, serialSupported } from "./station-transports.js";
 
     const $ = (id) => document.getElementById(id);
@@ -558,7 +604,7 @@
       }, 1200);
     };
 
-    const MODES = { lp1_monitor: "LP1 monitor", lp0_discovery: "LP0 listen", lp0_station: "LP0 station" };
+    const MODES = { lp1_monitor: "LP1 monitor", lp0_discovery: "LP0 listen", lp0_station: "LP0 station", lp0_tracker: "LP0 tracker" };
     const LINKS = { USB: "#i-usb", Bluetooth: "#i-bluetooth", demo: "#i-play" };
     const LABELS = {
       stored: "Frames stored", rx: "Frames heard", clock: "Time", gnss: "GNSS", position: "Position",
@@ -757,6 +803,46 @@
       showTuner("radio-power");
     };
 
+    // The test tracker: its own address, keys and intervals, and what it has done.
+    const intervalChoices = (select, kind, current) => {
+      const offered = [...new Set([...TRACKER_INTERVALS[kind], current])].sort((a, b) => a - b);
+      select.replaceChildren(
+        ...offered.map((seconds) => {
+          const option = document.createElement("option");
+          option.value = seconds;
+          option.textContent = seconds === 0 ? "Never" : span(seconds);
+          return option;
+        }),
+      );
+      select.value = current;
+    };
+    const showTracker = async ({ settings = true } = {}) => {
+      const reply = await station.request("tracker get");
+      const last = reply[reply.length - 1];
+      // A firmware from before the test tracker does not know the command.
+      const known = last.startsWith("ok");
+      $("tracker").hidden = !known;
+      $("mode-tracker").hidden = !known;
+      if (!known) return;
+      const tracker = Object.fromEntries(last.slice(3).split(" ").map((pair) => pair.split("=")));
+      if (settings) {
+        $("tracker-devaddr").value = tracker.devaddr === "none" ? "" : tracker.devaddr;
+        $("tracker-eui").value = tracker.eui;
+        $("tracker-nwkskey").value = tracker.nwkskey === "none" ? "" : tracker.nwkskey;
+        $("tracker-appskey").value = tracker.appskey === "none" ? "" : tracker.appskey;
+        intervalChoices($("tracker-status"), "status", Number(tracker.status_s));
+        intervalChoices($("tracker-position"), "position", Number(tracker.position_s));
+        intervalChoices($("tracker-visit"), "visit", Number(tracker.visit_s));
+      }
+      pairs($("tracker-counts"), {
+        "Tracker": tracker.active === "1" ? tracker.state : "off",
+        "Messages waiting": tracker.queued,
+        "Messages confirmed": tracker.messages_confirmed,
+        "Visits": `${tracker.complete} complete, ${tracker.partial} partial, ${tracker.lost} lost`,
+        "DISCOVERs": `${tracker.discovers} sent, ${tracker.unanswered} unanswered`,
+      });
+    };
+
     // `settings: false` leaves the LP0 fields alone: someone may be typing in them.
     const refresh = async ({ settings = true } = {}) => {
       const info = await station.ok("info");
@@ -778,7 +864,34 @@
       $("lp0").hidden = !isStation;
       $("mode-station").hidden = !isStation;
       if (isStation && settings) await showLp0();
+      if (isStation) {
+        await showTracker({ settings });
+      } else {
+        $("tracker").hidden = true;
+        $("mode-tracker").hidden = true;
+      }
     };
+
+    $("tracker-keys-show").addEventListener("click", () => {
+      const visible = $("tracker-nwkskey").type === "password";
+      $("tracker-nwkskey").type = $("tracker-appskey").type = visible ? "text" : "password";
+      $("tracker-keys-show").setAttribute("aria-pressed", String(visible));
+      $("tracker-keys-show").textContent = visible ? "Hide keys" : "Show keys";
+    });
+    $("save-tracker").addEventListener("click", guard(async () => {
+      await station.ok(trackerCommand({
+        devaddr: $("tracker-devaddr").value, eui: $("tracker-eui").value,
+        nwkskey: $("tracker-nwkskey").value, appskey: $("tracker-appskey").value,
+        status_s: $("tracker-status").value, position_s: $("tracker-position").value, visit_s: $("tracker-visit").value,
+      }));
+      tick($("save-tracker"));
+      await refresh();
+    }));
+    $("tracker-send").addEventListener("click", guard(async () => {
+      await station.ok("tracker send");
+      tick($("tracker-send"));
+      await refresh({ settings: false });
+    }));
 
     // The key is hidden until the eye is pressed.
     const showKey = (visible) => {

@@ -44,6 +44,8 @@ export class DemoStation {
     this.mode = this.provisioned ? "lp0_station" : "lp1_monitor";
     // The collar firmware's default radio settings.
     this.radio = { region: 1, bounds: 1, listen_hz: 869150000, answer_hz: 869150000, sf: 7, bw: 250, cr: 1, power: 22 };
+    // The test tracker of the same firmware: no address and no keys until someone gives them.
+    this.tracker = { devaddr: null, nwkskey: null, appskey: null, eui: "012345FFFE6789AB", status_s: 300, position_s: 60, visit_s: 60, queued: 0 };
     this.clockOffset = null; // seconds between the station's clock and this computer's; null: not set
     // For the tests: lose this many replies, or damage the next one.
     this.loseReplies = 0;
@@ -141,9 +143,10 @@ export class DemoStation {
       return [`ok time=${words[2]} time_source=host`];
     }
     if (text.startsWith("radio set ")) {
-      const modes = { lp1: "lp1_monitor", lp0: "lp0_discovery", station: "lp0_station" };
-      if (!(words[2] in modes)) return ["err usage radio get | radio set lp1|lp0|station"];
+      const modes = { lp1: "lp1_monitor", lp0: "lp0_discovery", station: "lp0_station", tracker: "lp0_tracker" };
+      if (!(words[2] in modes)) return ["err usage radio get | radio set lp1|lp0|station|tracker"];
       if (words[2] === "station" && !this.provisioned) return ["err not_provisioned"];
+      if (words[2] === "tracker" && !this.trackerProvisioned()) return ["err not_provisioned"];
       this.mode = modes[words[2]];
       return [`ok mode=${this.mode}`];
     }
@@ -195,6 +198,53 @@ export class DemoStation {
       this.provisioned = this.key !== null;
       return ["ok"];
     }
+    if (this.build === "lp0_station" && text === "tracker get") {
+      const t = this.tracker;
+      const active = this.mode === "lp0_tracker";
+      return [
+        `ok devaddr=${t.devaddr ?? "none"} nwkskey=${t.nwkskey ?? "none"} appskey=${t.appskey ?? "none"} eui=${t.eui} ` +
+          `status_s=${t.status_s} position_s=${t.position_s} visit_s=${t.visit_s} active=${active ? 1 : 0} ` +
+          `state=${active ? "waiting" : "off"} queued=${t.queued} refused=0 discovers=0 unanswered=0 complete=0 partial=0 lost=0 ` +
+          "frames_confirmed=0 messages_confirmed=0",
+      ];
+    }
+    if (this.build === "lp0_station" && text.startsWith("tracker set ")) {
+      const digits = { devaddr: 8, nwkskey: 32, appskey: 32, eui: 16 };
+      const wanted = { ...this.tracker };
+      for (const pair of words.slice(2)) {
+        const [name, value] = pair.split("=");
+        if (name in digits) {
+          if (!new RegExp(`^[0-9a-fA-F]{${digits[name]}}$`).test(value ?? "")) return ["err usage tracker set"];
+          wanted[name] = value.toUpperCase();
+        } else if (["status_s", "position_s", "visit_s"].includes(name) && /^\d+$/.test(value ?? "")) {
+          wanted[name] = Number(value);
+        } else {
+          return ["err usage tracker set"];
+        }
+      }
+      if (wanted.visit_s < 30 || /^0+$/.test(wanted.eui)) return ["err refused"];
+      this.tracker = wanted;
+      return ["ok"];
+    }
+    if (this.build === "lp0_station" && text === "tracker start") {
+      if (!this.trackerProvisioned()) return ["err not_provisioned"];
+      this.mode = "lp0_tracker";
+      return ["ok mode=lp0_tracker"];
+    }
+    if (this.build === "lp0_station" && text === "tracker stop") {
+      this.mode = "lp1_monitor";
+      return ["ok mode=lp1_monitor"];
+    }
+    if (this.build === "lp0_station" && text === "tracker send") {
+      if (this.mode !== "lp0_tracker") return ["err not_active"];
+      this.tracker.queued += 1;
+      return ["ok"];
+    }
     return ["err unknown_command"];
+  }
+
+  /** A tracker needs the cluster key, its device address and its two keys. */
+  trackerProvisioned() {
+    return this.key !== null && this.tracker.devaddr !== null && this.tracker.nwkskey !== null && this.tracker.appskey !== null;
   }
 }

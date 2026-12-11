@@ -25,6 +25,7 @@
 #include "display.h"
 #include "frame_log.h"
 #include "lp0_station.h"
+#include "lp0_tracker.h"
 #include "radio.h"
 #include "screen.h"
 #include "timekeeping.h"
@@ -89,6 +90,15 @@ static bool station_active(void)
 #endif
 }
 
+static bool tracker_active(void)
+{
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    return lp0_tracker_active();
+#else
+    return false;
+#endif
+}
+
 void ui_note_frame(uint32_t address, int16_t rssi_dbm, int8_t snr_db)
 {
     atomic_store(&s_frame_seen, true);
@@ -134,7 +144,16 @@ static void measure_power(void)
 static void next_mode(void)
 {
 #if CONFIG_STATION_RADIO_TX_ENABLE
+    if (lp0_tracker_active()) {
+        lp0_tracker_end();
+        ESP_ERROR_CHECK(radio_set_profile(RADIO_PROFILE_LP1_MONITOR));
+        return;
+    }
     if (lp0_station_active()) {
+        /* After the station comes the test tracker, on a device that is set up as one. */
+        if (lp0_tracker_provisioned() && lp0_tracker_begin() == ESP_OK) {
+            return;
+        }
         lp0_station_end();
         ESP_ERROR_CHECK(radio_set_profile(RADIO_PROFILE_LP1_MONITOR));
         return;
@@ -147,6 +166,9 @@ static void next_mode(void)
     }
 #if CONFIG_STATION_RADIO_TX_ENABLE
     if (lp0_station_provisioned() && lp0_station_begin() == ESP_OK) {
+        return;
+    }
+    if (lp0_tracker_provisioned() && lp0_tracker_begin() == ESP_OK) {
         return;
     }
 #endif
@@ -162,6 +184,7 @@ static void fill_status(screen_status_t *status)
     timekeeping_source_t source;
     const int64_t now = timekeeping_now(&source);
     const bool station = station_active();
+    const bool tracker = tracker_active();
     const bool lp0 = strcmp(radio_profile()->mode, "lp0") == 0;
 
     /* The GNSS receiver in a few words. */
@@ -184,7 +207,7 @@ static void fill_status(screen_status_t *status)
     }
 
     *status = (screen_status_t){
-        .mode = station ? "LP0 station" : lp0 ? "LP0 listen" : "LP1 monitor",
+        .mode = tracker ? "LP0 tracker" : station ? "LP0 station" : lp0 ? "LP0 listen" : "LP1 monitor",
         .state = "listening",
         .stored = log.records,
         .log_full = log.free_bytes == 0,
@@ -202,7 +225,9 @@ static void fill_status(screen_status_t *status)
 #endif
     };
 #if CONFIG_STATION_RADIO_TX_ENABLE
-    if (station) {
+    if (tracker) {
+        status->state = lp0_tracker_state();
+    } else if (station) {
         status->state = lp0_station_state();
     }
 #endif

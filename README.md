@@ -85,9 +85,17 @@ A station that takes an offload must answer the tracker. That is the LP0 station
 idf.py -B build-lp0 -D SDKCONFIG=build-lp0/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.lp0" build
 ```
 
-It transmits inside the LP0 protocol only, never on LP1. The station app offers it as a second choice, marked as a test firmware: it has not run on a device and has not been tried against a real tracker.
+It transmits inside the LP0 protocol only, never on LP1. As a station it only answers trackers. The station app offers it as a second choice, marked as a test firmware: it has not run on a device and has not been tried against a real tracker.
 
 Its radio settings are those of the collar firmware by default (EU868, 869.15 MHz, SF7 at 250 kHz) and can be changed on the station, with the Manage page or `lp0 set`; they must match the trackers. By default it sends at 22 dBm, as the collar firmware does. That is above the 25 mW most sub-bands between 863 and 870 MHz allow in Europe: whoever deploys a station sets the power the place allows.
+
+### Testing with two units: the LP0 test tracker
+
+The LP0 station firmware has one more mode, **LP0 tracker**, for testing: a second M5 plays the tracker, so a station can be tried without a collar or a RangerEdge (D91 to D93 in `docs/decisions.md`). It has not run on a device yet.
+
+Set it up on the Manage page, in the card "LP0 test tracker", or with `tracker set`: a device address, a network and an application session key. Give both units the same cluster key, reply slots and radio settings. Then choose the mode LP0 tracker. The tracker makes a status message (port 4) and a position from its GNSS fix (port 13) at their intervals, as a collar does, and looks for a station while messages wait. What the station stores are LoRaWAN uplinks on port 29 under the tracker's address and keys; register a test device with those in Protect to see them decoded.
+
+In this mode the M5 transmits by itself, a DISCOVER at every visit interval. Set the power to what the place allows, and to something low when the two units share a desk.
 
 ## Supported hardware
 
@@ -156,7 +164,7 @@ The console is UART0 through the board's USB-UART bridge, at 921600 baud. `proto
 After the Smart Parks logo the screen shows the station's status: mode, state, frames saved and heard, the last sender with its signal, battery, time, EUI and firmware version. It refreshes at most once a minute, and on a button when it is out of date. The clock alone does not count, so the time shown can be a minute old.
 
 - **Button A** (">"): the front light on for 30 seconds, and the status shown again when it is out of date; the knob on top sets the brightness. Held for a second and a half: Bluetooth on for ten minutes, or off. The screen then shows a six-digit code that a host must give.
-- **Button B** ("O"): the next mode: LP1 monitor, LP0 listen, and LP0 station when the firmware is the station variant and has its key and place.
+- **Button B** ("O"): the next mode: LP1 monitor, LP0 listen, and in the station variant LP0 station when it has its key and place, and LP0 tracker when it also has a device address and keys.
 
 The knob on top also switches the station off and on.
 

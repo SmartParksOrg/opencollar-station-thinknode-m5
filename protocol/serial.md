@@ -42,10 +42,10 @@ station  #7 ok count=2 next=42 more=0*77AE
 | Command | Reply | Meaning |
 | --- | --- | --- |
 | `info` | `ok eui= fw= proto= build= pcb=` | Station EUI, firmware version, protocol version (1), `receive_only` or `lp0_station`, PCB revision |
-| `status` | `ok mode= state= stored= first_unacked= next_seq= full= time= time_source= uptime= rx= crc_errors= dropped= battery_mv= usb= ble= gnss= gnss_age= sats= accuracy_m= lat= lon= fix_age=` | What the station is doing and holds. `state` is `listening`, or in an LP0 visit `discovered`, `linking`, `receiving` or `finishing`. `gnss` is how the receiver is doing: `absent` (none heard on its serial lines), `searching`, `fix`, `asleep` (resting after a fix, to save power) or `lost` (it woke up and found no fix); `gnss_age` is the seconds it has been so. `sats` is the number of satellites used and `accuracy_m` how far the position may be off, in whole metres, 0 when not known. It is the receiver's HDOP times five metres: a rule of thumb, not a measurement. `lat` and `lon` are degrees, `fix_age` seconds since the last fix, -1 without one |
+| `status` | `ok mode= state= stored= first_unacked= next_seq= full= time= time_source= uptime= rx= crc_errors= dropped= battery_mv= usb= ble= gnss= gnss_age= sats= accuracy_m= lat= lon= fix_age=` | What the station is doing and holds. `mode` is `lp1_monitor`, `lp0_discovery`, `lp0_station` or `lp0_tracker`. `state` is `listening`, or in an LP0 visit `discovered`, `linking`, `receiving` or `finishing`; for the test tracker `waiting`, `discovering`, `linking`, `sending` or `finishing`. `gnss` is how the receiver is doing: `absent` (none heard on its serial lines), `searching`, `fix`, `asleep` (resting after a fix, to save power) or `lost` (it woke up and found no fix); `gnss_age` is the seconds it has been so. `sats` is the number of satellites used and `accuracy_m` how far the position may be off, in whole metres, 0 when not known. It is the receiver's HDOP times five metres: a rule of thumb, not a measurement. `lat` and `lon` are degrees, `fix_age` seconds since the last fix, -1 without one |
 | `time set <unix seconds>` | `ok time= time_source=host` | Give the station the time. Refused for a date before 2024, or when the station has a better clock |
 | `radio get` | `ok mode= hz= sf= bw=` | What the radio listens to |
-| `radio set lp1`, `radio set lp0` | `ok mode=` | Listen in `lp1_monitor` (868.1 MHz, SF9, 125 kHz) or `lp0_discovery` (869.15 MHz, SF7, 250 kHz) |
+| `radio set lp1`, `radio set lp0` | `ok mode=` | Leave a station or tracker mode and listen in `lp1_monitor` (868.1 MHz, SF9, 125 kHz) or `lp0_discovery` (869.15 MHz, SF7, 250 kHz) |
 | `frames read [from [count]]` | `frame <seq> <station line>` per frame, then `ok count= next= more=` | Stored frames from sequence number `from`, by default from the first one not confirmed; at most 64 at a time. With `more=1`, ask again from `next` |
 | `frames ack <seq>` | `ok stored= first_unacked=` | The host safely has every frame up to and including `seq`. When that covers everything stored, the station erases its log |
 | `frames clear` | `ok` | Erase the stored frames without confirming them |
@@ -63,6 +63,18 @@ Only in the LP0 station variant (see the README):
 | `lp0 place <id> <count>` | `ok` | This station's id and the number of reply slots, by default 0 and 10 as in the collar firmware. The id is the slot in which the station answers a tracker: stations near each other need different ids, below the count. The count must be the same on every tracker and station |
 | `lp0 start`, `radio set station` | `ok mode=lp0_station` | Start the station mode. A station that has its key and place starts in it by itself |
 | `lp0 stop` | `ok mode=lp1_monitor` | Leave the station mode |
+
+The LP0 test tracker of the same variant (D91): the M5 plays a tracker, to test another station. It uses the cluster key, the reply slots and the radio settings of `lp0 get`; a tracker sends on `listen_hz` and hears a station on `answer_hz`.
+
+| Command | Reply | Meaning |
+| --- | --- | --- |
+| `tracker get` | `ok devaddr= nwkskey= appskey= eui= status_s= position_s= visit_s= active= state= queued= refused= discovers= unanswered= complete= partial= lost= frames_confirmed= messages_confirmed=` | What the tracker is set to: its device address as 8 hex digits and its two session keys as 32, each `none` until set; its EUI, by default the station EUI; the seconds between status messages, between positions and between two looks for a station. Then what it does: whether the mode is on, its state, the messages that wait, those refused by a full queue, DISCOVERs sent and unanswered, visits that ended complete, partial or lost, and the frames and messages a station confirmed |
+| `tracker set name=value ...` | `ok`, or `err refused` | Change settings; those not named stay. `devaddr`, `nwkskey`, `appskey` and `eui` in hex digits; `status_s` and `position_s` in seconds, 0 for never; `visit_s` at least 30. A tracker that is running goes on with the new settings |
+| `tracker start`, `radio set tracker` | `ok mode=lp0_tracker`, or `err not_provisioned` | Start the tracker mode; the station mode ends. It needs the cluster key, the device address and both keys. From then on the device sends a DISCOVER every `visit_s` seconds while messages wait |
+| `tracker stop` | `ok mode=lp1_monitor` | Leave the tracker mode. The messages that wait stay until a restart |
+| `tracker send` | `ok`, or `err not_active` | Make a status message and a position now, and look for a station at once |
+
+A frame the tracker offloads is an unconfirmed LoRaWAN 1.0 uplink on port 29 under its device address: its payload is a row of flash log records, each a port, the message as it would go on the air, and the Unix time it was stored, as the OpenCollar firmware packs them. The messages are a status (port 4, `F4`) and a short position (port 13, `93`).
 
 No command makes the station transmit on LP1.
 
