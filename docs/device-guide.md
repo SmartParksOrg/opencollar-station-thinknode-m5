@@ -69,6 +69,8 @@ The next screen with "O", after the offload screen.
 
 The receiver's state, the satellites it uses, how far the position may be off, the position, how old the fix is, and the time. It shows the receiver as it was at the press: ">" draws it again. By default the receiver sleeps for half an hour after a fix to save power; "always on" in the settings keeps it awake.
 
+The state is in plain words: searching, fix, asleep, "no fix found" after a search that ended without one, "low battery", "switched off" or "no receiver".
+
 "Took" is how long the last search that found a fix needed, and whether it was a hot or a cold one. A hot fix follows a recent fix and gets 65 seconds; a cold fix is the first after a start, after more than two hours, or after four hot fixes that failed, and gets 200 seconds. The Manage page sets these times. Cold fixes that keep failing are tried less often, up to once an hour, and on a battery below 3.3 V the receiver sleeps until it is at 3.5 V again.
 
 ## The identity screen

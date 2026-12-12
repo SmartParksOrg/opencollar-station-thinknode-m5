@@ -123,7 +123,7 @@ void screen_draw_identity(const screen_identity_t *identity, const uint8_t *font
 
 /** What the GNSS screen shows. */
 typedef struct {
-    const char *state;        /**< "searching", "fix", "asleep", "lost", "absent" or "off" */
+    const char *state;        /**< in a person's words: "searching", "fix", "asleep", "no fix found", "switched off" */
     uint8_t satellites;       /**< used in the fix, by the receiver's last report */
     uint16_t accuracy_m;      /**< 0 when not known */
     bool has_position;        /**< there has been a fix since start: the three fields below count */

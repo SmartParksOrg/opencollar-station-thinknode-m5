@@ -410,6 +410,28 @@ static bool differs(const screen_status_t *a, const screen_status_t *b)
            strcmp(a->time_source, b->time_source) != 0;
 }
 
+/* How the receiver is doing, in the words of a person and not of the protocol. */
+static const char *gnss_words(timekeeping_gnss_state_t state)
+{
+    switch (state) {
+    case TIMEKEEPING_GNSS_ABSENT:
+        return "no receiver";
+    case TIMEKEEPING_GNSS_SEARCHING:
+        return "searching";
+    case TIMEKEEPING_GNSS_FIX:
+        return "fix";
+    case TIMEKEEPING_GNSS_ASLEEP:
+        return "asleep";
+    case TIMEKEEPING_GNSS_LOST:
+        return "no fix found";
+    case TIMEKEEPING_GNSS_OFF:
+        return "switched off";
+    case TIMEKEEPING_GNSS_BATTERY:
+        return "low battery";
+    }
+    return "-";
+}
+
 /* How the GNSS receiver is doing and where the device is, for the GNSS screen. */
 static void fill_gnss(screen_gnss_t *shown)
 {
@@ -417,7 +439,7 @@ static void fill_gnss(screen_gnss_t *shown)
     timekeeping_gnss(&gnss);
     timekeeping_source_t source;
     *shown = (screen_gnss_t){
-        .state = timekeeping_gnss_state_name(gnss.state),
+        .state = gnss_words(gnss.state),
         .satellites = gnss.satellites,
         .accuracy_m = gnss.accuracy_m,
         .unix_seconds = timekeeping_now(&source),
