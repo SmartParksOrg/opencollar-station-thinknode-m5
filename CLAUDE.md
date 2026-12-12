@@ -14,7 +14,7 @@ Milestones M1 to M3, and what Tim has added since (below). The LP0 station (M4) 
 - **M2 Passive reception:** continuous RX with two switchable profiles, frames printed as station lines over USB serial.
 - **M3 End to end:** a captured file is accepted by Protect on the dev server. This step is done by Tim, not by the firmware.
 
-State today: M1, M2 and the LP0 station of M4 are written and build. On unit B the M1 checks pass. On 2026-12-11 unit A as LP0 tracker offloaded to unit B as LP0 station: both transmit, and frames were stored and confirmed. M2's acceptance criteria and an offload from a real tracker have not been tried. `ROADMAP.md` says where the bench stands and what comes next. The protocol follows development version 6 (D35).
+State today: M1, M2 and the LP0 station of M4 are written and build. On unit B the M1 checks pass. On 2026-12-11 unit A as LP0 tracker offloaded to unit B as LP0 station: both transmit, and frames were stored and confirmed; on 2026-12-12 a night's and an afternoon's reports followed, and both units run the firmware the station app offers. M2's acceptance criteria and an offload from a real tracker have not been tried. `ROADMAP.md` says where the bench stands and what comes next. The protocol follows development version 6 (D35).
 
 Allowed in parallel, only if Tim asks for it: preparing the portable LP0 core (`lp0_codec`, `lp0_crypto`, `lp0_security`, `lp0_channel_plan`, frame timing, `lorawan_tools`) as a library without Zephyr or LR11xx dependencies, with the firmware's own fixtures as tests. Take it from the branch and commit Tim names, and expect to re-sync when the release version lands.
 
@@ -22,7 +22,7 @@ In scope since 2026-12-06 (Tim): the Smart Parks logo on the e-paper at start (D
 
 Two ThinkNode M5 units are at hand (2026-12-11). Unit B is the test unit: backed up, restored once and flashed with this firmware; its backup is kept outside the repository. Unit A was backed up and flashed with this firmware on 2026-12-11, after the restore was proven on unit B; its backup is kept outside the repository too. What `docs/hardware/thinknode-m5.md` does not record as verified is still "not run on a device"; do not present such code as working.
 
-Built on Tim's request, beyond M1 to M3: the LP0 station on the air, the frame log in flash, GNSS and the clock chip, the status screen with its menu and buttons, Bluetooth, and the update over the cable.
+Built on Tim's request, beyond M1 to M3: the LP0 station on the air, the frame log in flash, GNSS and the clock chip, the status screen with its menu and buttons, Bluetooth with its two settings for a remote place (D118), the tracker's log in flash (D115), and the update over the cable.
 
 Out of scope until told otherwise: WiFi, signed images, Secure Boot and flash encryption (D60), and the command window on port 34 with the station's own STATUS frames (D66).
 
