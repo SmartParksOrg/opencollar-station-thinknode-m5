@@ -58,7 +58,7 @@ Dependencies go one way: `radio` and `board` know nothing of `capture` or the tr
 
 ## Task model
 
-There are five tasks of our own: `radio` (highest priority), `frames` (takes the radio's events, runs the LP0 station or tracker, makes lines), `serial` (reads commands), and at the lowest priority `ui` (buttons, battery, screen) and `gnss` (reads the receiver). Bluetooth, when it is on, runs in the tasks of ESP-IDF's own stack.
+There are six tasks of our own: `radio` (highest priority), `frames` (takes the radio's events, runs the LP0 station or tracker, makes lines), `serial` and `ble_cmd` (carry out the commands of a host over the cable and over Bluetooth), and at the lowest priority `ui` (buttons, battery, screen) and `gnss` (reads the receiver). Bluetooth, when it is on, runs in the tasks of ESP-IDF's own stack; those only collect a host's lines and send the replies (D109).
 
 - **The radio task has the highest application priority and is the sole owner of the radio's SPI host.** No other task talks to the SX1262. LP0 timing depends on it.
 - **The display has its own SPI host** on its own pins, so a slow e-paper refresh never delays the radio.
