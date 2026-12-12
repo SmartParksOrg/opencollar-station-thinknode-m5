@@ -200,6 +200,8 @@ void app_main(void)
     timekeeping_start(ui_battery_mv, ui_usb_power);
     /* The screen and the buttons last: they show what the others do. */
     ESP_ERROR_CHECK(ui_start());
+    /* Bluetooth from the start, for a station that is set so (D118); the screen can show its code now. */
+    ESP_ERROR_CHECK(transfer_ble_start());
     /* Everything started: a firmware that was just installed has proven itself. */
     control_ota_confirm_running_firmware();
     if (xTaskCreate(frame_task, "frames", FRAME_TASK_STACK_BYTES, NULL, tskIDLE_PRIORITY + 3, NULL) != pdPASS) {

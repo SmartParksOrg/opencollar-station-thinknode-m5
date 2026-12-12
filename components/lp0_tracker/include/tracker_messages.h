@@ -24,7 +24,6 @@ extern "C" {
 #define TRACKER_PORT_FLASH_LOG 29
 #define TRACKER_MESSAGE_BYTES  16  /* both messages: id, length and 14 bytes */
 #define TRACKER_RECORD_BYTES   (1 + TRACKER_MESSAGE_BYTES + 4)
-#define TRACKER_QUEUE_RECORDS  120
 /* A LoRaWAN uplink: header, address, control, counter, port, payload and a MIC of four bytes. */
 #define TRACKER_UPLINK_OVERHEAD 13
 #define TRACKER_UPLINK_MAX      255
@@ -73,25 +72,11 @@ typedef struct {
     uint32_t unix_seconds;    /**< when it was stored */
 } tracker_record_t;
 
-/** The messages waiting for a station, the oldest first. Kept in memory. */
-typedef struct {
-    tracker_record_t records[TRACKER_QUEUE_RECORDS];
-    size_t count;
-    uint32_t refused;         /**< messages that found the queue full */
-} tracker_queue_t;
-
-/** Keep a message. Returns false, and counts it, when the queue is full: nothing is overwritten. */
-bool tracker_queue_add(tracker_queue_t *queue, uint8_t port, const uint8_t message[TRACKER_MESSAGE_BYTES],
-                       uint32_t unix_seconds);
-
-/** Take `count` records out, from index `first`; the ones after them move up. */
-void tracker_queue_remove(tracker_queue_t *queue, size_t first, size_t count);
-
 /**
- * The payload of a port 29 uplink: `count` records from index `first`, each as port, message
- * and time, back to back. Returns the number of bytes, 0 when they do not fit `capacity`.
+ * The payload of a port 29 uplink: `count` records, each as port, message and time, back to
+ * back. Returns the number of bytes, 0 when they do not fit `capacity`.
  */
-size_t tracker_records_payload(const tracker_queue_t *queue, size_t first, size_t count, uint8_t *out, size_t capacity);
+size_t tracker_records_payload(const tracker_record_t *records, size_t count, uint8_t *out, size_t capacity);
 
 /**
  * A device address of a tracker's own making, from four random bytes: in the range LoRaWAN

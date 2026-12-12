@@ -379,11 +379,13 @@ static void on_tracker(const context_t *context, const char *arguments)
         lp0_tracker_get_counts(&counts);
         respond(context,
                 "ok devaddr=%s nwkskey=%s appskey=%s eui=%s status_s=%" PRIu32 " position_s=%" PRIu32 " visit_s=%" PRIu32
-                " active=%d state=%s queued=%" PRIu32 " refused=%" PRIu32 " discovers=%" PRIu32 " unanswered=%" PRIu32
+                " active=%d state=%s queued=%" PRIu32 " stored=%" PRIu32 " capacity=%" PRIu32 " overwritten=%" PRIu32
+                " discovers=%" PRIu32 " unanswered=%" PRIu32
                 " complete=%" PRIu32 " partial=%" PRIu32 " lost=%" PRIu32 " frames_confirmed=%" PRIu32
                 " messages_confirmed=%" PRIu32 " next_visit_s=%" PRIu32,
                 address, network_key, application_key, eui, settings.status_seconds, settings.position_seconds,
-                settings.visit_seconds, (int)lp0_tracker_active(), lp0_tracker_state(), counts.queued, counts.refused,
+                settings.visit_seconds, (int)lp0_tracker_active(), lp0_tracker_state(), counts.queued, counts.stored,
+                counts.capacity, counts.overwritten,
                 counts.discovers, counts.unanswered, counts.visits_complete, counts.visits_partial, counts.visits_lost,
                 counts.frames_confirmed, counts.messages_confirmed, counts.next_visit_seconds);
     } else if (strncmp(arguments, "set ", 4) == 0) {
@@ -464,8 +466,17 @@ static void on_ble(const context_t *context, const char *arguments)
         respond(context, "ok ble=0");
     } else if (strcmp(arguments, "on") == 0 || (sscanf(arguments, "on %u", &minutes) == 1 && minutes > 0 && minutes <= 1440)) {
         respond(context, transfer_ble_on(minutes) == ESP_OK ? "ok ble=1" : "err bluetooth");
+    } else if (strcmp(arguments, "get") == 0) {
+        respond(context, "ok ble=%d always=%d code=%d", (int)transfer_ble_is_on(), (int)transfer_ble_always(),
+                (int)transfer_ble_code_needed());
+    } else if (strcmp(arguments, "always on") == 0 || strcmp(arguments, "always off") == 0) {
+        const bool always = strcmp(arguments, "always on") == 0;
+        respond(context, transfer_ble_set_always(always) == ESP_OK ? "ok always=%d" : "err bluetooth", (int)always);
+    } else if (strcmp(arguments, "code on") == 0 || strcmp(arguments, "code off") == 0) {
+        const bool needed = strcmp(arguments, "code on") == 0;
+        respond(context, transfer_ble_set_code_needed(needed) == ESP_OK ? "ok code=%d" : "err flash", (int)needed);
     } else {
-        respond(context, "err usage ble on [minutes] | ble off");
+        respond(context, "err usage ble on [minutes] | ble off | ble get | ble always on|off | ble code on|off");
     }
 }
 

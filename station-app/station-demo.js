@@ -60,6 +60,7 @@ export class DemoStation {
     };
     this.sound = false;
     this.beeps = 0; // for the tests: how often the buzzer was asked to sound
+    this.bleSettings = { always: 0, code: 1 };
     this.gnssSettings = { always_on: 0, cold_s: 200, hot_s: 65, hot_retries: 4 };
     this.reports = [];
     this.reportId = 0;
@@ -237,7 +238,7 @@ export class DemoStation {
       return [
         `ok devaddr=${t.devaddr ?? "none"} nwkskey=${t.nwkskey ?? "none"} appskey=${t.appskey ?? "none"} eui=${t.eui} ` +
           `status_s=${t.status_s} position_s=${t.position_s} visit_s=${t.visit_s} active=${active ? 1 : 0} ` +
-          `state=${active ? (this.trackerState ?? "waiting") : "off"} queued=${t.queued} refused=0 discovers=0 unanswered=0 complete=0 partial=0 lost=0 ` +
+          `state=${active ? (this.trackerState ?? "waiting") : "off"} queued=${t.queued} stored=${this.reports.length} capacity=2550 overwritten=0 discovers=0 unanswered=0 complete=0 partial=0 lost=0 ` +
           `frames_confirmed=0 messages_confirmed=${this.confirmed} next_visit_s=${active && t.queued > 0 ? 20 : 0}`,
       ];
     }
@@ -276,6 +277,11 @@ export class DemoStation {
     if (text === "sound on" || text === "sound off") {
       this.sound = text === "sound on";
       return [`ok sound=${this.sound ? 1 : 0}`];
+    }
+    if (text === "ble get") return [`ok ble=0 always=${this.bleSettings.always} code=${this.bleSettings.code}`];
+    if (/^ble (always|code) (on|off)$/.test(text)) {
+      this.bleSettings[words[1]] = words[2] === "on" ? 1 : 0;
+      return [`ok ${words[1]}=${this.bleSettings[words[1]]}`];
     }
     if (text === "gnss get") {
       const g = this.gnssSettings;

@@ -19,6 +19,7 @@
 #include "frame_log.h"
 #include "heard.h"
 #include "lp0_station_core.h"
+#include "stored_summary.h"
 #include "timekeeping.h"
 
 static const char *TAG = "lp0";
@@ -61,6 +62,9 @@ static uint16_t s_counter;
 static uint16_t s_counter_end;
 /* The last visit that stored a frame, for the offload screen. Written by the task that reads the radio. */
 static portMUX_TYPE s_last_lock = portMUX_INITIALIZER_UNLOCKED;
+/* What the stored frames are, for the log screen. */
+static stored_summary_t s_summary;
+static SemaphoreHandle_t s_summary_lock;
 static struct {
     bool seen;
     uint32_t session_id;
@@ -161,9 +165,17 @@ static bool port_store(void *context, const lp0_station_frame_t *frame)
         .longitude_e7 = longitude,
     };
     const int length = station_line_format(&fields, line, sizeof(line));
+    frame_log_info_t before;
+    frame_log_info(&before);
     if (length <= 0 || frame_log_store(line, (size_t)length) != ESP_OK) {
         return false;
     }
+    xSemaphoreTake(s_summary_lock, portMAX_DELAY);
+    if (before.records == 0) {
+        stored_summary_reset(&s_summary); /* the log was cleared since the last frame */
+    }
+    stored_summary_add(&s_summary, line);
+    xSemaphoreGive(s_summary_lock);
     /* A STATUS frame has no session: it is another station's own report. */
     heard_note(frame->session_id == 0 ? HEARD_LP0_STATION : HEARD_LP0_TRACKER, frame->source_eui,
                sizeof(frame->source_eui), frame->rssi_dbm, frame->snr_db);
@@ -252,6 +264,12 @@ static void fill_settings(struct lp0_settings_snapshot *settings, const lp0_stat
     }
 }
 
+static bool summarise(const char *record, size_t length, uint32_t sequence, void *arg)
+{
+    stored_summary_add(&s_summary, record);
+    return true;
+}
+
 esp_err_t lp0_station_init(lp0_station_stored_t on_stored)
 {
     s_on_stored = on_stored;
@@ -280,6 +298,11 @@ esp_err_t lp0_station_init(lp0_station_stored_t on_stored)
         s_radio = stored;
     }
     ESP_ERROR_CHECK(radio_set_tx_power(s_radio.power_dbm));
+
+    /* What is in the frame log already, for the log screen. */
+    s_summary_lock = xSemaphoreCreateMutex();
+    ESP_RETURN_ON_FALSE(s_summary_lock != NULL, ESP_ERR_NO_MEM, TAG, "lock");
+    ESP_RETURN_ON_ERROR(frame_log_read_all(summarise, NULL), TAG, "the stored frames");
 
     ESP_LOGI(TAG, "station %u of %u, cluster key %s, %lu Hz, SF%u, %u kHz", s_id, s_count, s_has_key ? "set" : "NOT set",
              (unsigned long)s_radio.listen_hz, s_radio.spreading_factor, s_radio.bandwidth_khz);
@@ -388,6 +411,22 @@ void lp0_station_end(void)
 bool lp0_station_active(void)
 {
     return s_active;
+}
+
+void lp0_station_get_log(lp0_station_log_t *log)
+{
+    frame_log_info_t stored;
+    frame_log_info(&stored);
+    xSemaphoreTake(s_summary_lock, portMAX_DELAY);
+    /* An empty log has no trackers, whatever was counted before it was cleared. */
+    *log = stored.records == 0 ? (lp0_station_log_t){0}
+                               : (lp0_station_log_t){
+                                     .trackers = s_summary.tracker_count,
+                                     .more_trackers = s_summary.more_trackers,
+                                     .has_newest = s_summary.has_newest,
+                                     .newest_seconds = s_summary.newest_seconds,
+                                 };
+    xSemaphoreGive(s_summary_lock);
 }
 
 void lp0_station_get_offload(lp0_station_offload_t *offload)

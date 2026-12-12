@@ -28,10 +28,12 @@
 #include "host/util/util.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
+#include "nvs.h"
 #include "services/gap/ble_svc_gap.h"
 #include "services/gatt/ble_svc_gatt.h"
 
 #include "ble_code.h"
+#include "ble_policy.h"
 #include "capture.h"
 
 static const char *TAG = "ble";
@@ -40,6 +42,13 @@ static const char *TAG = "ble";
 #define NOTIFY_RETRIES  50
 #define LINES_WAITING   2
 #define COMMAND_TASK_STACK_BYTES 4096
+/* Visible about once a second while Bluetooth is on only because of its setting (D118). */
+#define SLOW_INTERVAL_MIN_MS 1000
+#define SLOW_INTERVAL_MAX_MS 1250
+/* The two settings are kept in the default settings partition. */
+#define NVS_NAMESPACE "ble"
+#define NVS_ALWAYS    "always"
+#define NVS_CODE      "code"
 
 /* 6E400001-B5A3-F393-E0A9-E50E24DCCA9E and its two characteristics. */
 static const ble_uuid128_t SERVICE_UUID = BLE_UUID128_INIT(0x9E, 0xCA, 0xDC, 0x24, 0x0E, 0xE5, 0xA9, 0xE0, 0x93, 0xF3,
@@ -55,6 +64,9 @@ static ble_code_t s_gate;
 static bool s_unlocked;      /* the connected host gave the code */
 static bool s_close_request; /* too many wrong codes: switch off at the next tick */
 static bool s_on;
+static bool s_always;             /* the setting: on from the start, and never off by itself */
+static bool s_code_needed = true; /* the setting: a host must give the code on the screen */
+static bool s_slow;               /* how the station shows itself now */
 static bool s_synced;
 static int64_t s_off_at_us;
 static uint8_t s_address_type;
@@ -130,15 +142,15 @@ static int on_gap_event(struct ble_gap_event *event, void *arg)
             advertise();
             break;
         }
-        /* A new host is locked until it gives the code on the screen. */
-        s_unlocked = false;
+        /* A new host is locked until it gives the code on the screen, when one is asked. */
+        s_unlocked = !s_code_needed;
         s_connection = event->connect.conn_handle;
         s_line_length = 0;
         xQueueReset(s_lines);
         break;
     case BLE_GAP_EVENT_DISCONNECT:
         s_connection = BLE_HS_CONN_HANDLE_NONE;
-        if (s_on && s_unlocked) {
+        if (s_on && s_unlocked && s_code_needed && !s_slow) {
             s_on_code(true, s_gate.code); /* the next host needs the code again */
         }
         s_unlocked = false;
@@ -170,6 +182,10 @@ static void advertise(void)
     response.num_uuids128 = 1;
     response.uuids128_is_complete = 1;
     struct ble_gap_adv_params parameters = {.conn_mode = BLE_GAP_CONN_MODE_UND, .disc_mode = BLE_GAP_DISC_MODE_GEN};
+    if (s_slow) {
+        parameters.itvl_min = BLE_GAP_ADV_ITVL_MS(SLOW_INTERVAL_MIN_MS);
+        parameters.itvl_max = BLE_GAP_ADV_ITVL_MS(SLOW_INTERVAL_MAX_MS);
+    }
     if (ble_gap_adv_set_fields(&fields) != 0 || ble_gap_adv_rsp_set_fields(&response) != 0 ||
         ble_gap_adv_start(s_address_type, NULL, BLE_HS_FOREVER, &parameters, on_gap_event, NULL) != 0) {
         ESP_LOGW(TAG, "the station could not make itself visible");
@@ -207,6 +223,14 @@ void transfer_ble_init(transfer_ble_line_t on_line, transfer_ble_code_t on_code)
 {
     s_on_line = on_line;
     s_on_code = on_code;
+    /* The settings from before the restart; without them Bluetooth waits for a press and asks the code. */
+    nvs_handle_t nvs;
+    if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &nvs) == ESP_OK) {
+        uint8_t always = 0, code = 1;
+        s_always = nvs_get_u8(nvs, NVS_ALWAYS, &always) == ESP_OK && always != 0;
+        s_code_needed = nvs_get_u8(nvs, NVS_CODE, &code) != ESP_OK || code != 0;
+        nvs_close(nvs);
+    }
     s_lines = xQueueCreate(LINES_WAITING, LINE_MAX_CHARS);
     s_stack = xSemaphoreCreateMutex();
     if (s_lines == NULL || s_stack == NULL ||
@@ -215,14 +239,11 @@ void transfer_ble_init(transfer_ble_line_t on_line, transfer_ble_code_t on_code)
     }
 }
 
-esp_err_t transfer_ble_on(uint32_t minutes)
+/* Start the stack and make the station visible, slowly or not. */
+static esp_err_t start(bool slow)
 {
     ESP_RETURN_ON_FALSE(s_on_line != NULL && s_on_code != NULL, ESP_ERR_INVALID_STATE, TAG,
                         "transfer_ble_init() comes first");
-    s_off_at_us = esp_timer_get_time() + (int64_t)minutes * 60 * 1000000;
-    if (s_on) {
-        return ESP_OK; /* already on: only the time is extended */
-    }
     ESP_RETURN_ON_ERROR(nimble_port_init(), TAG, "Bluetooth");
     ble_hs_cfg.sync_cb = on_sync;
     ble_svc_gap_init();
@@ -238,11 +259,48 @@ esp_err_t transfer_ble_on(uint32_t minutes)
     ble_code_begin(&s_gate, esp_random());
     s_unlocked = false;
     s_close_request = false;
-    s_on_code(true, s_gate.code);
+    /* Not while the station only waits to be found: the code would keep the screen for good. */
+    if (s_code_needed && !slow) {
+        s_on_code(true, s_gate.code);
+    }
+    s_slow = slow;
     s_on = true;
     nimble_port_freertos_init(host_task);
-    ESP_LOGI(TAG, "Bluetooth on for %lu minutes, as \"%s\"", (unsigned long)minutes, name);
+    ESP_LOGI(TAG, "Bluetooth on as \"%s\"%s%s", name, slow ? ", shown slowly" : "", s_code_needed ? "" : ", without a code");
     return ESP_OK;
+}
+
+/* Show the station at the other pace, when no host is connected. */
+static void set_pace(bool slow)
+{
+    if (s_slow == slow) {
+        return;
+    }
+    s_slow = slow;
+    /* The code is on the screen only in the minutes after a press. */
+    if (s_code_needed && !s_unlocked) {
+        s_on_code(!slow, s_gate.code);
+    }
+    if (s_synced && s_connection == BLE_HS_CONN_HANDLE_NONE) {
+        ble_gap_adv_stop();
+        advertise();
+    }
+}
+
+esp_err_t transfer_ble_start(void)
+{
+    s_off_at_us = 0;
+    return s_always && !s_on ? start(true) : ESP_OK;
+}
+
+esp_err_t transfer_ble_on(uint32_t minutes)
+{
+    s_off_at_us = esp_timer_get_time() + (int64_t)minutes * 60 * 1000000;
+    if (s_on) {
+        set_pace(false); /* already on: the time is extended, and the station is easy to find */
+        return ESP_OK;
+    }
+    return start(false);
 }
 
 void transfer_ble_off(void)
@@ -267,6 +325,16 @@ void transfer_ble_off(void)
 bool transfer_ble_is_on(void)
 {
     return s_on;
+}
+
+bool transfer_ble_is_open(void)
+{
+    return s_on && !s_slow;
+}
+
+void transfer_ble_rest(void)
+{
+    s_off_at_us = 0; /* the next tick switches Bluetooth off, or to showing itself slowly */
 }
 
 bool transfer_ble_unlocked(void)
@@ -328,9 +396,79 @@ void transfer_ble_write_line(const char *line)
 
 void transfer_ble_tick(void)
 {
-    /* The time is over when no host is connected, or one that never gave the code. */
-    const bool idle = s_connection == BLE_HS_CONN_HANDLE_NONE || !s_unlocked;
-    if (s_on && (s_close_request || (esp_timer_get_time() >= s_off_at_us && idle))) {
-        transfer_ble_off();
+    if (!s_on) {
+        return;
     }
+    /* A host that never gave the code does not keep Bluetooth on. */
+    const ble_state_t state = {
+        .always = s_always,
+        .window_open = esp_timer_get_time() < s_off_at_us,
+        .host = s_connection != BLE_HS_CONN_HANDLE_NONE && s_unlocked,
+        .closed = s_close_request,
+    };
+    switch (ble_policy(&state)) {
+    case BLE_OFF:
+        transfer_ble_off();
+        break;
+    case BLE_SLOW:
+        set_pace(true);
+        break;
+    default:
+        break;
+    }
+}
+
+/* Keep one of the two settings. */
+static esp_err_t save(const char *name, bool value)
+{
+    nvs_handle_t nvs;
+    ESP_RETURN_ON_ERROR(nvs_open(NVS_NAMESPACE, NVS_READWRITE, &nvs), TAG, "Bluetooth setting");
+    esp_err_t err = nvs_set_u8(nvs, name, value ? 1 : 0);
+    if (err == ESP_OK) {
+        err = nvs_commit(nvs);
+    }
+    nvs_close(nvs);
+    return err;
+}
+
+bool transfer_ble_always(void)
+{
+    return s_always;
+}
+
+esp_err_t transfer_ble_set_always(bool always)
+{
+    ESP_RETURN_ON_ERROR(save(NVS_ALWAYS, always), TAG, "Bluetooth setting");
+    s_always = always;
+    /* Switched off, Bluetooth stops by itself once nobody uses it: see transfer_ble_tick(). */
+    return always && !s_on ? start(true) : ESP_OK;
+}
+
+bool transfer_ble_code_needed(void)
+{
+    return s_code_needed;
+}
+
+esp_err_t transfer_ble_set_code_needed(bool needed)
+{
+    ESP_RETURN_ON_ERROR(save(NVS_CODE, needed), TAG, "Bluetooth setting");
+    if (needed == s_code_needed) {
+        return ESP_OK;
+    }
+    s_code_needed = needed;
+    if (!s_on) {
+        return ESP_OK;
+    }
+    if (!needed) {
+        /* A host that waits at the gate may go on. */
+        s_unlocked = s_connection != BLE_HS_CONN_HANDLE_NONE;
+        s_on_code(false, 0);
+    } else {
+        /* A new code for the next host; the one that is connected stays. */
+        ble_code_begin(&s_gate, esp_random());
+        if (!s_unlocked && !s_slow) {
+            s_on_code(true, s_gate.code);
+        }
+    }
+    return ESP_OK;
 }

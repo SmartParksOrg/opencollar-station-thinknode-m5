@@ -8,7 +8,7 @@ The pictures are drawn by the firmware's own screen code, with made-up values. `
 
 | Control | What it does |
 | --- | --- |
-| Knob on top | Switches the device on and off, and sets how bright the front light is |
+| Knob on top | Switches the device on and off, and sets how bright the front light is. The light is on for 30 seconds after the start |
 | Button ">" | A short press lights the screen for half a minute. Held for a second and a half: Bluetooth on, or off |
 | Button "O" | A short press goes to the next screen: the status, the offload screen in LP0 station and LP0 tracker mode, the GNSS screen and the identity screen. Held for a second and a half: the menu |
 | GPS switch on the side | Off lets the GNSS receiver sleep; on wakes it |
@@ -42,8 +42,8 @@ A tracker shows how many of its messages wait for a station:
 
 | Line | Meaning |
 | --- | --- |
-| Large number | Messages waiting to be offloaded |
-| Confirmed | Messages a station has stored and confirmed since the device started |
+| Large number | Messages in the log that wait to be offloaded. They are kept in flash: switching the device off does not lose them |
+| Confirmed | Messages in the log that a station has stored and confirmed |
 | Last | How the last visit to a station ended, and how long ago: complete, partial (something is left) or lost |
 | Next | When the tracker looks for a station again; "-" when nothing waits |
 
@@ -61,9 +61,36 @@ A station shows how many frames it holds for a host:
 
 The screen follows its numbers within a few seconds. The times on it are those of the moment it was drawn: ">" draws it again.
 
+## The log screen
+
+The next screen with "O", after the offload screen, in the same two modes. It shows what is in flash. It is drawn when it is asked for: ">" draws it again.
+
+A tracker shows its own reports. They stay in the log after a station has confirmed them, until the log is erased from the Manage page or the oldest make room:
+
+![The log screen of a tracker](screens/log-tracker.png)
+
+| Line | Meaning |
+| --- | --- |
+| Large number | Reports in flash |
+| Status, Position | How many of them are status reports and how many positions, and behind each number the percentage of them that a station has stored and confirmed |
+| Waiting | Reports no station has confirmed yet: the next offload takes these |
+| Full, new | How full the log is, and how long ago the newest report was made |
+
+A station shows the frames it stored. It cannot read what is in them; it does know which tracker sent each:
+
+![The log screen of a station](screens/log-station.png)
+
+| Line | Meaning |
+| --- | --- |
+| Large number | Frames in flash |
+| Trackers | From how many different trackers they came; a "+" behind 32 means more |
+| Not taken | Frames no host has confirmed to have |
+| Full | How full the frame log is |
+| Newest | How long ago the newest frame was received |
+
 ## The GNSS screen
 
-The next screen with "O", after the offload screen.
+The next screen with "O", after the log screen.
 
 ![The GNSS screen](screens/gnss.png)
 
@@ -104,7 +131,7 @@ What can be done now. For a tracker: "send now" makes a status report, takes a n
 | Line | Choice |
 | --- | --- |
 | Mode | Opens the list of modes |
-| Bluetooth | On for ten minutes, or off |
+| Bluetooth | On for ten minutes, or off. With Bluetooth always on: easy to find and with its code for ten minutes, or back to waiting |
 | GNSS | Saving power, or always on |
 | LP0 power | The transmit power: 2, 10, 14 or 22 dBm. Choose what the place allows |
 | Sound | A short sound for every frame an LP0 station stores. Off unless switched on |
@@ -129,13 +156,15 @@ Whose firmware this is and which version runs.
 
 Hold ">" until this screen shows. Type the four digits on the Manage page, under Bluetooth. The code is new every time Bluetooth is switched on, and three wrong codes switch it off.
 
+For a station in a remote place the Manage page has two settings, both off at first. With **Bluetooth always on** the station can be reached without a press; a phone may need a few seconds to find it, and holding ">" shows the code. With **Connect without a code** no code is asked. Then anyone in range can read and change everything, so use it only where nobody else comes.
+
 ## The lights
 
 | Light | Meaning |
 | --- | --- |
 | Blue, three blinks | The device has started |
 | Blue, a short blink | A frame was received |
-| Blue, a flash every two seconds | Bluetooth waits for a host |
+| Blue, a flash every two seconds | Bluetooth waits for a host, in the minutes after a press |
 | Blue, steady | A host is connected over Bluetooth |
 | Red, with the cable in | The board's own charging light |
 | Red, a flash every five seconds on the battery | The battery is low |

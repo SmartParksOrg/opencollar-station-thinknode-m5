@@ -100,6 +100,16 @@ typedef struct {
 
 void lp0_station_get_offload(lp0_station_offload_t *offload);
 
+/** What the stored frames are, for the log screen. Read from the frame log, so a restart keeps it. */
+typedef struct {
+    uint32_t trackers;        /**< different trackers among the stored frames */
+    bool more_trackers;       /**< more of them than the station tells apart */
+    bool has_newest;
+    int64_t newest_seconds;   /**< the time of the newest stored frame */
+} lp0_station_log_t;
+
+void lp0_station_get_log(lp0_station_log_t *log);
+
 /** Give an event of the radio to the station. Call from the task that reads the radio. */
 void lp0_station_handle(const radio_frame_t *event);
 

@@ -142,6 +142,12 @@ export class Station {
     return lines[lines.length - 1].startsWith("ok");
   }
 
+  /** True when the station wants its code first: it answers "err locked" to anything else. */
+  async locked() {
+    const lines = await this.request("info");
+    return lines[lines.length - 1] === "err locked";
+  }
+
   /** Send a command that answers with one "ok key=value ..." line; an "err" is thrown. */
   async ok(text) {
     const lines = await this.request(text);

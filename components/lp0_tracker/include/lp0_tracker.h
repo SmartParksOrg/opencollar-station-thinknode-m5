@@ -4,9 +4,11 @@
  * a second one as the station, an offload needs no collar and no RangerEdge.
  *
  * It makes a status message (port 4) at its interval, and at the position interval wakes its
- * GNSS receiver for a new fix and makes a position (port 13) from it. It keeps them as a
- * collar keeps its flash log, and offloads them to a station as LoRaWAN frames under its own
- * device address and keys.
+ * GNSS receiver for a new fix and makes a position (port 13) from it. It keeps them in flash
+ * as a collar keeps its flash log (tracker_log.h): a message stays there after a station has
+ * confirmed it, marked as confirmed, until the log is cleared or its oldest part makes room.
+ * It offloads the unconfirmed ones to a station as LoRaWAN frames under its own device address
+ * and keys.
  *
  * It exists only in a firmware built with CONFIG_STATION_RADIO_TX_ENABLE. Unlike the station,
  * it transmits without being asked: a DISCOVER at every visit interval while it has messages.
@@ -46,10 +48,15 @@ typedef struct {
     uint32_t visit_seconds;      /**< between two DISCOVERs while messages wait, at least 30 */
 } lp0_tracker_settings_t;
 
-/** What the tracker has done since it started. */
+/** What is in the tracker's log, and what the tracker has done since the device started. */
 typedef struct {
-    uint32_t queued;             /**< messages waiting for a station */
-    uint32_t refused;            /**< messages that found the queue full */
+    uint32_t queued;             /**< messages in the log that no station has confirmed */
+    uint32_t stored;             /**< messages in the log, confirmed or not */
+    uint32_t positions;          /**< of them positions; the others are status messages */
+    uint32_t queued_positions;   /**< of the unconfirmed messages, the positions */
+    uint32_t newest_seconds;     /**< the Unix time of the newest message in the log; 0 for an empty log */
+    uint32_t capacity;           /**< how many the log holds before the oldest make room */
+    uint32_t overwritten;        /**< unconfirmed messages that made room for new ones */
     uint32_t discovers;
     uint32_t unanswered;
     uint32_t visits_complete;
@@ -62,14 +69,14 @@ typedef struct {
     int64_t last_visit_age_seconds; /**< since it ended */
 } lp0_tracker_counts_t;
 
-/** How many of its last messages the tracker remembers, for a host that shows or saves them: its log. */
-#define LP0_TRACKER_LOG     TRACKER_QUEUE_RECORDS
+/** How many of its last messages a host can ask for at once. */
+#define LP0_TRACKER_LOG     120
 /** How many of them a host gets when it does not say. */
 #define LP0_TRACKER_REPORTS 20
 
 /** One message the tracker made, as it would go on the air. */
 typedef struct {
-    uint32_t id;                 /**< counts up from 1 since the device started */
+    uint32_t id;                 /**< counts up with every message; starts again only after a clear and a restart */
     uint8_t port;
     uint8_t message[TRACKER_MESSAGE_BYTES];
     uint32_t unix_seconds;       /**< when it was made */
@@ -79,7 +86,11 @@ typedef struct {
 /** Read the tracker's settings. `battery_mv` gives the battery voltage for the status message. Call after lp0_station_init(). */
 esp_err_t lp0_tracker_init(uint16_t (*battery_mv)(void));
 
-/** True when the cluster key is set. The device address and both keys are always there: a device makes its own at its first start. */
+/**
+ * True when the device can be a tracker: the cluster key is set, and the flash for its log is
+ * free (frame_log_tracker_flash()). The device address and both keys are always there: a
+ * device makes its own at its first start.
+ */
 bool lp0_tracker_provisioned(void);
 
 /** True when the tracker mode was on when the device last stopped: it starts in it again. */
@@ -93,7 +104,7 @@ esp_err_t lp0_tracker_set_settings(const lp0_tracker_settings_t *settings);
 /** Start the tracker mode. The station mode ends; the two never run together. */
 esp_err_t lp0_tracker_begin(void);
 
-/** Leave the tracker mode. A visit in progress is dropped; the messages that wait stay. */
+/** Leave the tracker mode. A visit in progress is dropped; the log stays. */
 void lp0_tracker_end(void);
 
 bool lp0_tracker_active(void);
@@ -107,7 +118,7 @@ void lp0_tracker_get_counts(lp0_tracker_counts_t *counts);
 size_t lp0_tracker_reports(lp0_tracker_report_t *reports, size_t capacity);
 
 /**
- * Erase the tracker's log: the messages it remembers and those that wait for a station, which
+ * Erase the tracker's log in flash: every message, also those that wait for a station, which
  * are then never offloaded. Refused with ESP_ERR_INVALID_STATE while a visit is going on.
  */
 esp_err_t lp0_tracker_clear(void);

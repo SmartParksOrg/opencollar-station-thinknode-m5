@@ -320,3 +320,17 @@ test("the GNSS search times become one command, checked as the station checks th
   assert.deepEqual([kept.cold_s, kept.hot_s, kept.hot_retries, kept.always_on], ["300", "90", "2", "1"]);
   await assert.rejects(station.ok("gnss set cold_s=60 hot_s=90"), /refused/);
 });
+
+test("the Bluetooth settings: always on, and without a code", async () => {
+  const station = new Station(new DemoStation({ frames: 0 }), { timeoutMs: 20 });
+  // Neither is set at first.
+  const defaults = await station.ok("ble get");
+  assert.deepEqual([defaults.always, defaults.code], ["0", "1"]);
+  assert.equal((await station.ok("ble always on")).always, "1");
+  assert.equal((await station.ok("ble code off")).code, "0");
+  const kept = await station.ok("ble get");
+  assert.deepEqual([kept.always, kept.code], ["1", "0"]);
+  // A station that wants its code says so; one that does not answers at once.
+  assert.equal(await new Station(new DemoStation({ code: "1234" }), { timeoutMs: 20 }).locked(), true);
+  assert.equal(await station.locked(), false);
+});

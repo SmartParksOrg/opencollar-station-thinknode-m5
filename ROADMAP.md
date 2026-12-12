@@ -28,7 +28,7 @@ Found on the bench and not fixed yet:
 | The flash runs in DIO mode at 80 MHz, though the chip has quad flash; the processor runs at 160 MHz. Neither is a fault | `sdkconfig.defaults` |
 | The 8 MB of PSRAM is not used | `sdkconfig.defaults` |
 | `tools/station.py` needs a serial port of Linux or macOS; on Windows the station is reached with the Manage page | `tools/` |
-| A tracker's log is kept in memory, 120 reports: a restart loses it, and a night at the default intervals overflows it. A collar keeps its log in flash | `components/lp0_tracker` |
+| A tracker's log in flash (D115) has not run on a unit yet: host tests only. A host gets the newest 120 reports of it, not the whole log | `components/lp0_tracker` |
 | As a tracker the unit sends a DISCOVER every visit interval, 60 seconds by default, at 22 dBm on 869.15 MHz. That is the collar firmware's default; in Europe that sub-band allows 25 mW and 0.1 % of the time. Power and interval are settings, and whoever runs a unit sets them for the place (D58) | Settings |
 | The sound and the menu's settings have not been confirmed on a unit | `components/ui` |
 | Protect Go's dependency audit fails on `tar` 7 under `electron-builder`; the fix is a major version | The Protect Go repository |

@@ -19,9 +19,11 @@
 
 #include "board.h"
 #include "capture.h"
+#include "frame_log.h"
 #include "lp0_station.h"
 #include "lp0_tracker_core.h"
 #include "timekeeping.h"
+#include "tracker_log.h"
 #include "tracker_messages.h"
 
 static const char *TAG = "tracker";
@@ -53,7 +55,8 @@ static SemaphoreHandle_t s_lock;
 static uint16_t (*s_battery_mv)(void);
 static temperature_sensor_handle_t s_temperature;
 static lp0_tracker_t s_tracker;
-static tracker_queue_t s_queue;
+static tlog_t s_log;
+static bool s_has_log;           /* false: the flash for it is taken, see frame_log_tracker_flash() */
 static bool s_active;
 static bool s_wanted;
 static lp0_tracker_settings_t s_settings = {
@@ -73,11 +76,8 @@ static int64_t s_fix_asked_ms;   /* when the tracker asked the GNSS receiver for
 static int64_t s_fix_allowed_ms; /* how long it waits for that fix */
 static bool s_visit_after_fix;   /* look for a station as soon as that fix is reported */
 static uint8_t s_window_records[LP0_CODEC_WINDOW_MAX]; /* how many records each frame of the window holds */
+static uint32_t s_window_ids[LP0_CODEC_WINDOW_MAX][TRACKER_FRAME_RECORDS]; /* and which ones, by their id in the log */
 static uint32_t s_messages_confirmed;
-/* The last messages made, the oldest first, for a host that shows them. */
-static lp0_tracker_report_t s_reports[LP0_TRACKER_LOG];
-static size_t s_report_count;
-static uint32_t s_report_id;
 
 static int64_t now_ms(void)
 {
@@ -86,33 +86,19 @@ static int64_t now_ms(void)
 
 /* ---- the messages ---- */
 
-/* Keep a message for the tracker's stations, and remember it for a host. */
+/* Keep a message in the log, for the tracker's stations and for a host. */
 static void queue_message(uint8_t port, const uint8_t message[TRACKER_MESSAGE_BYTES], const char *what)
 {
-    const uint32_t now = (uint32_t)timekeeping_now(NULL);
-    if (!tracker_queue_add(&s_queue, port, message, now)) {
-        ESP_LOGW(TAG, "the message queue is full: a %s is dropped", what);
+    tracker_record_t record = {.port = port, .unix_seconds = (uint32_t)timekeeping_now(NULL)};
+    memcpy(record.message, message, TRACKER_MESSAGE_BYTES);
+    const uint32_t overwritten = s_log.overwritten;
+    if (tlog_append(&s_log, &record, NULL) != 0) {
+        ESP_LOGE(TAG, "the flash did not keep a %s", what);
         return;
     }
-    if (s_report_count == LP0_TRACKER_LOG) {
-        memmove(&s_reports[0], &s_reports[1], (LP0_TRACKER_LOG - 1) * sizeof(s_reports[0]));
-        s_report_count--;
-    }
-    lp0_tracker_report_t *report = &s_reports[s_report_count++];
-    *report = (lp0_tracker_report_t){.id = ++s_report_id, .port = port, .unix_seconds = now};
-    memcpy(report->message, message, TRACKER_MESSAGE_BYTES);
-}
-
-/* A station has the record: say so on the message a host may still show. */
-static void mark_confirmed(const tracker_record_t *record)
-{
-    for (size_t i = 0; i < s_report_count; i++) {
-        lp0_tracker_report_t *report = &s_reports[i];
-        if (!report->confirmed && report->port == record->port && report->unix_seconds == record->unix_seconds &&
-            memcmp(report->message, record->message, TRACKER_MESSAGE_BYTES) == 0) {
-            report->confirmed = true;
-            return;
-        }
+    if (s_log.overwritten != overwritten) {
+        ESP_LOGW(TAG, "the log is full: %lu messages no station had made room for new ones",
+                 (unsigned long)(s_log.overwritten - overwritten));
     }
 }
 
@@ -282,11 +268,20 @@ static uint8_t port_window(void *context, uint8_t frames[LP0_CODEC_WINDOW_MAX][L
     memcpy(keys.network_key, s_settings.network_key, sizeof(keys.network_key));
     memcpy(keys.application_key, s_settings.application_key, sizeof(keys.application_key));
     uint8_t slots = 0;
-    size_t first = 0;
-    while (slots < LP0_CODEC_WINDOW_MAX && first < s_queue.count) {
-        const size_t records = MIN(s_queue.count - first, (size_t)TRACKER_FRAME_RECORDS);
+    uint32_t after = 0;
+    while (slots < LP0_CODEC_WINDOW_MAX) {
+        /* The oldest messages no station has confirmed, in the order they were made. */
+        tracker_record_t unconfirmed[TRACKER_FRAME_RECORDS];
+        size_t records = 0;
+        tlog_entry_t entry;
+        while (records < TRACKER_FRAME_RECORDS && tlog_next_unconfirmed(&s_log, after, &entry) == 0) {
+            unconfirmed[records] = entry.record;
+            s_window_ids[slots][records] = entry.id;
+            after = entry.id;
+            records++;
+        }
         uint8_t payload[TRACKER_PAYLOAD_MAX];
-        const size_t payload_bytes = tracker_records_payload(&s_queue, first, records, payload, sizeof(payload));
+        const size_t payload_bytes = tracker_records_payload(unconfirmed, records, payload, sizeof(payload));
         uint16_t counter;
         if (payload_bytes == 0 || !port_next_counter(NULL, &counter)) {
             break;
@@ -299,29 +294,28 @@ static uint8_t port_window(void *context, uint8_t frames[LP0_CODEC_WINDOW_MAX][L
         lengths[slots] = (uint8_t)length;
         s_window_records[slots] = (uint8_t)records;
         slots++;
-        first += records;
     }
     return slots;
 }
 
-/* A message leaves the queue only when the station has confirmed the frame that carried it. */
+/* A message is marked in flash as confirmed only when the station has confirmed the frame that carried it. */
 static void port_settled(void *context, uint8_t slots, uint8_t saved)
 {
-    size_t first = 0;
     for (uint8_t slot = 0; slot < slots; slot++) {
-        first += s_window_records[slot];
-    }
-    for (uint8_t slot = slots; slot-- > 0;) {
-        first -= s_window_records[slot];
-        if (saved & (1u << slot)) {
-            for (size_t i = 0; i < s_window_records[slot]; i++) {
-                mark_confirmed(&s_queue.records[first + i]);
+        if ((saved & (1u << slot)) == 0) {
+            continue;
+        }
+        for (size_t i = 0; i < s_window_records[slot]; i++) {
+            /* A flag that the flash did not keep leaves the message unconfirmed: it is offloaded again. */
+            if (tlog_confirm(&s_log, s_window_ids[slot][i]) == 0) {
+                s_messages_confirmed++;
+            } else {
+                ESP_LOGE(TAG, "message %lu could not be marked as confirmed", (unsigned long)s_window_ids[slot][i]);
             }
-            tracker_queue_remove(&s_queue, first, s_window_records[slot]);
-            s_messages_confirmed += s_window_records[slot];
         }
     }
-    ESP_LOGI(TAG, "a window of %u frames is settled, saved %02x; %u messages wait", slots, saved, (unsigned)s_queue.count);
+    ESP_LOGI(TAG, "a window of %u frames is settled, saved %02x; %lu messages wait", slots, saved,
+             (unsigned long)s_log.unconfirmed);
 }
 
 static const lp0_tracker_port_t PORT = {
@@ -395,6 +389,15 @@ esp_err_t lp0_tracker_init(uint16_t (*battery_mv)(void))
         ESP_LOGI(TAG, "this device made itself a device address and session keys");
     }
 
+    /* The log in flash. Without it there is no tracker mode: lp0_tracker_begin() says why. */
+    flog_flash_t flash;
+    s_has_log = frame_log_tracker_flash(&flash);
+    if (s_has_log) {
+        ESP_RETURN_ON_FALSE(tlog_open(&s_log, &flash) == 0, ESP_FAIL, TAG, "the tracker's log");
+        ESP_LOGI(TAG, "the log holds %lu messages, %lu of them wait for a station", (unsigned long)s_log.records,
+                 (unsigned long)s_log.unconfirmed);
+    }
+
     /* The chip's own temperature, for the status message. The tracker works without it. */
     const temperature_sensor_config_t sensor = TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10, 80);
     if (temperature_sensor_install(&sensor, &s_temperature) != ESP_OK || temperature_sensor_enable(s_temperature) != ESP_OK) {
@@ -411,7 +414,7 @@ bool lp0_tracker_provisioned(void)
 {
     lp0_station_settings_t cluster;
     lp0_station_get_settings(&cluster);
-    return has_keys() && cluster.has_key && cluster.count > 0;
+    return has_keys() && cluster.has_key && cluster.count > 0 && s_has_log;
 }
 
 bool lp0_tracker_wanted(void)
@@ -457,6 +460,8 @@ static void keep_wanted(bool wanted)
 
 esp_err_t lp0_tracker_begin(void)
 {
+    ESP_RETURN_ON_FALSE(s_has_log, ESP_ERR_INVALID_STATE, TAG,
+                        "stored frames lie where the tracker's log goes: take them off, clear them and restart");
     ESP_RETURN_ON_FALSE(lp0_tracker_provisioned(), ESP_ERR_INVALID_STATE, TAG,
                         "set the cluster key first");
     lp0_station_end();
@@ -543,8 +548,13 @@ void lp0_tracker_get_counts(lp0_tracker_counts_t *counts)
 {
     xSemaphoreTake(s_lock, portMAX_DELAY);
     *counts = (lp0_tracker_counts_t){
-        .queued = (uint32_t)s_queue.count,
-        .refused = s_queue.refused,
+        .queued = s_log.unconfirmed,
+        .stored = s_log.records,
+        .positions = s_log.positions,
+        .queued_positions = s_log.unconfirmed_positions,
+        .newest_seconds = s_log.newest_seconds,
+        .capacity = s_has_log ? tlog_capacity(&s_log) : 0,
+        .overwritten = s_log.overwritten,
         .discovers = s_tracker.counters.discovers,
         .unanswered = s_tracker.counters.unanswered,
         .visits_complete = s_tracker.counters.visits_complete,
@@ -556,7 +566,7 @@ void lp0_tracker_get_counts(lp0_tracker_counts_t *counts)
         .last_visit_age_seconds = (now_ms() - s_last_visit_ms) / 1000,
     };
     const int64_t wait_ms = s_next_visit_ms - now_ms();
-    if (s_active && s_tracker.phase == LP0_TRACKER_IDLE && s_queue.count > 0 && wait_ms > 0) {
+    if (s_active && s_tracker.phase == LP0_TRACKER_IDLE && s_log.unconfirmed > 0 && wait_ms > 0) {
         counts->next_visit_seconds = (uint32_t)((wait_ms + 999) / 1000);
     }
     xSemaphoreGive(s_lock);
@@ -564,10 +574,17 @@ void lp0_tracker_get_counts(lp0_tracker_counts_t *counts)
 
 size_t lp0_tracker_reports(lp0_tracker_report_t *reports, size_t capacity)
 {
+    static tlog_entry_t entries[LP0_TRACKER_LOG];
     xSemaphoreTake(s_lock, portMAX_DELAY);
-    const size_t count = MIN(s_report_count, capacity);
+    const size_t count = s_has_log ? tlog_newest(&s_log, entries, MIN(capacity, (size_t)LP0_TRACKER_LOG)) : 0;
     for (size_t i = 0; i < count; i++) {
-        reports[i] = s_reports[s_report_count - 1 - i];
+        reports[i] = (lp0_tracker_report_t){
+            .id = entries[i].id,
+            .port = entries[i].record.port,
+            .unix_seconds = entries[i].record.unix_seconds,
+            .confirmed = entries[i].confirmed,
+        };
+        memcpy(reports[i].message, entries[i].record.message, TRACKER_MESSAGE_BYTES);
     }
     xSemaphoreGive(s_lock);
     return count;
@@ -578,12 +595,13 @@ esp_err_t lp0_tracker_clear(void)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     /* In a visit the frames on their way are made of these messages. */
     const bool busy = s_active && s_tracker.phase != LP0_TRACKER_IDLE;
-    if (!busy) {
-        s_queue.count = 0;
-        s_report_count = 0;
+    esp_err_t err = busy ? ESP_ERR_INVALID_STATE : ESP_OK;
+    if (!busy && s_has_log && tlog_clear(&s_log) != 0) {
+        ESP_LOGE(TAG, "the log could not be erased");
+        err = ESP_FAIL;
     }
     xSemaphoreGive(s_lock);
-    return busy ? ESP_ERR_INVALID_STATE : ESP_OK;
+    return err;
 }
 
 esp_err_t lp0_tracker_send_now(void)
@@ -593,7 +611,8 @@ esp_err_t lp0_tracker_send_now(void)
     if (active) {
         /* The status goes at once. The position follows with a new fix, and with it another visit. */
         const int64_t now = now_ms();
-        queue_status();
+        s_next_status_ms = now;
+        s_first_status_due = true;
         s_visit_after_fix = true;
         ask_for_fix(now);
         s_next_visit_ms = now;
@@ -613,16 +632,16 @@ static void note_changes(lp0_tracker_phase_t before, const lp0_tracker_counters_
         ESP_LOGI(TAG, "no station answered");
     }
     if (now->visits_complete != counters->visits_complete || now->visits_partial != counters->visits_partial) {
-        ESP_LOGI(TAG, "a visit ended %s: %lu frames confirmed so far, %u messages wait",
+        ESP_LOGI(TAG, "a visit ended %s: %lu frames confirmed so far, %lu messages wait",
                  now->visits_complete != counters->visits_complete ? "complete" : "partial",
-                 (unsigned long)now->frames_confirmed, (unsigned)s_queue.count);
+                 (unsigned long)now->frames_confirmed, (unsigned long)s_log.unconfirmed);
         s_last_visit = now->visits_complete != counters->visits_complete ? "complete" : "partial";
         s_last_visit_ms = now_ms();
     }
     if (now->visits_lost != counters->visits_lost) {
         s_last_visit = "lost";
         s_last_visit_ms = now_ms();
-        ESP_LOGW(TAG, "a visit was lost; %u messages wait", (unsigned)s_queue.count);
+        ESP_LOGW(TAG, "a visit was lost; %lu messages wait", (unsigned long)s_log.unconfirmed);
     }
 }
 
@@ -654,8 +673,11 @@ void lp0_tracker_tick(void)
     xSemaphoreTake(s_lock, portMAX_DELAY);
     if (s_active) {
         const int64_t now = now_ms();
+        /* A message is written to flash between visits only: a write, and now and then the
+           erasing of a sector, must not hold up the turns of a visit. One that is due waits. */
+        const bool idle = s_tracker.phase == LP0_TRACKER_IDLE;
         /* The one at the start is made whatever the interval, also when that is "never". */
-        if ((s_first_status_due || s_settings.status_seconds != 0) && now >= s_next_status_ms) {
+        if (idle && (s_first_status_due || s_settings.status_seconds != 0) && now >= s_next_status_ms) {
             s_first_status_due = false;
             s_next_status_ms = now + (int64_t)s_settings.status_seconds * 1000;
             queue_status();
@@ -664,10 +686,12 @@ void lp0_tracker_tick(void)
             s_next_position_ms = now + (int64_t)s_settings.position_seconds * 1000;
             ask_for_fix(now);
         }
-        follow_fix(now);
+        if (idle) {
+            follow_fix(now);
+        }
         const lp0_tracker_phase_t before = s_tracker.phase;
         const lp0_tracker_counters_t counters = s_tracker.counters;
-        if (s_tracker.phase == LP0_TRACKER_IDLE && s_queue.count > 0 && now >= s_next_visit_ms) {
+        if (s_tracker.phase == LP0_TRACKER_IDLE && s_log.unconfirmed > 0 && now >= s_next_visit_ms) {
             s_next_visit_ms = now + (int64_t)s_settings.visit_seconds * 1000;
             if (!lp0_tracker_visit(&s_tracker, now)) {
                 ESP_LOGE(TAG, "a DISCOVER could not be made");
