@@ -8,13 +8,7 @@ The sequence proves the radio link and the Protect round trip with the least cod
 
 Both units run release `4e55c13`, the firmware the station app offers (2026-12-11, evening). Unit A is an LP0 tracker with an address and keys of its own; unit B is an LP0 station. Over the evening unit A offloaded its reports to unit B, 38 frames in all, each stored on the station and confirmed to the tracker, both at 22 dBm on one desk. That is this firmware's tracker against this firmware's station; a real tracker has not been tried. Unit B's export is read by Protect and Protect Go from their commits `51c6f98` and `1f11871` on; neither is deployed or released yet. Each row of what was seen is in the results table of `docs/hardware/thinknode-m5.md`.
 
-**Running overnight, 2026-12-11 to 12.** Unit A stays on as a tracker with unit B switched off, to see whether a night's reports all arrive in the morning. For this test unit A reports a status every 30 minutes and a position every 10, where the defaults are 5 minutes and 1: its log holds 120 reports in memory and refuses more, and twelve hours at these intervals give at most 96. In the morning, switch unit B on next to unit A and check:
-
-- On unit A (Manage page, Tracker card): the reports waiting go to 0, "Reports confirmed" matches the night's count, nothing is counted as refused, and the visit ended complete.
-- On unit B (Stored frames): frames of up to 11 reports each, in windows of 5 frames. A frame of 11 reports is 244 bytes and travels as two fragments. This is the first offload of more than one window on a device.
-- Then set unit A back to its usual intervals, or leave them.
-
-A restart of unit A during the night empties its log: the reports are kept in memory only (D93).
+**The night of 2026-12-11 to 12.** Unit A stayed on as a tracker with unit B switched off, reporting a status every 30 minutes and a position at every fix, asked for every 10 minutes. In the morning unit B was switched on next to it, and unit A offloaded the night in one visit at 07:00 UTC: 30 reports in three frames, of 11, 11 and 8 reports. Decrypted with unit A's keys they are 19 status reports, one at every half hour from 22:40 to 06:40 UTC without a gap and two from before, and 11 positions, from the fixes the receiver got indoors. Nothing is missing on the station's side. What unit A itself counted was not written down before it was flashed again. Three frames fit one window of five, so an offload of more than one window is still to be seen.
 
 Next, in this order:
 

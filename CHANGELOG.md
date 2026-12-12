@@ -58,9 +58,12 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - Sound for stored frames (D107): with it on, the buzzer gives a short sound for every frame the LP0 station stores. Off by default. Not run on a device.
 - An offload screen on the device (D110): one large number, the messages a tracker still has to offload or the frames a station holds for a host, and below it the last visit. Tried on unit A as a tracker; the station's side is not confirmed on a device.
 - An identity screen on the device (D111): a tracker's device address, or in every other mode the station EUI, twice as large as other text. It shows for eight seconds at start, after the logo, and is one of the screens of button B. Tried on unit A as a tracker; the station's side is not confirmed on a device.
+- A night's reports offloaded in one visit (2026-12-12): 30 reports from unit A to unit B, none missing, recorded in `docs/hardware/thinknode-m5.md`.
 
 ### Changed
 
+- The Manage page lists a tracker's whole log, up to 120 reports, in place of the last 20 (D113). It reads the log again only when the tracker made a report or a station confirmed some.
+- The tracker settings card of the Manage page has two parts, credentials and intervals. Each session key has its own eye and copy button, as the cluster key has; the button "Show keys" is gone.
 - A short press on button B goes to the next screen: the status, the new offload screen in LP0 station and LP0 tracker mode, the GNSS screen and the new identity screen (D110 to D112). It did nothing since D94.
 - The GNSS screen is one of the screens of button B and no longer a page of the menu (D112).
 - A device makes itself a device address and session keys at its first start, so the LP0 tracker mode needs only the cluster key (D104).
@@ -74,6 +77,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 
 ### Fixed
 
+- On the Manage page the device address, the tracker EUI and the application session key were drawn lower than other fields.
 - The Manage page did not open over Bluetooth when a station held many stored frames: a long reply was cut, because commands were carried out in the Bluetooth stack's own task. They now run in a task of their own (D109).
 - The tracker's status report gives firmware 8.0, the OpenCollar firmware it follows (D108). With the M5 firmware's own 0.1, Protect read its reports with the layout of a firmware before 4.0.
 - A device that restarted straight into tracker mode made its first status report before its clock and battery were read: the report had time 1 and no voltage. The first report now waits 15 seconds.

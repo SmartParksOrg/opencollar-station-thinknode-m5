@@ -162,6 +162,16 @@
 
     input.key { flex: 1; width: auto; min-width: 12rem; font-family: ui-monospace, monospace; letter-spacing: 0.02em; }
     .field { display: flex; flex-direction: column; gap: 0.25rem; }
+    /* A key field that stands alone under its label keeps its height and takes the width. */
+    .field > input.key { flex: none; width: 100%; }
+    :not(.fields) > .field + .field, .fields + .field { margin-top: 0.9rem; }
+    /* A card with two kinds of settings names each, and draws a line between them. */
+    .card h3 { margin: 0 0 0.8rem; font-size: 0.95rem; font-weight: 600; }
+    .card .hint + h3 { margin-top: 1.1rem; }
+    .card h3.divided { margin-top: 1.4rem; padding-top: 1.2rem; border-top: 1px solid var(--border); }
+    /* A long list keeps its card short: it scrolls inside. */
+    .heard.long { max-height: 26rem; overflow-y: auto; padding-right: 0.5rem; }
+    #tracker-reports-card .row { margin-top: 0.9rem; }
     .field label { font-size: 0.8rem; color: var(--muted-foreground); }
 
     /* A choice of one out of a few, as one control. */
@@ -230,8 +240,8 @@
     .tick { stroke-dasharray: 30; animation: draw-tick 0.3s ease-out; }
     @keyframes draw-tick { from { stroke-dashoffset: 30; } }
     /* The eye's slash draws and undraws. */
-    #key-slash { stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 0.2s ease-out; }
-    #key-show[aria-pressed="true"] #key-slash { stroke-dashoffset: 1; }
+    .eye .slash { stroke-dasharray: 1; stroke-dashoffset: 0; transition: stroke-dashoffset 0.2s ease-out; }
+    .eye[aria-pressed="true"] .slash { stroke-dashoffset: 1; }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
       @view-transition { navigation: none; }
@@ -388,13 +398,13 @@
 
       <section class="card" id="tracker-reports-card" hidden>
         <header><h2>Reports</h2></header>
-        <ul class="heard reports" id="tracker-reports"></ul>
+        <ul class="heard reports long" id="tracker-reports"></ul>
         <p class="hint" id="tracker-reports-note"></p>
         <div class="row">
           <button id="tracker-log-download" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download log</button>
           <button id="tracker-log-erase" class="danger"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Erase log</button>
         </div>
-        <p class="hint" id="tracker-log-note" aria-live="polite">The list shows the last 20 reports. The log holds up to 120, until the tracker restarts.</p>
+        <p class="hint" id="tracker-log-note" aria-live="polite">The list shows the whole log, the newest report first. It holds up to 120 reports, until the tracker restarts.</p>
       </section>
 
       <section class="card" id="heard-card" hidden>
@@ -438,10 +448,10 @@
           <label for="key">Cluster master key</label>
           <div class="row">
             <input class="key" id="key" type="password" autocomplete="off" spellcheck="false" placeholder="32 hex digits" maxlength="32">
-            <button class="quiet square" id="key-show" type="button" aria-label="Show the key" aria-pressed="false" title="Show or hide">
+            <button class="quiet square eye" id="key-show" type="button" aria-label="Show the key" aria-pressed="false" title="Show or hide">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
-                <path id="key-slash" pathLength="1" d="M4 4l16 16"/>
+                <path class="slash" pathLength="1" d="M4 4l16 16"/>
               </svg>
             </button>
             <button class="quiet square" id="key-copy" type="button" aria-label="Copy the key" title="Copy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
@@ -547,6 +557,7 @@
       <section class="card" id="tracker" hidden>
         <header><h2>Tracker settings</h2></header>
         <p class="hint">What this M5 is as an LP0 tracker. It made itself a device address and session keys; register them in Protect, or enter your own. The cluster key, reply slots and radio settings are those of the LP0 card above.</p>
+        <h3>Credentials</h3>
         <div class="fields">
           <div class="field">
             <label for="tracker-devaddr">Device address</label>
@@ -561,13 +572,29 @@
           <label for="tracker-nwkskey">Network session key</label>
           <div class="row">
             <input class="key" id="tracker-nwkskey" type="password" autocomplete="off" spellcheck="false" placeholder="32 hex digits" maxlength="32">
-            <button class="quiet" id="tracker-keys-show" type="button" aria-pressed="false">Show keys</button>
+            <button class="quiet square eye" data-shows="tracker-nwkskey" type="button" aria-label="Show the key" aria-pressed="false" title="Show or hide">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+                <path class="slash" pathLength="1" d="M4 4l16 16"/>
+              </svg>
+            </button>
+            <button class="quiet square" data-copies="tracker-nwkskey" type="button" aria-label="Copy the key" title="Copy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
           </div>
         </div>
         <div class="field">
           <label for="tracker-appskey">Application session key</label>
-          <input class="key" id="tracker-appskey" type="password" autocomplete="off" spellcheck="false" placeholder="32 hex digits" maxlength="32">
+          <div class="row">
+            <input class="key" id="tracker-appskey" type="password" autocomplete="off" spellcheck="false" placeholder="32 hex digits" maxlength="32">
+            <button class="quiet square eye" data-shows="tracker-appskey" type="button" aria-label="Show the key" aria-pressed="false" title="Show or hide">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+                <path class="slash" pathLength="1" d="M4 4l16 16"/>
+              </svg>
+            </button>
+            <button class="quiet square" data-copies="tracker-appskey" type="button" aria-label="Copy the key" title="Copy"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg></button>
+          </div>
         </div>
+        <h3 class="divided">Intervals</h3>
         <div class="fields">
           <div class="field">
             <label for="tracker-status">Status message every</label>
@@ -926,6 +953,8 @@
     // A device in tracker mode is shown as a tracker: what it is doing, where it is and what it
     // reported. What only a station has makes room.
     let mapShown = "";
+    const LOG_REPORTS = 120;  // all a tracker remembers
+    let logShown = { state: "", reports: [] };
     const showTrackerView = async (status, tracker) => {
       const isTracker = status.mode === "lp0_tracker" && tracker !== null;
       for (const id of ["tracker-now", "tracker-place", "tracker-reports-card"]) $(id).hidden = !isTracker;
@@ -964,7 +993,10 @@
         ? "The map comes from openstreetmap.org, which gets the position to draw it."
         : "No position yet. A position report is made once the GNSS receiver has a fix.";
 
-      const reports = (await station.trackerReports()) ?? [];
+      // The whole log, read again only when the tracker made a report or a station confirmed some.
+      const logState = [tracker.queued, tracker.refused, tracker.messages_confirmed, tracker.frames_confirmed].join("/");
+      if (logState !== logShown.state) logShown = { state: logState, reports: (await station.trackerReports(LOG_REPORTS)) ?? [] };
+      const reports = logShown.reports;
       $("tracker-reports-note").hidden = reports.length > 0;
       $("tracker-reports-note").textContent = "No reports yet since the tracker started.";
       const now = Math.floor(Date.now() / 1000);
@@ -1029,7 +1061,7 @@
     }));
     // The tracker's log: every report it remembers, as a file; and its erasure.
     $("tracker-log-download").addEventListener("click", guard(async () => {
-      const reports = (await station.trackerReports(120)) ?? [];
+      const reports = (await station.trackerReports(LOG_REPORTS)) ?? [];
       if (reports.length === 0) throw new Error("The log is empty.");
       const info = await station.ok("info");
       const name = `tracker-${info.eui}_${Math.floor(Date.now() / 1000)}.csv`;
@@ -1044,16 +1076,28 @@
     $("tracker-log-erase").addEventListener("click", guard(async () => {
       if (!confirm("Erase the tracker's log? Reports that still wait for a station are lost.")) return;
       await station.ok("tracker clear");
+      logShown = { state: "", reports: [] };
       $("tracker-log-note").textContent = "The log is erased.";
       await refresh({ settings: false });
     }));
 
-    $("tracker-keys-show").addEventListener("click", () => {
-      const visible = $("tracker-nwkskey").type === "password";
-      $("tracker-nwkskey").type = $("tracker-appskey").type = visible ? "text" : "password";
-      $("tracker-keys-show").setAttribute("aria-pressed", String(visible));
-      $("tracker-keys-show").textContent = visible ? "Hide keys" : "Show keys";
-    });
+    // Each session key has its own eye and its own copy button, as the cluster key has.
+    for (const eye of document.querySelectorAll("[data-shows]")) {
+      eye.addEventListener("click", () => {
+        const field = $(eye.dataset.shows);
+        const visible = field.type === "password";
+        field.type = visible ? "text" : "password";
+        eye.setAttribute("aria-pressed", String(visible));
+        eye.setAttribute("aria-label", visible ? "Hide the key" : "Show the key");
+      });
+    }
+    for (const copy of document.querySelectorAll("[data-copies]")) {
+      copy.addEventListener("click", guard(async () => {
+        if (!$(copy.dataset.copies).value) throw new Error("There is no key to copy.");
+        await navigator.clipboard.writeText($(copy.dataset.copies).value);
+        tick(copy);
+      }));
+    }
     $("save-tracker").addEventListener("click", guard(async () => {
       await station.ok(trackerCommand({
         devaddr: $("tracker-devaddr").value, eui: $("tracker-eui").value,
@@ -1088,6 +1132,7 @@
       transport.onClosed = () => {
         clearInterval(follow);
         transport = station = pending = null;
+        logShown = { state: "", reports: [] };
         showKey(false);
         $("key").value = "";
         $("connected").hidden = true;
