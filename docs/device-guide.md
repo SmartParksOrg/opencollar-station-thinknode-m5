@@ -10,7 +10,7 @@ The pictures are drawn by the firmware's own screen code, with made-up values. `
 | --- | --- |
 | Knob on top | Switches the device on and off, and sets how bright the front light is. The light is on for 30 seconds after the start |
 | Button ">" | A short press lights the screen for half a minute. Held for a second and a half: Bluetooth on, or off |
-| Button "O" | A short press goes to the next screen: the status, the offload screen in LP0 station and LP0 tracker mode, the GNSS screen and the identity screen. Held for a second and a half: the menu |
+| Button "O" | A short press goes to the next screen: the status, the offload and the log screen in LP0 station and LP0 tracker mode, the GNSS screen and the identity screen. Held for a second and a half: the menu. While the Bluetooth code shows, a press puts it away |
 | GPS switch on the side | Off lets the GNSS receiver sleep; on wakes it |
 
 In the menu ">" goes to the next line and "O" chooses it. A menu nobody touches closes after half a minute.
