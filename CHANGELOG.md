@@ -84,6 +84,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 
 ### Fixed
 
+- The device menu can switch off Bluetooth that is always on: its Bluetooth line shows "always", and choosing it switches Bluetooth and the setting off. Before, the line only opened and closed the ten minutes.
 - The Bluetooth code no longer holds the screen until a host gives it: a press on button B puts it away, and ends what it stands for. Before, button B did nothing while the code showed.
 - The Manage page on a phone: a label of two lines no longer pushes its field below the one beside it, the four mode buttons take two rows so that no name is cut, and the tracker EUI has the whole width.
 - On the Manage page the device address, the tracker EUI and the application session key were drawn lower than other fields.

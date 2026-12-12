@@ -131,7 +131,7 @@ What can be done now. For a tracker: "send now" makes a status report, takes a n
 | Line | Choice |
 | --- | --- |
 | Mode | Opens the list of modes |
-| Bluetooth | On for ten minutes, or off. With Bluetooth always on: easy to find and with its code for ten minutes, or back to waiting |
+| Bluetooth | On for ten minutes, or off. A station whose Bluetooth is always on shows "always"; choosing it switches Bluetooth off, and the setting with it |
 | GNSS | Saving power, or always on |
 | LP0 power | The transmit power: 2, 10, 14 or 22 dBm. Choose what the place allows |
 | Sound | A short sound for every frame an LP0 station stores. Off unless switched on |

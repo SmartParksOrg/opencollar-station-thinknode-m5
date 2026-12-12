@@ -221,6 +221,7 @@ static void fill_menu_context(menu_context_t *context)
                     ? MENU_MODE_LP0
                     : MENU_MODE_LP1,
         .bluetooth = transfer_ble_is_on(),
+        .bluetooth_always = transfer_ble_always(),
         .gnss_always_on = timekeeping_gnss_always_on(),
         .sound = ui_sound(),
     };
@@ -289,7 +290,13 @@ static void carry_out(menu_action_t action)
         break;
 #endif
     case MENU_TOGGLE_BLUETOOTH:
-        toggle_bluetooth();
+        if (transfer_ble_always() && transfer_ble_is_on()) {
+            /* Off is off: the setting that would bring it back goes with it (D118). */
+            err = transfer_ble_set_always(false);
+            transfer_ble_off();
+        } else {
+            toggle_bluetooth();
+        }
         break;
     case MENU_TOGGLE_GNSS:
         err = timekeeping_gnss_set_always_on(!timekeeping_gnss_always_on());
