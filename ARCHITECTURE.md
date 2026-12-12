@@ -1,18 +1,18 @@
 # Architecture
 
-This document says how the station is built and why. Decisions are in `docs/decisions.md`; the plan is in `ROADMAP.md`. Parts that do not exist yet are marked with their milestone.
+This document says how the station is built and why. Decisions are in `docs/decisions.md`; the plan is in `ROADMAP.md`. The state column of the components says what has run on a device.
 
 ## Two modes
 
 | | LP0 offload station (primary) | Passive LP1 monitor (secondary) |
 | --- | --- | --- |
 | Purpose | A tracker in range offloads its flash log to the station | Proximity: which DevAddr is near, with RSSI and SNR |
-| Radio | Receives and, inside the LP0 protocol, transmits (M4) | Receives only. No join, no ACK, no downlink |
+| Radio | Receives and, inside the LP0 protocol, transmits | Receives only. No join, no ACK, no downlink |
 | Channel | LP0 discovery channel 869.150 MHz, SF7, 250 kHz, then the session's channel | One channel and one spreading factor, default 868.100 MHz, SF9, 125 kHz |
-| Keys on the station | The cluster master key (M4) | None |
+| Keys on the station | The cluster master key | None |
 | Output | Station lines with the inner LoRaWAN frame, unchanged | Station lines with the frame as received |
 
-The station transmits only inside the LP0 protocol and never on LP1. Until M4 it does not transmit at all, see "No transmit" below.
+The station transmits only inside the LP0 protocol and never on LP1. The default firmware does not transmit at all, see "Transmit" below.
 
 ## Data flow
 
@@ -37,29 +37,28 @@ The station EUI is derived from the ESP32-S3 base MAC: `FF FE` is inserted in th
 
 | Component | Responsibility | State |
 | --- | --- | --- |
-| `main` | Start order, and the one task that joins radio, capture and serial | M2 |
+| `main` | Start order, and the one task that joins radio, capture and serial | Runs on units A and B |
 | `components/board` | ThinkNode M5 pins, I/O expander, power rails, PCB revision detection | Runs on units A and B |
-| `components/radio` | SX1262 with a receive-only command set, the two profiles, the radio task | Runs on units A and B, receiving and, in the LP0 variant, transmitting |
+| `components/radio` | SX1262: a receive-only command set, and transmit behind the build option; the profiles; the radio task | Runs on units A and B, receiving and, in the LP0 variant, transmitting |
 | `components/display` | E-paper (SSD1681): shows a 200 x 200 picture, with a full refresh that flashes or a fast update that does not (D99) | Runs on unit B: the logo, the status screen and the fast update |
 | `components/ui` | The station's own controls: the logo at start, then the status screen; two buttons, and a menu with actions, a GNSS screen and settings, the mode among them (D94); the front light for 30 seconds after button A; the blue LED for a received frame and for Bluetooth, the red one for a low battery; the buzzer for a stored frame, when sound is on; the battery voltage and USB power. The screen is drawn by plain C that the host tests run. Lowest priority; a display error is logged and does not stop the station | Runs on unit B: status screen, menu, About, the GPS switch and the lights. The sound is not tried on a device |
 | `components/frame_log` | Received frames kept in the `frames` partition until a host has taken them: an append-only log of checksummed records. The log itself is plain C and runs in the host tests on a simulated flash, power cuts included | Runs on unit B: frames of an offload stored, kept across restarts and read by a host |
-| `components/heard` | Who the station heard since it started: the last 16 senders, each with its frame count, the time of its last frame and that frame's signal. Kept in memory only; the frame log is the record that lasts. The list itself is plain C and runs in the host tests |
+| `components/heard` | Who the station heard since it started: the last 16 senders, each with its frame count, the time of its last frame and that frame's signal. Kept in memory only; the frame log is the record that lasts. The list itself is plain C and runs in the host tests | Runs on unit B; its check against a tracker is open |
 | `components/lp0_station` | What a station does in an LP0 visit: OFFER in its slot, ACCEPT with its channel, the switch, LINK_READY, DATA windows with reassembly, storage, receipts, FINISH. Plain C behind a small port; tested on the host against a simulated tracker | Logic tested on the host. On unit B it took the offloads of unit A as a tracker (2026-12-11). Not tried against a real tracker |
 | `components/lp0_tracker` | The LP0 tracker, a mode of the LP0 station variant (D91, D97): what a tracker does in a visit, from DISCOVER to FINISH, and the messages it offloads, a status (port 4) and a GNSS position (port 13) packed as a collar packs its flash log into LoRaWAN uplinks on port 29. Plain C behind a small port; tested on the host through whole visits against the station logic | Logic tested on the host. On unit A it offloaded its reports to unit B (2026-12-11). A log of more than one window is not tried yet |
-| `components/capture` | A frame and its metadata to a station line; the station EUI. The line writer is plain C and also runs in the host tests | M2 |
-| `components/control` | The station's commands: a line in, reply lines out, for any transport. The line format with its checksum is plain C and runs in the host tests | Built; USB serial uses it |
+| `components/capture` | A frame and its metadata to a station line; the station EUI. The line writer is plain C and also runs in the host tests | Runs on units A and B |
+| `components/control` | The station's commands: a line in, reply lines out, for any transport. The line format with its checksum is plain C and runs in the host tests | Runs on unit B, over USB serial and Bluetooth. The update over the cable is not run on a device |
 | `components/timekeeping` | What time it is and where the station has it from: a host, the PCF8563 clock chip, GNSS. Also the station's position. Decoding the chip's registers and the GNSS sentences is plain C and runs in the host tests | Runs on units A and B: the clock chip, GNSS time and position, and the GPS switch |
 | `components/transfer_ble` | The same commands over Bluetooth LE: a serial-like service, started only on request. No pairing: a host gives the code on the screen before the station takes its commands (D87). The code check is plain C and runs in the host tests | Runs on unit B |
-| `components/transfer_serial` | Station lines out over USB serial and text commands in; later the framed command set of `protocol/serial.md` | M2 |
+| `components/transfer_serial` | Station lines out over USB serial and command lines in, handed to `control` | Runs on units A and B |
 
 `third_party/lp0_core` holds the portable LP0 library taken from the collar firmware: the codec, the crypto, the frame timing, the profile, the channel plan and the handover timing. The LP0 station and the LP0 tracker call it; it reaches the radio only through them.
-
 
 Dependencies go one way: `radio` and `board` know nothing of `capture` or the transports, and `capture` knows nothing of the transports. `radio` gets its SPI host and pins from `board`; pin numbers are in `components/board/board_pins.h` only.
 
 ## Task model
 
-There are four tasks: `radio` (highest priority), `frames` (takes the radio's events, runs the LP0 station, makes lines), `serial` (reads commands) and `ui` (lowest: buttons, battery, screen).
+There are five tasks of our own: `radio` (highest priority), `frames` (takes the radio's events, runs the LP0 station or tracker, makes lines), `serial` (reads commands), and at the lowest priority `ui` (buttons, battery, screen) and `gnss` (reads the receiver). Bluetooth, when it is on, runs in the tasks of ESP-IDF's own stack.
 
 - **The radio task has the highest application priority and is the sole owner of the radio's SPI host.** No other task talks to the SX1262. LP0 timing depends on it.
 - **The display has its own SPI host** on its own pins, so a slow e-paper refresh never delays the radio.

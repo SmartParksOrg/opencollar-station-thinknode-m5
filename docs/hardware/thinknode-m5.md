@@ -8,14 +8,14 @@ Unit A stayed on its original firmware until the backup and restore procedure wa
 
 ## The first hour with a unit
 
-Nothing in this firmware has run on a ThinkNode M5. Work through this list in order on unit B, and write what you see in the results table at the end. Stop at the first step that fails; the tables of errors below say what it most likely means.
+This list was worked through on unit B on 2026-12-11. Work through it in order on a new unit, and write what you see in the results table at the end. Stop at the first step that fails; the tables of errors below say what it most likely means.
 
 1. **Back up, before any write.** The four commands under "First actions on unit B". Check in the output: 4 MB flash, and that Secure Boot and flash encryption are off.
 2. **Restore the backup once** and see the original firmware start. Only then go on.
-3. **Flash the receive-only firmware**, with the Flash page of the station app or `idf.py -p PORT flash`. It cannot transmit.
+3. **Flash the receive-only firmware** with `idf.py -p PORT flash`. It cannot transmit. The Flash page of the station app offers the LP0 variant only (D103).
 4. **Read the log** at 921600 baud (`idf.py -p PORT monitor`). A good start prints the lines under "What the M1 firmware checks" and "What the M2 firmware adds".
 5. **Look at the screen:** the Smart Parks logo, upright, and after a few seconds the status screen.
-6. **Press the buttons:** A (">") lights the screen for 30 seconds, B ("O") changes the mode.
+6. **Press the buttons:** A (">") lights the screen for 30 seconds, B ("O"), held for a second and a half, opens the menu.
 7. **Talk to it:** `python3 tools/station.py PORT info`, then `time`, then `status`. The status shows the battery voltage and, outdoors after a while, a GNSS fix.
 8. **Restart it** and ask `status` again: the time must still be there, from the clock chip.
 9. **Hear a tracker:** with a tracker nearby, station lines appear in the log. `radio set lp0` shows the tracker's DISCOVER frames on the discovery channel.
@@ -94,7 +94,7 @@ I (...) radio: listening: lp1_monitor, 868100000 Hz, SF9, 125 kHz
 I (...) main: lp1_monitor: 12 frames, 0 CRC errors, 0 header errors, 0 dropped      once a minute
 ```
 
-Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V, DIO2 as RF switch, and the regulator in LDO mode. No frames at all with a tracker next to the station points at one of these, or at the DIO1 pin.
+Radio settings that every unit must confirm (D24), as unit B did with its first frame: the TCXO on DIO3 at 3.3 V, DIO2 as RF switch, and the regulator in LDO mode. No frames at all with a tracker next to the station points at one of these, or at the DIO1 pin.
 
 ## Results
 
@@ -139,5 +139,5 @@ Radio settings that the first unit must confirm (D24): the TCXO on DIO3 at 3.3 V
 | GNSS accuracy: `accuracy_m` in `status` against the distance to a known point, under an open sky | | | |
 | `heard`: an LP1 tracker in LP1 monitor mode and a tracker's offload in LP0 station mode appear with the right address or EUI, count and signal | | | |
 | Station app, Manage, over USB: status, clock set, mode changed | B | 2026-12-11 | Yes, from Chrome on Windows. The station's clock was set and shown as in step; a mode chosen on the page shows on the station at once |
-| LP0 station variant starts; without a key it only listens | B | 2026-12-11 | Yes: the screen shows `RX+TX`, the mode stays a passive one. It has not transmitted yet |
+| LP0 station variant starts; without a key it only listens | B | 2026-12-11 | Yes: the screen shows `RX+TX`, the mode stays a passive one. Its first transmissions are in the offload row above |
 | Station app, Manage: settings exported from one station and imported on the other; both then answer `lp0 get` alike | | | |

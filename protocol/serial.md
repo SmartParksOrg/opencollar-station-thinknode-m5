@@ -2,16 +2,16 @@
 
 How a host talks to a station: over USB serial, and with the same lines over Bluetooth (see "Over Bluetooth"). The port is UART0 of the ESP32-S3 through the board's USB-UART bridge; the board has no native USB.
 
-## M2: plain lines
+## Plain lines
 
 - 921600 baud, 8 data bits, no parity, 1 stop bit. The chip's ROM boot loader prints its first lines at 115200 baud; a host ignores them.
 - The station prints every received frame as one station line, as defined in `station-line.md`. A station line starts with `{` and ends with `\n`.
 - Log output shares the port. A log line starts with its level letter (`E`, `W`, `I`, `D` or `V`) and a time in brackets, for example `I (1234) radio: listening`. A host keeps the lines that start with `{` and treats the rest as log.
-- There is no flow control and no acknowledgement: a line that is lost is lost. That is acceptable for M2, which studies reception; it is not acceptable for an offload.
+- There is no flow control and no acknowledgement: a line that is lost is lost. That is acceptable for frames heard passively; frames of an offload are stored and read with the commands below.
 
 ## Commands
 
-A host, or a person at a terminal, sends a line of text ended by CR, LF or both. The same lines will travel over BLE later.
+A host, or a person at a terminal, sends a line of text ended by CR, LF or both. The same lines travel over Bluetooth.
 
 ### Framed lines
 

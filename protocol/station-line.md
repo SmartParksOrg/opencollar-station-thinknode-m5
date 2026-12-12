@@ -43,7 +43,7 @@ The example is synthetic: the EUI, the address in the frame and the payload are 
 
 ## Time
 
-M2 has no clock. With `time_source` `none` the station writes the time from its uptime, so `time` and `tmst` count from 1970-01-01. Protect disbelieves times before 2024-01-01, so such a line is not mistaken for a real time.
+The time comes from GNSS, the clock chip or a host. Until the station has one, with `time_source` `none`, it writes the time from its uptime, so `time` and `tmst` count from 1970-01-01. Protect disbelieves times before 2024-01-01, so such a line is not mistaken for a real time.
 
 ## The `lp0` object
 
@@ -64,7 +64,7 @@ The keys are those the collar firmware's station writes, and Protect's parser re
 
 ## What goes into a file for Protect
 
-In M2 the LP0 profile only observes. It sees DISCOVER and STATUS frames, which are LP0 transport frames and not LoRaWAN frames. They are exported too, with `mode` `lp0`, so timing and preamble can be studied.
+In LP0 listen mode the station only observes. It sees DISCOVER and STATUS frames, which are LP0 transport frames and not LoRaWAN frames. They are exported too, with `mode` `lp0`, so timing and preamble can be studied.
 
 Only complete inner LoRaWAN frames belong in a file uploaded to Protect. Protect's parser refuses a frame shorter than 12 bytes and reports the line as an error.
 

@@ -12,6 +12,8 @@ python3 -m unittest discover -s tests/host -v
 | `test_station_line.py` | Lines in the format of `protocol/station-line.md` are accepted by Protect's own parser, with every field read as meant |
 | `test_firmware_lines.py` | The firmware's own line writer, built for the host from `components/capture/station_line.c` with `station_line_harness.c`, writes lines that Protect's parser accepts and reads as meant |
 | `test_control_line.py` | Builds and runs `components/control/tests/test_control_line.c`: the framed lines of the command protocol and their checksum |
+| `test_ble_code.py` | Builds and runs `components/transfer_ble/tests/test_ble_code.c`: the Bluetooth code, the wrong tries and the closing |
+| `test_heard_list.py` | Builds and runs `components/heard/tests/test_heard_list.c`: the list of heard senders, its counting, order and reply lines |
 | `test_station_tool.py` | `tools/station.py` against a station made of Python that loses and damages lines: frames are confirmed only once they are on disk, and an interrupted pull loses nothing |
 | `test_capture_station_file.py` | The capture tool keeps the right lines, names the file as Protect expects, writes the computer's time only where the station had none, and never changes a frame |
 | `test_frame_log.py` | Builds and runs `components/frame_log/tests/test_frame_log.c`: the frame log on a simulated flash, with a power cut at every byte of a write and a flipped bit |
@@ -25,6 +27,6 @@ python3 -m unittest discover -s tests/host -v
 | `test_logo_bitmap.py` | The embedded logo has the size and format the firmware expects, and the tool that makes it sets the right bits |
 | `test_image_size.py` | The image size gate reads `partitions.csv` and fails at the limit |
 
-`tests/web/` holds the tests of the Manage page of the station app, run with `node --test tests/web/*.test.mjs` (Node 20 or newer, no packages): its protocol logic against the simulated station, with lost and damaged replies.
+`tests/web/` holds the tests of the station app, run with `node --test tests/web/*.test.mjs` (Node 20 or newer, no packages): the Manage page's protocol logic against the simulated station, with lost and damaged replies, its settings and settings file, and the order of the Flash page's steps.
 
 `fixtures/synthetic.jsonl` is written by hand, as the example of the format. Its EUI, addresses and payloads are made up, as are the frames of the harness; no line comes from a device.

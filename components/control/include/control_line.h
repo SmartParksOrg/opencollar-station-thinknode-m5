@@ -3,7 +3,7 @@
  *
  * A framed line is "#<id> <text>*<CRC>": the id pairs a reply with its request, and the
  * CRC, four hex digits of CRC-16/CCITT-FALSE over everything before the '*', lets either
- * side drop a damaged line. The same lines travel over USB serial now and BLE later.
+ * side drop a damaged line. The same lines travel over USB serial and Bluetooth.
  *
  * C library only, so the host tests build this file.
  */

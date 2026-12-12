@@ -2,7 +2,7 @@
 
 The sequence proves the radio link and the Protect round trip with the least code first: frames out over USB into the existing pipeline by M3, before any display, BLE or WiFi work. Milestones and acceptance criteria come from the architecture review of 2026-12-02, adjusted to the decisions in `docs/decisions.md`.
 
-**Current: first unit on the bench.** M1 is met on unit B (2026-12-11): the backup restored the original firmware, and the station firmware starts with the expander, power rails, PCB revision and SX1262 as expected. M2 runs: unit B received its first frame, from a RangerEdge on the LP0 discovery channel. Its criteria still need a tracker and a gateway. Unit A was backed up and flashed with the same firmware on 2026-12-11, to be the tracker in tests with unit B.
+**Current: two units on the bench.** M1 is met on unit B (2026-12-11): the backup restored the original firmware, and the station firmware starts with the expander, power rails, PCB revision and SX1262 as expected. M2 runs: unit B received its first frame, from a RangerEdge on the LP0 discovery channel. Its criteria still need a tracker and a gateway. Unit A was backed up and flashed with the same firmware on 2026-12-11, to be the tracker in tests with unit B.
 
 ## Where the bench stands
 
@@ -32,7 +32,6 @@ Found on the bench and not fixed yet:
 | The flash runs in DIO mode at 80 MHz, though the chip has quad flash; the processor runs at 160 MHz. Neither is a fault | `sdkconfig.defaults` |
 | The 8 MB of PSRAM is not used | `sdkconfig.defaults` |
 | `tools/station.py` needs a serial port of Linux or macOS; on Windows the station is reached with the Manage page | `tools/` |
-| Two documents still describe the state before a unit was at hand: the out-of-scope list in `CLAUDE.md`, which names things that are built, and the "now" column in `SECURITY.md` | The files named |
 | A tracker's log is kept in memory, 120 reports: a restart loses it, and a night at the default intervals overflows it. A collar keeps its log in flash | `components/lp0_tracker` |
 | As a tracker the unit sends a DISCOVER every visit interval, 60 seconds by default, at 22 dBm on 869.15 MHz. That is the collar firmware's default; in Europe that sub-band allows 25 mW and 0.1 % of the time. Power and interval are settings, and whoever runs a unit sets them for the place (D58) | Settings |
 | The sound, the menu's settings, the GNSS screen and the large Bluetooth code have not been confirmed on a unit | `components/ui` |
@@ -50,7 +49,7 @@ Found on the bench and not fixed yet:
 | M7 Release hardening | M6 | Signed OTA with rollback; flash encryption and Secure Boot on production units; CI with size budget, host tests and protocol vectors; docs; GitHub release | Reproducible build from a tag; rollback after a deliberately bad image; security review items closed; field trial with real collars |
 | Later | First release | LP1 capture channel and session history in Protect; WiFi direct upload; CAD scanning experiment; SX1302 hardware variant; other regions | Decided per item |
 
-M4 waits for the released LP0 protocol version (decision D5), not for a licence. Passive reception needs none of it.
+M4 waits for the released LP0 protocol version (decision D5), not for a licence. The LP0 station and tracker that are built follow development version 6 (D35) and are synced when the release lands. Passive reception needs none of it.
 
 Preparation that needs no device:
 
@@ -67,14 +66,14 @@ Preparation that needs no device:
 | The station's position with every frame | Done (D66) |
 | M5, on-device controls: status screen, two buttons, battery and USB power | Done (D48, D49), since then with a menu (D94). Runs on unit B |
 | Power saving: the radio sleeps between listens while waiting for a tracker; GNSS sleeps after a fix | Done (D65). On unit B the station answers a tracker's DISCOVER with the radio asleep between listens, and GNSS sleeps after a fix; the current is not measured, and the processor still stays awake |
-| The station app's Manage page, over USB and Bluetooth: status, time, mode, LP0 settings, stored frames as a file | Done (D64). Tried against a simulated station only |
+| The station app's Manage page, over USB and Bluetooth: status, time, mode, LP0 settings, stored frames as a file | Done (D64). Tried on unit B over USB and Bluetooth, from Chrome on Windows |
 | M6: the command protocol over Bluetooth LE, off until asked, with a code on the screen | Done (D53, D54, D87). Tried on unit B with the Manage page from Chrome on Windows |
 | M7: firmware update over the cable with a checksum and rollback | Done (D51). Not run on a device |
 | M7: signed images, Secure Boot, flash encryption | Not done and not planned (D60). A PIN for connecting may come later (D61) |
 | M5: the clock chip and GNSS for time and position | Done (D50). Runs on units A and B. The station's own track is not stored yet |
 | The LP0 core synced to the released protocol version | Open, waits for the release |
 
-In M1 to M3 the radio does not transmit.
+The default firmware does not transmit; the LP0 variant does, inside the LP0 protocol only.
 
 ## Station app
 
@@ -83,7 +82,7 @@ Beside the milestones: a web app with two pages, Flash and Manage (`station-app/
 | Step | State |
 | --- | --- |
 | The page and its build, assembled in CI | Done |
-| One install on unit B through the page, after the backup and restore of M1 are proven: the port is found, the board enters its bootloader by itself, the firmware boots | Open |
+| One install on unit B through the page, after the backup and restore of M1 are proven: the port is found, the board enters its bootloader by itself, the firmware boots | Done on unit B (2026-12-11), from Chrome on Windows |
 | An update without erase keeps `nvs`, `cfg` and `frames` | Open, needs M5 to mean something |
 | Published on GitHub Pages | Done, with a development build of `main` and a warning (D19) |
 | Carries a release | Open, with the first release |
