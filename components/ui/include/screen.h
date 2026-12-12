@@ -133,6 +133,9 @@ typedef struct {
     int64_t unix_seconds;
     const char *time_source;  /**< "none", "host", "rtc" or "gnss" */
     bool always_on;           /**< the receiver does not sleep after a fix */
+    bool has_search;          /**< a search has ended in a fix since start: the two fields below count */
+    uint32_t search_seconds;  /**< how long the last such search took */
+    bool search_hot;          /**< it was for a hot fix */
 } screen_gnss_t;
 
 /** Draw the GNSS screen: how the receiver is doing, where the station is and since when. */

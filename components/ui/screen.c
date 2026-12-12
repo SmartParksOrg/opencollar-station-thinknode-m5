@@ -287,6 +287,12 @@ void screen_draw_gnss(const screen_gnss_t *gnss, const uint8_t *font, uint8_t *p
         snprintf(text[7], sizeof(text[7]), "Time  not set");
     }
     snprintf(text[8], sizeof(text[8]), "Power %s", gnss->always_on ? "always on" : "saving");
+    /* How long the last search took, to see whether fixes after a sleep are quick. */
+    if (gnss->has_search) {
+        snprintf(text[9], sizeof(text[9]), "Took  %" PRIu32 " s %s", gnss->search_seconds, gnss->search_hot ? "hot" : "cold");
+    } else {
+        snprintf(text[9], sizeof(text[9]), "Took  -");
+    }
     snprintf(text[10], sizeof(text[10]), "> again       O next");
 
     for (int row = 0; row < SCREEN_ROWS; row++) {

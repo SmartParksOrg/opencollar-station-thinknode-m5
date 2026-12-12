@@ -469,6 +469,63 @@ static void on_ble(const context_t *context, const char *arguments)
     }
 }
 
+/* The GNSS receiver's search for a fix: what it is set to and how it goes (timekeeping.h). */
+static void on_gnss(const context_t *context, const char *arguments)
+{
+    timekeeping_gnss_search_t search;
+    timekeeping_gnss_search(&search);
+    if (strcmp(arguments, "get") == 0) {
+        respond(context,
+                "ok always_on=%d cold_s=%u hot_s=%u hot_retries=%u searching=%d kind=%s hot_failures=%u cold_failures=%u"
+                " wait_s=%" PRIu32 " battery_low=%d last_s=%ld last_kind=%s",
+                (int)timekeeping_gnss_always_on(), (unsigned)search.settings.cold_seconds,
+                (unsigned)search.settings.hot_seconds, (unsigned)search.settings.hot_retries, (int)search.searching,
+                search.hot ? "hot" : "cold", (unsigned)search.hot_failures, (unsigned)search.cold_failures,
+                search.wait_seconds, (int)search.battery_low, search.has_last ? (long)search.last_seconds : -1L,
+                !search.has_last ? "none" : search.last_hot ? "hot" : "cold");
+    } else if (strncmp(arguments, "set ", 4) == 0) {
+        /* "gnss set name=value ...": the settings named are changed, the others stay. */
+        gnss_policy_settings_t settings = search.settings;
+        bool always_on = timekeeping_gnss_always_on();
+        char copy[96];
+        snprintf(copy, sizeof(copy), "%s", arguments + 4);
+        bool understood = true;
+        for (char *token = strtok(copy, " "); token != NULL && understood; token = strtok(NULL, " ")) {
+            char *equals = strchr(token, '=');
+            char *end = NULL;
+            const unsigned long value = equals == NULL ? 0 : strtoul(equals + 1, &end, 10);
+            if (equals == NULL || end == equals + 1 || *end != '\0' || value > UINT16_MAX) {
+                understood = false;
+                break;
+            }
+            *equals = '\0';
+            if (strcmp(token, "cold_s") == 0) {
+                settings.cold_seconds = (uint16_t)value;
+            } else if (strcmp(token, "hot_s") == 0) {
+                settings.hot_seconds = (uint16_t)value;
+            } else if (strcmp(token, "hot_retries") == 0 && value <= UINT8_MAX) {
+                settings.hot_retries = (uint8_t)value;
+            } else if (strcmp(token, "always_on") == 0 && value <= 1) {
+                always_on = value == 1;
+            } else {
+                understood = false;
+            }
+        }
+        if (!understood) {
+            respond(context, "err usage gnss set [cold_s=] [hot_s=] [hot_retries=] [always_on=0|1]");
+        } else if (!gnss_policy_settings_ok(&settings)) {
+            respond(context, "err refused");
+        } else if (timekeeping_gnss_set_policy(&settings) != ESP_OK ||
+                   (always_on != timekeeping_gnss_always_on() && timekeeping_gnss_set_always_on(always_on) != ESP_OK)) {
+            respond(context, "err flash");
+        } else {
+            respond(context, "ok");
+        }
+    } else {
+        respond(context, "err usage gnss get | gnss set name=value ...");
+    }
+}
+
 /* The buzzer: on or off for stored frames, and one sound to hear it. */
 static void on_sound(const context_t *context, const char *arguments)
 {
@@ -587,6 +644,8 @@ static void handle_line(char *line, control_reply_t reply, void *arg)
         on_ble(&context, text + 4);
     } else if (strncmp(text, "sound ", 6) == 0) {
         on_sound(&context, text + 6);
+    } else if (strncmp(text, "gnss ", 5) == 0) {
+        on_gnss(&context, text + 5);
     } else if (strcmp(text, "heard") == 0) {
         on_heard(&context, "");
     } else if (strncmp(text, "heard ", 6) == 0) {

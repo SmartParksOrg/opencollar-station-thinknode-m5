@@ -88,6 +88,7 @@ int main(int argc, char **argv)
     const screen_gnss_t gnss = {
         .state = "fix", .satellites = 8, .accuracy_m = 4, .has_position = true, .latitude_e7 = 520907000,
         .longitude_e7 = 51214000, .fix_age_seconds = 12, .unix_seconds = 1796208136, .time_source = "gnss",
+        .has_search = true, .search_seconds = 9, .search_hot = true,
     };
     screen_draw_gnss(&gnss, s_font, s_picture);
     failed += save("gnss");

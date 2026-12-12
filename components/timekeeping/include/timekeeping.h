@@ -10,6 +10,8 @@
 
 #include "esp_err.h"
 
+#include "gnss_policy.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -40,8 +42,10 @@ int64_t timekeeping_now(timekeeping_source_t *source);
  * Start the board's time sources: read the clock chip, and listen to the GNSS receiver.
  * From then on a time taken from a host or from GNSS is also written to the clock chip.
  * A source that does not answer is logged and left out; the station works without it.
+ * `battery_mv` and `usb_power` say how the battery is, for the receiver's fix policy
+ * (gnss_policy.h); either may be NULL, and a voltage of 0 means "not known".
  */
-void timekeeping_start(void);
+void timekeeping_start(uint16_t (*battery_mv)(void), bool (*usb_power)(void));
 
 /** Where the station is, by GNSS. Returns false when there has been no fix since start. */
 bool timekeeping_position(int32_t *latitude_e7, int32_t *longitude_e7, int64_t *age_seconds);
@@ -52,8 +56,9 @@ typedef enum {
     TIMEKEEPING_GNSS_SEARCHING, /**< the receiver talks, and has no fix yet */
     TIMEKEEPING_GNSS_FIX,       /**< time and position are fresh */
     TIMEKEEPING_GNSS_ASLEEP,    /**< it had a fix and sleeps to save power; the position ages */
-    TIMEKEEPING_GNSS_LOST,      /**< it had a fix, woke up, and found none in its search time */
+    TIMEKEEPING_GNSS_LOST,      /**< it found no fix in its search time and sleeps until the next search */
     TIMEKEEPING_GNSS_OFF,       /**< the GPS switch on the case is off: the receiver sleeps until it is on again */
+    TIMEKEEPING_GNSS_BATTERY,   /**< the battery is nearly empty: the receiver sleeps until it is charged */
 } timekeeping_gnss_state_t;
 
 typedef struct {
@@ -75,12 +80,32 @@ esp_err_t timekeeping_gnss_set_always_on(bool always_on);
 
 /**
  * Ask for a new fix now: a receiver that sleeps wakes up, looks for a fix, and sleeps again
- * when it has one. The fix shows in timekeeping_position() with a small age. A receiver that
- * is awake already needs no asking.
+ * when it has one or its time is over. The fix shows in timekeeping_position() with a small age.
+ * Returns the seconds the search may still take, and 0 when there will be none now: no
+ * receiver, the GPS switch off, the battery low, or cold fixes that failed and make it wait.
  */
-void timekeeping_gnss_wake(void);
+uint32_t timekeeping_gnss_request_fix(void);
 
-/** "absent", "searching", "fix", "asleep", "lost" or "off". */
+/** How the search for a fix goes, and what it is set to. */
+typedef struct {
+    gnss_policy_settings_t settings;
+    bool searching;         /**< a search is going on */
+    bool hot;               /**< that search, or the next one, is for a hot fix */
+    uint8_t hot_failures;   /**< in a row */
+    uint8_t cold_failures;  /**< in a row */
+    uint32_t wait_seconds;  /**< no new search for this long, after cold fixes that failed; 0 for none */
+    bool battery_low;
+    bool has_last;          /**< a search has ended in a fix since start: the two fields below count */
+    uint32_t last_seconds;  /**< how long that search took */
+    bool last_hot;
+} timekeeping_gnss_search_t;
+
+void timekeeping_gnss_search(timekeeping_gnss_search_t *search);
+
+/** Keep new search times. Refused with ESP_ERR_INVALID_ARG when they cannot be used together. */
+esp_err_t timekeeping_gnss_set_policy(const gnss_policy_settings_t *settings);
+
+/** "absent", "searching", "fix", "asleep", "lost", "off" or "battery". */
 const char *timekeeping_gnss_state_name(timekeeping_gnss_state_t state);
 
 /** "none", "host", "rtc" or "gnss", as written in a station line. */

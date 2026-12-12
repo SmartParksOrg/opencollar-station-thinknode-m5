@@ -59,9 +59,11 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - An offload screen on the device (D110): one large number, the messages a tracker still has to offload or the frames a station holds for a host, and below it the last visit. Tried on unit A as a tracker; the station's side is not confirmed on a device.
 - An identity screen on the device (D111): a tracker's device address, or in every other mode the station EUI, twice as large as other text. It shows for eight seconds at start, after the logo, and is one of the screens of button B. Tried on unit A as a tracker; the station's side is not confirmed on a device.
 - A night's reports offloaded in one visit (2026-12-12): 30 reports from unit A to unit B, none missing, recorded in `docs/hardware/thinknode-m5.md`.
+- Hot and cold GNSS fixes (D114): a search for a fix has a time limit, 200 seconds for a cold fix and 65 for a hot one, with a cold fix after four hot ones that failed or after two hours without a fix. Cold fixes that keep failing are tried less often, up to once an hour. On the battery the receiver sleeps below 3.3 V and searches again from 3.5 V. `gnss get` and `gnss set` read and change the times, the Manage page has a GNSS card for them, and the GNSS screen says how long the last fix took. On unit B a cold search ended at its time limit; a fix, a hot fix and the battery limit are not tried on a device.
 
 ### Changed
 
+- A GNSS receiver that finds no fix after a start no longer searches without end: it sleeps after its search time and tries again later (D114). A tracker waits for a fix as long as the receiver's search may take, in place of three minutes.
 - The Manage page lists a tracker's whole log, up to 120 reports, in place of the last 20 (D113). It reads the log again only when the tracker made a report or a station confirmed some.
 - The tracker settings card of the Manage page has two parts, credentials and intervals. Each session key has its own eye and copy button, as the cluster key has; the button "Show keys" is gone.
 - A short press on button B goes to the next screen: the status, the new offload screen in LP0 station and LP0 tracker mode, the GNSS screen and the new identity screen (D110 to D112). It did nothing since D94.

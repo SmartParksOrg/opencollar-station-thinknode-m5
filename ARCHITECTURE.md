@@ -48,7 +48,7 @@ The station EUI is derived from the ESP32-S3 base MAC: `FF FE` is inserted in th
 | `components/lp0_tracker` | The LP0 tracker, a mode of the LP0 station variant (D91, D97): what a tracker does in a visit, from DISCOVER to FINISH, and the messages it offloads, a status (port 4) and a GNSS position (port 13) packed as a collar packs its flash log into LoRaWAN uplinks on port 29. Plain C behind a small port; tested on the host through whole visits against the station logic | Logic tested on the host. On unit A it offloaded its reports to unit B (2026-12-11). A log of more than one window is not tried yet |
 | `components/capture` | A frame and its metadata to a station line; the station EUI. The line writer is plain C and also runs in the host tests | Runs on units A and B |
 | `components/control` | The station's commands: a line in, reply lines out, for any transport. The line format with its checksum is plain C and runs in the host tests | Runs on unit B, over USB serial and Bluetooth. The update over the cable is not run on a device |
-| `components/timekeeping` | What time it is and where the station has it from: a host, the PCF8563 clock chip, GNSS. Also the station's position. Decoding the chip's registers and the GNSS sentences is plain C and runs in the host tests | Runs on units A and B: the clock chip, GNSS time and position, and the GPS switch |
+| `components/timekeeping` | What time it is and where the station has it from: a host, the PCF8563 clock chip, GNSS. Also the station's position. When the GNSS receiver searches, and for how long, is a policy of its own (D114). That policy and the decoding of the chip's registers and the GNSS sentences are plain C and run in the host tests | Runs on units A and B: the clock chip, GNSS time and position, and the GPS switch. Of the fix policy of D114 only the time limit of a cold search is seen on a device |
 | `components/transfer_ble` | The same commands over Bluetooth LE: a serial-like service, started only on request. No pairing: a host gives the code on the screen before the station takes its commands (D87). The code check is plain C and runs in the host tests | Runs on unit B |
 | `components/transfer_serial` | Station lines out over USB serial and command lines in, handed to `control` | Runs on units A and B |
 
@@ -93,7 +93,7 @@ CI fails when the application image is larger than 90 % of 1536 KB.
 The processor is always awake. Two parts sleep:
 
 - **The radio**, while the LP0 station waits for a tracker: it listens for a short time and sleeps for a longer one, timed to the wake preamble of a DISCOVER (D65). A sleeping radio is woken before any command. In a visit, and in the passive modes, it listens without end.
-- **The GNSS receiver**, after a fix: it sleeps half an hour and then checks again, unless it is set to stay awake (D95).
+- **The GNSS receiver**, after a search: it sleeps half an hour and then searches again, unless it is set to stay awake (D95). A search ends at a fix or at its time limit, short for a hot fix and long for a cold one; cold fixes that keep failing are tried less often, and a battery below 3.3 V stops the searching (D114).
 
 Bluetooth is not started until it is asked for (D54).
 

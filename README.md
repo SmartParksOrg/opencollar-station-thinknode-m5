@@ -175,7 +175,7 @@ After the Smart Parks logo the screen shows for eight seconds which device this 
 
 A menu nobody touches closes after half a minute. The e-paper changes without flashing; only at start, and now and then on the status screen to clean the panel, it flashes black and white for a moment (D99).
 
-By default the GNSS receiver sleeps for half an hour after a fix, to save power, and the status screen then says "asleep": that means it had a fix. Set GNSS to "always on" in the menu to watch it work. The GPS switch on the side of the M5 is followed: with it off the receiver sleeps and the station shows GNSS as switched off.
+By default the GNSS receiver sleeps for half an hour after a fix, to save power, and the status screen then says "asleep": that means it had a fix. A search has a time limit: 200 seconds for a cold fix, the first after a start, and 65 seconds for a hot fix that follows a recent one; the Manage page sets both. A search that finds nothing shows as "no fix", and the receiver sleeps until the next one. On a battery below 3.3 V it does not search at all. Set GNSS to "always on" in the menu to watch it work. The GPS switch on the side of the M5 is followed: with it off the receiver sleeps and the station shows GNSS as switched off.
 
 The knob on top also switches the station off and on.
 
