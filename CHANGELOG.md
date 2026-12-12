@@ -65,6 +65,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 
 ### Changed
 
+- The Manage page shows less text: a card's explanations are shorter and wait behind an "i" in its header. Warnings stay in sight.
 - The front light is on from the start, for 30 seconds after the first screen, so that a device switched on in the dark can be read (D117).
 - The LP0 tracker keeps its log in flash, as a collar does (D115): messages survive a restart, each is marked in place once a station has confirmed it, and an offload takes the unconfirmed ones. The log holds at least 2,550 messages in the last 64 KB of the `frames` partition; a full log gives up its oldest sector. `tracker get` reports `stored=`, `capacity=` and `overwritten=` in place of `refused=`. The station's frame log is 64 KB shorter.
 - A GNSS receiver that finds no fix after a start no longer searches without end: it sleeps after its search time and tries again later (D114). A tracker waits for a fix as long as the receiver's search may take, in place of three minutes.
@@ -83,6 +84,8 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 
 ### Fixed
 
+- The Bluetooth code no longer holds the screen until a host gives it: a press on button B puts it away, and ends what it stands for. Before, button B did nothing while the code showed.
+- The Manage page on a phone: a label of two lines no longer pushes its field below the one beside it, the four mode buttons take two rows so that no name is cut, and the tracker EUI has the whole width.
 - On the Manage page the device address, the tracker EUI and the application session key were drawn lower than other fields.
 - The Manage page did not open over Bluetooth when a station held many stored frames: a long reply was cut, because commands were carried out in the Bluetooth stack's own task. They now run in a task of their own (D109).
 - The tracker's status report gives firmware 8.0, the OpenCollar firmware it follows (D108). With the M5 firmware's own 0.1, Protect read its reports with the layout of a firmware before 4.0.

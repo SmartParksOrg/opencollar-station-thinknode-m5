@@ -690,7 +690,12 @@ static void ui_task(void *arg)
             ESP_LOGI(TAG, "button A held: Bluetooth");
             toggle_bluetooth();
             refresh = true;
-        } else if (press_b == PRESS_SHORT && !atomic_load(&s_code_shown)) {
+        } else if (press_b != PRESS_NONE && atomic_load(&s_code_shown)) {
+            /* The code is put away as it came, with what it stands for: Bluetooth open to a new host. */
+            ESP_LOGI(TAG, "button B: the code away");
+            toggle_bluetooth();
+            refresh = true;
+        } else if (press_b == PRESS_SHORT) {
             /* The next screen: status, offload and log in the modes that have them, GNSS, identity, and round again. */
             static const char *const NAMES[] = {"status", "offload", "log", "GNSS", "identity"};
             const bool has_offload = station_active() || tracker_active();
@@ -701,7 +706,7 @@ static void ui_task(void *arg)
                                           : VIEW_STATUS;
             ESP_LOGI(TAG, "button B: the %s screen", NAMES[view]);
             refresh = true;
-        } else if (press_b == PRESS_LONG && !atomic_load(&s_code_shown)) {
+        } else if (press_b == PRESS_LONG) {
             ESP_LOGI(TAG, "button B held: the menu");
             menu_open(&menu);
             menu_changed = true;

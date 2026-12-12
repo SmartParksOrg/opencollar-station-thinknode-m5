@@ -277,6 +277,7 @@ static void set_pace(bool slow)
         return;
     }
     s_slow = slow;
+    ESP_LOGI(TAG, "Bluetooth %s", slow ? "waits to be found, shown slowly" : "easy to find");
     /* The code is on the screen only in the minutes after a press. */
     if (s_code_needed && !s_unlocked) {
         s_on_code(!slow, s_gate.code);
