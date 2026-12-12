@@ -108,8 +108,8 @@ esp_err_t board_gnss_sleep(bool sleep);
 
 /**
  * Switch the supply of the screen's front light on or off. The knob on top of the case sets
- * its brightness in hardware; the firmware cannot read the knob. The light is off after
- * board_init(). Call from one task only, after board_init().
+ * its brightness in hardware; the firmware cannot read the knob. board_init() leaves the light
+ * off; the interface switches it on at its start (D117). Call from one task only, after board_init().
  */
 esp_err_t board_front_light(bool on);
 

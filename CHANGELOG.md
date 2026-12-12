@@ -64,6 +64,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 
 ### Changed
 
+- The front light is on from the start, for 30 seconds after the first screen, so that a device switched on in the dark can be read (D117).
 - The LP0 tracker keeps its log in flash, as a collar does (D115): messages survive a restart, each is marked in place once a station has confirmed it, and an offload takes the unconfirmed ones. The log holds at least 2,550 messages in the last 64 KB of the `frames` partition; a full log gives up its oldest sector. `tracker get` reports `stored=`, `capacity=` and `overwritten=` in place of `refused=`. The station's frame log is 64 KB shorter.
 - A GNSS receiver that finds no fix after a start no longer searches without end: it sleeps after its search time and tries again later (D114). A tracker waits for a fix as long as the receiver's search may take, in place of three minutes.
 - The Manage page lists a tracker's whole log, up to 120 reports, in place of the last 20 (D113). It reads the log again only when the tracker made a report or a station confirmed some.

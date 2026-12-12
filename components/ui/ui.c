@@ -39,7 +39,7 @@ static const char *TAG = "ui";
 #define DEBOUNCE_POLLS       3       /* a button counts after 60 ms */
 #define LONG_PRESS_POLLS     75      /* held for a second and a half */
 #define BLUETOOTH_MINUTES    10
-#define LIGHT_MS             30000   /* the front light stays on this long after button A */
+#define LIGHT_MS             30000   /* the front light stays on this long after the start and after a press */
 #define GNSS_SWITCHED_OFF    "switch off" /* what the status screen says with the GPS switch off */
 #define BEEP_MS              80      /* the sound for a stored frame */
 #define BEEP_PAUSE_MS        120     /* between two of them */
@@ -617,13 +617,15 @@ static void ui_task(void *arg)
     const uint8_t *font = font_pbm_start + strlen(FONT_PBM_HEADER);
     uint8_t held_a = 0, held_b = 0;
     int64_t last_refresh_ms = 0, last_battery_ms = -BATTERY_EVERY_MS, last_second_ms = 0;
-    int64_t light_off_ms = 0; /* when the front light goes off again; 0 while it is off */
+    int64_t light_off_ms; /* when the front light goes off again; 0 while it is off */
     int64_t frame_until_ms = 0; /* until when the blue LED shows a received frame; 0 for none */
     bool blue = false, red = false, battery_low = false;
     bool buzzing = false;
     int64_t buzzer_change_ms = 0; /* when the buzzer goes silent, or may sound again */
     menu_t menu = {.page = MENU_CLOSED};
     int64_t menu_until_ms = 0; /* when a menu nobody touches closes */
+    /* The light is on from the start, so that in the dark it shows the device came on (D117). */
+    front_light(true);
     for (int i = 0; i < 2 * LED_START_BLINKS; i++) {
         if (board_blue_led(i % 2 == 0) != ESP_OK) {
             ESP_LOGE(TAG, "the blue LED did not switch");
@@ -632,6 +634,7 @@ static void ui_task(void *arg)
     }
     bool display_ok = display_init() == ESP_OK && display_show_logo() == ESP_OK;
     bool first = true;
+    light_off_ms = esp_timer_get_time() / 1000 + LIGHT_MS;
     if (!display_ok) {
         /* A station without a working display still does its work, and its buttons still work. */
         ESP_LOGE(TAG, "no display; the station continues without it");

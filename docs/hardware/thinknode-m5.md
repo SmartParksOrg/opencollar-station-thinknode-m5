@@ -126,6 +126,7 @@ Radio settings that every unit must confirm (D24), as unit B did with its first 
 | Sound from the buzzer (D107) | | | |
 | An offload of a night's reports, with full frames of two fragments | A and B | 2026-12-12 | Unit A collected reports for nine hours with unit B off, and offloaded them in one visit when unit B came on: three frames of 244, 244 and 181 bytes in one window, with 11, 11 and 8 reports. Decrypted with unit A's keys: 19 status reports, one at every half hour without a gap, and 11 positions. Unit A's own counts were not noted |
 | An offload of more than one window | | | Needs more than five frames, so more than 55 reports waiting |
+| Front light on at start (D117): lit from the start, off 30 s after the first screen | | | |
 | The log screen (D116) in tracker and in station mode: its numbers agree with `tracker get` and with the stored frames a host reads | | | |
 | Tracker log in flash (D115): reports survive switching the unit off and on, those a station confirmed stay marked and are not offloaded again, and `tracker clear` empties the log | | | |
 | Current of the station: waiting for a tracker, in a visit, with GNSS asleep | | | |
