@@ -165,13 +165,12 @@ The console is UART0 through the board's USB-UART bridge, at 921600 baud. `proto
 
 `docs/device-guide.md` shows every screen and explains the buttons and lights. In short:
 
-After the Smart Parks logo the screen shows the station's status: mode, state, frames saved and heard, the last sender with its signal, battery, time, EUI and firmware version. It refreshes at most once a minute, and on a button when it is out of date. The clock alone does not count, so the time shown can be a minute old.
+After the Smart Parks logo the screen shows for eight seconds which device this is, a tracker's device address or the station EUI, and then the station's status: mode, state, frames saved and heard, the last sender with its signal, battery, time, EUI and firmware version. It refreshes at most once a minute, and on a button when it is out of date. The clock alone does not count, so the time shown can be a minute old.
 
 - **Button A** (">"): the front light on for 30 seconds, and the status shown again when it is out of date; the knob on top sets the brightness. Held for a second and a half: Bluetooth on for ten minutes, or off. The screen then shows a four-digit code that a host must give.
-- **Button B** ("O"), held for a second and a half: the menu. In the menu ">" goes to the next line and "O" chooses it. A short press outside the menu does nothing, so a mode is not changed by accident.
+- **Button B** ("O"): in LP0 station and LP0 tracker mode a short press goes to the offload screen: one large number, the messages a tracker still has to offload or the frames a station holds, and below it how the last visit went. The next press, and in the other modes the first, shows the GNSS screen: how the receiver is doing, its satellites, the position and how old the fix is. Then comes the identity screen: a tracker's device address or the station EUI, large. One more press goes back to the status. Held for a second and a half: the menu. In the menu ">" goes to the next line and "O" chooses it.
   - **Actions:** what can be done now. For a tracker: "send now".
   - **About:** the Smart Parks logo, the firmware version and www.smartparks.org.
-  - **GNSS:** how the receiver is doing, the satellites it uses, how far the position may be off, the position, how old the fix is, and the time. ">" draws it again.
   - **Settings:** the mode; Bluetooth on or off; GNSS always on or saving power; in the station variant the LP0 transmit power and the sound for stored frames. The mode has a page of its own: LP1 monitor, LP0 listen, and in the station variant LP0 station when it has its key and place, and LP0 tracker once it has the cluster key. The mode in use has a mark; Cancel changes nothing.
 
 A menu nobody touches closes after half a minute. The e-paper changes without flashing; only at start, and now and then on the status screen to clean the panel, it flashes black and white for a moment (D99).

@@ -59,6 +59,17 @@ static lp0_station_radio_t s_radio = {
 };
 static uint16_t s_counter;
 static uint16_t s_counter_end;
+/* The last visit that stored a frame, for the offload screen. Written by the task that reads the radio. */
+static portMUX_TYPE s_last_lock = portMUX_INITIALIZER_UNLOCKED;
+static struct {
+    bool seen;
+    uint32_t session_id;
+    uint32_t frames;
+    uint32_t address;
+    int64_t stored_ms;
+    uint32_t finished_before; /* the station's counters when the visit stored its first frame */
+    uint32_t lost_before;
+} s_last;
 
 static int64_t now_ms(void)
 {
@@ -156,6 +167,24 @@ static bool port_store(void *context, const lp0_station_frame_t *frame)
     /* A STATUS frame has no session: it is another station's own report. */
     heard_note(frame->session_id == 0 ? HEARD_LP0_STATION : HEARD_LP0_TRACKER, frame->source_eui,
                sizeof(frame->source_eui), frame->rssi_dbm, frame->snr_db);
+    if (frame->session_id != 0) {
+        /* A LoRaWAN uplink carries its DevAddr after its first byte, low byte first. */
+        const uint32_t address = frame->length < 5 ? 0
+                                                   : (uint32_t)frame->inner[1] | (uint32_t)frame->inner[2] << 8 |
+                                                         (uint32_t)frame->inner[3] << 16 | (uint32_t)frame->inner[4] << 24;
+        portENTER_CRITICAL(&s_last_lock);
+        if (!s_last.seen || s_last.session_id != frame->session_id) {
+            s_last.seen = true;
+            s_last.session_id = frame->session_id;
+            s_last.frames = 0;
+            s_last.finished_before = s_station.counters.visits_finished;
+            s_last.lost_before = s_station.counters.visits_lost;
+        }
+        s_last.frames++;
+        s_last.address = address;
+        s_last.stored_ms = now_ms();
+        portEXIT_CRITICAL(&s_last_lock);
+    }
     if (s_on_stored != NULL) {
         s_on_stored(line);
     }
@@ -338,6 +367,10 @@ esp_err_t lp0_station_begin(void)
     fill_settings(&settings, &s_radio);
     const int err = lp0_station_start(&s_station, &settings, &PORT, now_ms());
     s_active = err == 0;
+    /* A station that starts anew counts its visits anew. */
+    portENTER_CRITICAL(&s_last_lock);
+    s_last.seen = false;
+    portEXIT_CRITICAL(&s_last_lock);
     xSemaphoreGive(s_lock);
     ESP_RETURN_ON_FALSE(err == 0, ESP_FAIL, TAG, "the station settings are refused (%d)", err);
     ESP_LOGI(TAG, "station mode: hearing trackers on %lu Hz, answering on %lu Hz at %d dBm",
@@ -355,6 +388,22 @@ void lp0_station_end(void)
 bool lp0_station_active(void)
 {
     return s_active;
+}
+
+void lp0_station_get_offload(lp0_station_offload_t *offload)
+{
+    portENTER_CRITICAL(&s_last_lock);
+    *offload = (lp0_station_offload_t){
+        .visits = s_station.counters.visits_opened,
+        .has_last = s_last.seen,
+        .last_frames = s_last.frames,
+        .last_address = s_last.address,
+        .last_age_seconds = (now_ms() - s_last.stored_ms) / 1000,
+        .last_end = s_station.counters.visits_finished != s_last.finished_before ? "complete"
+                    : s_station.counters.visits_lost != s_last.lost_before       ? "lost"
+                                                                                 : "running",
+    };
+    portEXIT_CRITICAL(&s_last_lock);
 }
 
 const char *lp0_station_state(void)

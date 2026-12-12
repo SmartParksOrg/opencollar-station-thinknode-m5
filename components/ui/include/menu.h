@@ -1,6 +1,6 @@
 /*
  * The menu on the e-paper: what is on each page, where the cursor is, and what a button
- * does. Button B held opens it; in it button A goes to the next line and button B chooses.
+ * does. It holds actions, settings and the About screen. Button B held opens it; in it button A goes to the next line and button B chooses.
  *
  * C library only: it draws nothing and changes nothing itself. The host tests walk through it.
  */
@@ -21,7 +21,6 @@ typedef enum {
     MENU_CLOSED,   /**< the status screen */
     MENU_MAIN,
     MENU_ACTIONS,  /**< what can be done now */
-    MENU_GNSS,     /**< the GNSS screen: no list */
     MENU_SETTINGS,
     MENU_MODE,     /**< a setting with a page of its own, under Settings */
     MENU_ABOUT,    /**< whose station this is and which firmware it runs: no list */
@@ -58,7 +57,6 @@ typedef enum {
     MENU_TOGGLE_SOUND,
     MENU_NEXT_POWER,       /**< the next transmit power of MENU_POWERS_DBM */
     MENU_TRACKER_SEND,
-    MENU_REFRESH,          /**< draw the page again: the GNSS screen with new values */
 } menu_action_t;
 
 typedef struct {
@@ -83,10 +81,10 @@ void menu_open(menu_t *menu);
 /** Back to the status screen. */
 void menu_close(menu_t *menu);
 
-/** The page's title, and its lines into `lines`. Returns the number of lines, 0 for the GNSS and About screens. */
+/** The page's title, and its lines into `lines`. Returns the number of lines, 0 for the About screen. */
 int menu_lines(const menu_t *menu, const menu_context_t *context, const char **title, menu_line_t lines[MENU_ITEMS_MAX]);
 
-/** Button A: the next line, and after the last one the first. On the GNSS screen: draw it again. On the About screen: nothing. */
+/** Button A: the next line, and after the last one the first. On the About screen: nothing. */
 menu_action_t menu_next(menu_t *menu, const menu_context_t *context);
 
 /** Button B: choose the line under the cursor. */

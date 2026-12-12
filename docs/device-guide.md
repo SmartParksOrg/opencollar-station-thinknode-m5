@@ -10,7 +10,7 @@ The pictures are drawn by the firmware's own screen code, with made-up values. `
 | --- | --- |
 | Knob on top | Switches the device on and off, and sets how bright the front light is |
 | Button ">" | A short press lights the screen for half a minute. Held for a second and a half: Bluetooth on, or off |
-| Button "O" | Held for a second and a half: the menu. A short press outside the menu does nothing, so nothing changes by accident |
+| Button "O" | A short press goes to the next screen: the status, the offload screen in LP0 station and LP0 tracker mode, the GNSS screen and the identity screen. Held for a second and a half: the menu |
 | GPS switch on the side | Off lets the GNSS receiver sleep; on wakes it |
 
 In the menu ">" goes to the next line and "O" chooses it. A menu nobody touches closes after half a minute.
@@ -32,6 +32,55 @@ In the menu ">" goes to the next line and "O" chooses it. A menu nobody touches 
 
 The screen follows changes about once a minute, and at once when a mode is chosen or the GPS switch is moved.
 
+## The offload screen
+
+A short press on "O" shows the offload screen in place of the status, in LP0 station and LP0 tracker mode. The number that matters is large, so it reads at arm's length.
+
+A tracker shows how many of its messages wait for a station:
+
+![The offload screen of a tracker](screens/offload-tracker.png)
+
+| Line | Meaning |
+| --- | --- |
+| Large number | Messages waiting to be offloaded |
+| Confirmed | Messages a station has stored and confirmed since the device started |
+| Last | How the last visit to a station ended, and how long ago: complete, partial (something is left) or lost |
+| Next | When the tracker looks for a station again; "-" when nothing waits |
+
+A station shows how many frames it holds for a host:
+
+![The offload screen of a station](screens/offload-station.png)
+
+| Line | Meaning |
+| --- | --- |
+| Large number | Frames stored, waiting for a host to take them. Every stored frame was confirmed to its tracker |
+| Last | Frames stored in the last visit, and how long ago |
+| From | The address of that visit's tracker |
+| Ended | Complete, lost, or running while the visit goes on |
+| Visits | Visits since the station started |
+
+The screen follows its numbers within a few seconds. The times on it are those of the moment it was drawn: ">" draws it again.
+
+## The GNSS screen
+
+The next screen with "O", after the offload screen.
+
+![The GNSS screen](screens/gnss.png)
+
+The receiver's state, the satellites it uses, how far the position may be off, the position, how old the fix is, and the time. It shows the receiver as it was at the press: ">" draws it again. By default the receiver sleeps for half an hour after a fix to save power; "always on" in the settings keeps it awake.
+
+## The identity screen
+
+Which device this is. It shows for eight seconds at start, after the Smart Parks logo and before the status, and it is the last screen with "O"; one more press goes back to the status.
+
+A tracker is known by its device address, the DevAddr under which its messages arrive in Protect. Below it is the EUI it gives a station:
+
+![The identity screen of a tracker](screens/identity-tracker.png)
+
+In every other mode the device is known by its station EUI, in two halves. Protect knows a station by this EUI, as it knows a gateway:
+
+![The identity screen of a station](screens/identity-station.png)
+
 ## The menu
 
 ![The menu](screens/menu.png)
@@ -43,12 +92,6 @@ Hold "O" to open it. Back, on the last line, returns to the status screen.
 ![Actions for a tracker](screens/actions.png)
 
 What can be done now. For a tracker: "send now" makes a status report, takes a new GNSS fix and looks for a station at once. In the other modes this page holds only Back.
-
-### GNSS
-
-![The GNSS screen](screens/gnss.png)
-
-The receiver's state, the satellites it uses, how far the position may be off, the position, how old the fix is, and the time. ">" draws it again, "O" goes back. By default the receiver sleeps for half an hour after a fix to save power; "always on" in the settings keeps it awake.
 
 ### Settings
 

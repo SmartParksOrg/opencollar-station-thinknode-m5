@@ -62,8 +62,11 @@ static const char *TAG = "ui";
 #define LED_START_BLINKS     3       /* at start, so a restart is seen without the screen */
 #define LED_START_BLINK_MS   150
 #define SPLASH_MS            8000    /* the logo stays this long after start */
+#define IDENTITY_MS          8000    /* and after it the identity screen, before the status */
 /* The screen follows changes slowly, and a button at once. */
 #define REFRESH_MIN_MS       60000
+/* The offload screen follows its numbers faster: a visit is over in seconds. */
+#define OFFLOAD_REFRESH_MIN_MS 5000
 #define BATTERY_EVERY_MS     30000
 #define TASK_STACK_BYTES     4096
 
@@ -113,6 +116,15 @@ static bool tracker_active(void)
 #else
     return false;
 #endif
+}
+
+/* The mode as the screens name it. */
+static const char *mode_name(void)
+{
+    return tracker_active()                              ? "LP0 tracker"
+           : station_active()                            ? "LP0 station"
+           : strcmp(radio_profile()->mode, "lp0") == 0   ? "LP0 listen"
+                                                         : "LP1 monitor";
 }
 
 void ui_note_frame(uint32_t address, int16_t rssi_dbm, int8_t snr_db)
@@ -188,14 +200,14 @@ static void measure_power(void)
 }
 
 /*
- * A picture on the e-paper, without the flash of a full refresh. Only the status screen may
- * get that flash, and only after so many fast updates that the panel needs cleaning: never a
- * step in the menu, the GNSS screen or the Bluetooth code.
+ * A picture on the e-paper, without the flash of a full refresh. Only the status screen and
+ * the offload screen may get that flash, and only after so many fast updates that the panel
+ * needs cleaning: never a step in the menu, the GNSS screen or the Bluetooth code.
  */
-static esp_err_t show(const uint8_t *picture, bool is_status)
+static esp_err_t show(const uint8_t *picture, bool may_flash)
 {
     static unsigned fast_updates; /* since the last full refresh; the logo at start is one */
-    const bool full = is_status && fast_updates >= FAST_UPDATES_BEFORE_FULL;
+    const bool full = may_flash && fast_updates >= FAST_UPDATES_BEFORE_FULL;
     fast_updates = full ? 0 : fast_updates + 1;
     return display_show(picture, full ? DISPLAY_UPDATE_FULL : DISPLAY_UPDATE_FAST);
 }
@@ -295,21 +307,7 @@ static void carry_out(menu_action_t action)
 /* The page of the menu that is open, on the display. */
 static void show_menu(const menu_t *menu, const uint8_t *font, uint8_t *picture)
 {
-    if (menu->page == MENU_GNSS) {
-        timekeeping_gnss_t gnss;
-        timekeeping_gnss(&gnss);
-        timekeeping_source_t source;
-        screen_gnss_t shown = {
-            .state = timekeeping_gnss_state_name(gnss.state),
-            .satellites = gnss.satellites,
-            .accuracy_m = gnss.accuracy_m,
-            .unix_seconds = timekeeping_now(&source),
-            .always_on = timekeeping_gnss_always_on(),
-        };
-        shown.time_source = timekeeping_source_name(source);
-        shown.has_position = timekeeping_position(&shown.latitude_e7, &shown.longitude_e7, &shown.fix_age_seconds);
-        screen_draw_gnss(&shown, font, picture);
-    } else if (menu->page == MENU_ABOUT) {
+    if (menu->page == MENU_ABOUT) {
         screen_draw_about(small_logo_pbm_start + strlen(SMALL_LOGO_PBM_HEADER), esp_app_get_description()->version, font,
                           picture);
     } else {
@@ -337,9 +335,6 @@ static void fill_status(screen_status_t *status)
     radio_counters(&radio);
     timekeeping_source_t source;
     const int64_t now = timekeeping_now(&source);
-    const bool station = station_active();
-    const bool tracker = tracker_active();
-    const bool lp0 = strcmp(radio_profile()->mode, "lp0") == 0;
 
     /* The GNSS receiver in a few words. */
     static char gnss_text[SCREEN_COLUMNS];
@@ -364,7 +359,7 @@ static void fill_status(screen_status_t *status)
     }
 
     *status = (screen_status_t){
-        .mode = tracker ? "LP0 tracker" : station ? "LP0 station" : lp0 ? "LP0 listen" : "LP1 monitor",
+        .mode = mode_name(),
         .state = "listening",
         .stored = log.records,
         .log_full = log.free_bytes == 0,
@@ -382,9 +377,9 @@ static void fill_status(screen_status_t *status)
 #endif
     };
 #if CONFIG_STATION_RADIO_TX_ENABLE
-    if (tracker) {
+    if (tracker_active()) {
         status->state = lp0_tracker_state();
-    } else if (station) {
+    } else if (station_active()) {
         status->state = lp0_station_state();
     }
 #endif
@@ -407,6 +402,90 @@ static bool differs(const screen_status_t *a, const screen_status_t *b)
            a->last_address != b->last_address || a->usb_power != b->usb_power || a->bluetooth != b->bluetooth ||
            strncmp(a->gnss, gnss_shown, 6) != 0 ||
            strcmp(a->time_source, b->time_source) != 0;
+}
+
+/* How the GNSS receiver is doing and where the device is, for the GNSS screen. */
+static void fill_gnss(screen_gnss_t *shown)
+{
+    timekeeping_gnss_t gnss;
+    timekeeping_gnss(&gnss);
+    timekeeping_source_t source;
+    *shown = (screen_gnss_t){
+        .state = timekeeping_gnss_state_name(gnss.state),
+        .satellites = gnss.satellites,
+        .accuracy_m = gnss.accuracy_m,
+        .unix_seconds = timekeeping_now(&source),
+        .always_on = timekeeping_gnss_always_on(),
+    };
+    shown->time_source = timekeeping_source_name(source);
+    shown->has_position = timekeeping_position(&shown->latitude_e7, &shown->longitude_e7, &shown->fix_age_seconds);
+}
+
+/* Which device this is: a tracker by its device address, every other mode by the station EUI. */
+static void fill_identity(screen_identity_t *identity)
+{
+    *identity = (screen_identity_t){
+        .mode = mode_name(),
+        .eui = capture_station_eui(),
+        .version = esp_app_get_description()->version,
+    };
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    if (tracker_active()) {
+        static char tracker_eui[17];
+        lp0_tracker_settings_t settings;
+        lp0_tracker_get_settings(&settings);
+        identity->tracker = true;
+        identity->address = (uint32_t)settings.address[0] << 24 | (uint32_t)settings.address[1] << 16 |
+                            (uint32_t)settings.address[2] << 8 | settings.address[3];
+        for (int i = 0; i < 8; i++) {
+            snprintf(tracker_eui + 2 * i, 3, "%02X", settings.eui[i]);
+        }
+        identity->eui = tracker_eui;
+    }
+#endif
+}
+
+static bool identity_differs(const screen_identity_t *a, const screen_identity_t *b)
+{
+    return strcmp(a->mode, b->mode) != 0 || a->tracker != b->tracker || a->address != b->address || strcmp(a->eui, b->eui) != 0;
+}
+
+/* What the offload screen shows now: a tracker's messages, or a station's frames. */
+static void fill_offload(screen_offload_t *offload)
+{
+    *offload = (screen_offload_t){.tracker = tracker_active()};
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    if (offload->tracker) {
+        lp0_tracker_counts_t counts;
+        lp0_tracker_get_counts(&counts);
+        offload->number = counts.queued;
+        offload->confirmed = counts.messages_confirmed;
+        offload->next_seconds = counts.next_visit_seconds;
+        offload->has_last = counts.last_visit != NULL;
+        offload->last_end = counts.last_visit;
+        offload->last_age_seconds = counts.last_visit_age_seconds;
+    } else {
+        frame_log_info_t log;
+        frame_log_info(&log);
+        lp0_station_offload_t visits;
+        lp0_station_get_offload(&visits);
+        offload->number = log.records;
+        offload->has_last = visits.has_last;
+        offload->last_end = visits.last_end;
+        offload->last_age_seconds = visits.last_age_seconds;
+        offload->last_frames = visits.last_frames;
+        offload->last_address = visits.last_address;
+        offload->visits = visits.visits;
+    }
+#endif
+}
+
+/* True when the offload screen would show other numbers than it does. Times alone do not count. */
+static bool offload_differs(const screen_offload_t *a, const screen_offload_t *b)
+{
+    return a->tracker != b->tracker || a->number != b->number || a->has_last != b->has_last ||
+           (a->has_last && strcmp(a->last_end, b->last_end) != 0) || a->confirmed != b->confirmed ||
+           a->last_frames != b->last_frames || a->last_address != b->last_address || a->visits != b->visits;
 }
 
 typedef enum { PRESS_NONE, PRESS_SHORT, PRESS_LONG } press_t;
@@ -457,6 +536,12 @@ static void ui_task(void *arg)
 {
     static uint8_t picture[SCREEN_BYTES];
     static screen_status_t shown, now;
+    static screen_offload_t offload_shown, offload_now;
+    static screen_identity_t identity_shown, identity_now;
+    static char identity_eui_shown[17]; /* the EUI on the identity screen; what is shown only points at one */
+    /* What button B chose: the status, or one of the screens beside it. */
+    enum { VIEW_STATUS, VIEW_OFFLOAD, VIEW_GNSS, VIEW_IDENTITY } view = VIEW_STATUS, view_on_screen = VIEW_STATUS;
+    int64_t start_identity_until_ms = -1; /* the identity screen of the start: -1 before it, 0 after it */
     const uint8_t *font = font_pbm_start + strlen(FONT_PBM_HEADER);
     uint8_t held_a = 0, held_b = 0;
     int64_t last_refresh_ms = 0, last_battery_ms = -BATTERY_EVERY_MS, last_second_ms = 0;
@@ -519,11 +604,21 @@ static void ui_task(void *arg)
                 refresh = true; /* back on the status screen */
             }
         } else if (press_a == PRESS_SHORT) {
-            ESP_LOGI(TAG, "button A: the light on, and the status if it is out of date");
+            ESP_LOGI(TAG, "button A: the light on, and the screen drawn again if it is out of date");
             refresh_if_stale = true;
         } else if (press_a == PRESS_LONG) {
             ESP_LOGI(TAG, "button A held: Bluetooth");
             toggle_bluetooth();
+            refresh = true;
+        } else if (press_b == PRESS_SHORT && !atomic_load(&s_code_shown)) {
+            /* The next screen: status, offload in the modes that have one, GNSS, identity, and round again. */
+            static const char *const NAMES[] = {"status", "offload", "GNSS", "identity"};
+            const bool has_offload = station_active() || tracker_active();
+            view = view == VIEW_STATUS ? (has_offload ? VIEW_OFFLOAD : VIEW_GNSS)
+                   : view == VIEW_OFFLOAD ? VIEW_GNSS
+                   : view == VIEW_GNSS    ? VIEW_IDENTITY
+                                          : VIEW_STATUS;
+            ESP_LOGI(TAG, "button B: the %s screen", NAMES[view]);
             refresh = true;
         } else if (press_b == PRESS_LONG && !atomic_load(&s_code_shown)) {
             ESP_LOGI(TAG, "button B held: the menu");
@@ -599,6 +694,78 @@ static void ui_task(void *arg)
                 last_refresh_ms = esp_timer_get_time() / 1000;
             }
             continue;
+        }
+        /* At start, after the logo: which device this is, for a while or until a button, then the status. */
+        if (first && start_identity_until_ms != 0 && now_ms >= SPLASH_MS) {
+            if (start_identity_until_ms < 0) {
+                start_identity_until_ms = now_ms + IDENTITY_MS;
+                if (display_ok) {
+                    fill_identity(&identity_now);
+                    screen_draw_identity(&identity_now, font, picture);
+                    if (show(picture, false) != ESP_OK) {
+                        ESP_LOGE(TAG, "the display did not take the identity screen");
+                    }
+                }
+            }
+            if (now_ms < start_identity_until_ms && press_a == PRESS_NONE && press_b == PRESS_NONE) {
+                continue;
+            }
+            start_identity_until_ms = 0;
+        }
+        if (view == VIEW_OFFLOAD && !(station_active() || tracker_active())) {
+            view = VIEW_STATUS; /* the mode has no offload any more */
+        }
+        if (view != VIEW_STATUS) {
+            bool draw = refresh || view_on_screen != view;
+            if (view == VIEW_OFFLOAD) {
+                /* At once after a button, and when its numbers change. */
+                fill_offload(&offload_now);
+                draw = draw || refresh_if_stale ||
+                       (offload_differs(&offload_now, &offload_shown) && now_ms - last_refresh_ms >= OFFLOAD_REFRESH_MIN_MS);
+                if (draw && display_ok) {
+                    screen_draw_offload(&offload_now, font, picture);
+                    if (show(picture, true) != ESP_OK) {
+                        ESP_LOGE(TAG, "the display did not take the offload screen");
+                    }
+                }
+                if (draw) {
+                    offload_shown = offload_now;
+                }
+            } else if (view == VIEW_GNSS) {
+                /* As it is at the press that asked for it; button A draws it again. */
+                draw = draw || refresh_if_stale;
+                if (draw && display_ok) {
+                    screen_gnss_t gnss;
+                    fill_gnss(&gnss);
+                    screen_draw_gnss(&gnss, font, picture);
+                    if (show(picture, false) != ESP_OK) {
+                        ESP_LOGE(TAG, "the display did not take the GNSS screen");
+                    }
+                }
+            } else {
+                fill_identity(&identity_now);
+                draw = draw || identity_differs(&identity_now, &identity_shown);
+                if (draw && display_ok) {
+                    screen_draw_identity(&identity_now, font, picture);
+                    if (show(picture, false) != ESP_OK) {
+                        ESP_LOGE(TAG, "the display did not take the identity screen");
+                    }
+                }
+                if (draw) {
+                    identity_shown = identity_now;
+                    snprintf(identity_eui_shown, sizeof(identity_eui_shown), "%s", identity_now.eui);
+                    identity_shown.eui = identity_eui_shown;
+                }
+            }
+            if (draw) {
+                view_on_screen = view;
+                last_refresh_ms = esp_timer_get_time() / 1000;
+            }
+            continue;
+        }
+        if (view_on_screen != VIEW_STATUS) {
+            view_on_screen = VIEW_STATUS;
+            refresh = true; /* back on the status screen */
         }
         fill_status(&now);
         if (first && now_ms >= SPLASH_MS) {

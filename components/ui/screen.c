@@ -119,6 +119,112 @@ void screen_draw_code(const char *digits, const uint8_t *font, uint8_t *picture)
     draw_text(picture, font, 10, " the Manage page", false);
 }
 
+static void draw_centred(uint8_t *picture, const uint8_t *font, int row, const char *text);
+
+/* A time span in the largest unit that keeps it short: "45s", "12m", "3h", "2d". */
+static void format_age(char *out, size_t size, int64_t seconds)
+{
+    const long long age = seconds < 0 ? 0 : (long long)seconds;
+    if (age < 120) {
+        snprintf(out, size, "%llds", age);
+    } else if (age < 7200) {
+        snprintf(out, size, "%lldm", age / 60);
+    } else if (age < 172800) {
+        snprintf(out, size, "%lldh", age / 3600);
+    } else {
+        snprintf(out, size, "%lldd", age / 86400);
+    }
+}
+
+void screen_draw_offload(const screen_offload_t *offload, const uint8_t *font, uint8_t *picture)
+{
+    enum { SCALE = 4, NUMBER_ROW = 2, DETAIL_ROW = 6 };
+    char text[4][SCREEN_COLUMNS + 24];
+    char digits[12], age[24] = "";
+    memset(text, 0, sizeof(text));
+    memset(picture, 0, SCREEN_BYTES);
+
+    draw_text(picture, font, 0, offload->tracker ? " LP0 tracker" : " LP0 station", true);
+    draw_text(picture, font, 1, offload->tracker ? " Waiting to offload" : "   Frames stored", false);
+    /* The number four times as large, in the middle. More digits than fit show as the most that do. */
+    snprintf(digits, sizeof(digits), "%" PRIu32, offload->number);
+    if (strlen(digits) > SCREEN_CODE_DIGITS_MAX) {
+        snprintf(digits, sizeof(digits), "99999");
+    }
+    const int count = (int)strlen(digits);
+    const int left = (SCREEN_WIDTH - count * SCREEN_FONT_WIDTH * SCALE) / 2;
+    for (int i = 0; i < count; i++) {
+        draw_large(picture, font, left + i * SCREEN_FONT_WIDTH * SCALE, NUMBER_ROW * SCREEN_FONT_HEIGHT, SCALE, digits[i]);
+    }
+
+    if (offload->has_last) {
+        format_age(age, sizeof(age), offload->last_age_seconds);
+    }
+    if (offload->tracker) {
+        snprintf(text[0], sizeof(text[0]), "Confirmed %" PRIu32, offload->confirmed);
+        if (offload->has_last) {
+            snprintf(text[1], sizeof(text[1]), "Last  %s %s", offload->last_end, age);
+        } else {
+            snprintf(text[1], sizeof(text[1]), "Last  no visit yet");
+        }
+        if (offload->next_seconds > 0) {
+            snprintf(text[2], sizeof(text[2]), "Next  in %" PRIu32 " s", offload->next_seconds);
+        } else {
+            snprintf(text[2], sizeof(text[2]), "Next  %s", offload->number > 0 ? "now" : "-");
+        }
+    } else if (offload->has_last) {
+        snprintf(text[0], sizeof(text[0]), "Last  %" PRIu32 " frame%s %s", offload->last_frames,
+                 offload->last_frames == 1 ? "" : "s", age);
+        snprintf(text[1], sizeof(text[1]), "From  %08" PRIX32, offload->last_address);
+        snprintf(text[2], sizeof(text[2]), "Ended %s", offload->last_end);
+        snprintf(text[3], sizeof(text[3]), "Visits %" PRIu32, offload->visits);
+    } else {
+        snprintf(text[0], sizeof(text[0]), "Last  no visit yet");
+        snprintf(text[3], sizeof(text[3]), "Visits %" PRIu32, offload->visits);
+    }
+    for (int i = 0; i < 4; i++) {
+        draw_text(picture, font, DETAIL_ROW + i, text[i], false);
+    }
+    draw_text(picture, font, SCREEN_ROWS - 1, "> again       O next", false);
+}
+
+/* Text at `scale` times its size, in the middle of the screen, with its top at text row `row`. */
+static void draw_large_centred(uint8_t *picture, const uint8_t *font, int row, int scale, const char *text, int count)
+{
+    const int left = (SCREEN_WIDTH - count * SCREEN_FONT_WIDTH * scale) / 2;
+    for (int i = 0; i < count; i++) {
+        const char c = text[i] >= ' ' && text[i] <= '~' ? text[i] : '?';
+        draw_large(picture, font, left + i * SCREEN_FONT_WIDTH * scale, row * SCREEN_FONT_HEIGHT, scale, c);
+    }
+}
+
+void screen_draw_identity(const screen_identity_t *identity, const uint8_t *font, uint8_t *picture)
+{
+    enum { SCALE = 2, HALF = 8, FIRST_ROW = 3 };
+    char text[SCREEN_COLUMNS + 24];
+    memset(picture, 0, SCREEN_BYTES);
+    snprintf(text, sizeof(text), " %s", identity->mode);
+    draw_text(picture, font, 0, text, true);
+    const int eui_length = (int)strnlen(identity->eui, 2 * HALF);
+    if (identity->tracker) {
+        draw_centred(picture, font, 1, "Device address");
+        snprintf(text, sizeof(text), "%08" PRIX32, identity->address);
+        draw_large_centred(picture, font, FIRST_ROW, SCALE, text, HALF);
+        snprintf(text, sizeof(text), "EUI %.16s", identity->eui);
+        draw_text(picture, font, 7, text, false);
+    } else {
+        /* Sixteen digits do not fit on one row at this size: two rows of eight. */
+        draw_centred(picture, font, 1, "Station EUI");
+        draw_large_centred(picture, font, FIRST_ROW, SCALE, identity->eui, eui_length < HALF ? eui_length : HALF);
+        if (eui_length > HALF) {
+            draw_large_centred(picture, font, FIRST_ROW + SCALE, SCALE, identity->eui + HALF, eui_length - HALF);
+        }
+    }
+    snprintf(text, sizeof(text), "Firmware %s", identity->version);
+    draw_text(picture, font, 8, text, false);
+    draw_text(picture, font, SCREEN_ROWS - 1, "              O next", false);
+}
+
 void screen_draw_menu(const char *title, const char *const *lines, int count, int cursor, const uint8_t *font,
                       uint8_t *picture)
 {
@@ -181,7 +287,7 @@ void screen_draw_gnss(const screen_gnss_t *gnss, const uint8_t *font, uint8_t *p
         snprintf(text[7], sizeof(text[7]), "Time  not set");
     }
     snprintf(text[8], sizeof(text[8]), "Power %s", gnss->always_on ? "always on" : "saving");
-    snprintf(text[10], sizeof(text[10]), "> again       O back");
+    snprintf(text[10], sizeof(text[10]), "> again       O next");
 
     for (int row = 0; row < SCREEN_ROWS; row++) {
         draw_text(picture, font, row, text[row], row == 0);

@@ -57,27 +57,26 @@ static void test_menu(void)
 
     menu_open(&menu);
     CHECK(menu.page == MENU_MAIN && menu.cursor == 0);
-    CHECK(menu_lines(&menu, &context, &title, lines) == 5 && strcmp(title, " Menu") == 0);
-    CHECK(strcmp(lines[0].label, "Actions") == 0 && strcmp(lines[1].label, "GNSS") == 0);
-    CHECK(strcmp(lines[2].label, "Settings") == 0 && strcmp(lines[3].label, "About") == 0);
-    CHECK(strcmp(lines[4].label, "Back") == 0);
+    CHECK(menu_lines(&menu, &context, &title, lines) == 4 && strcmp(title, " Menu") == 0);
+    CHECK(strcmp(lines[0].label, "Actions") == 0 && strcmp(lines[1].label, "Settings") == 0);
+    CHECK(strcmp(lines[2].label, "About") == 0 && strcmp(lines[3].label, "Back") == 0);
     /* Button A goes down the lines and from the last to the first. */
-    for (int i = 1; i <= 5; i++) {
-        CHECK(menu_next(&menu, &context) == MENU_NOTHING && menu.cursor == i % 5);
+    for (int i = 1; i <= 4; i++) {
+        CHECK(menu_next(&menu, &context) == MENU_NOTHING && menu.cursor == i % 4);
     }
     /* About is a screen without lines: button A changes nothing, button B goes back to its line. */
-    menu.cursor = 3;
+    menu.cursor = 2;
     CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_ABOUT);
     CHECK(menu_lines(&menu, &context, &title, lines) == 0 && strcmp(title, " About") == 0);
     CHECK(menu_next(&menu, &context) == MENU_NOTHING && menu.page == MENU_ABOUT);
-    CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_MAIN && menu.cursor == 3);
+    CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_MAIN && menu.cursor == 2);
     /* Back leaves the menu. */
-    menu.cursor = 4;
+    menu.cursor = 3;
     CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_CLOSED);
 
     /* Settings: the mode first, with the one in use, then the values that change in place. */
     menu_open(&menu);
-    menu.cursor = 2;
+    menu.cursor = 1;
     CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_SETTINGS && menu.cursor == 0);
     CHECK(menu_lines(&menu, &context, &title, lines) == 4 && strcmp(title, " Settings") == 0);
     CHECK(strcmp(lines[0].label, "Mode   LP1 monitor") == 0 && strcmp(lines[1].label, "Bluetooth   off") == 0);
@@ -138,13 +137,7 @@ static void test_menu(void)
     menu.cursor = 5;
     CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_MAIN);
 
-    /* The GNSS screen: button A draws it again, button B goes back to its line. */
     menu_open(&menu);
-    menu_next(&menu, &context);
-    CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_GNSS);
-    CHECK(line_count(&menu, &context) == 0);
-    CHECK(menu_next(&menu, &context) == MENU_REFRESH && menu.page == MENU_GNSS);
-    CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_MAIN && menu.cursor == 1);
 
     /* Actions: what can be done now. A station has none; a tracker can send at once. */
     menu.cursor = 0;
@@ -235,6 +228,87 @@ int main(int argc, char **argv)
     };
     screen_draw_status(&status, font, other);
     CHECK(black_pixels(other, 8) > 20);
+
+    /* The offload screen of a tracker: title, what the number is, the number over four rows, three lines, the buttons. */
+    screen_offload_t offload = {
+        .tracker = true, .number = 12, .has_last = true, .last_end = "complete", .last_age_seconds = 130,
+        .confirmed = 30, .next_seconds = 48,
+    };
+    screen_draw_offload(&offload, font, other);
+    CHECK(black_pixels(other, 0) > SCREEN_WIDTH * SCREEN_FONT_HEIGHT / 2);
+    CHECK(black_pixels(other, 1) > 20 && black_pixels(other, 10) > 20);
+    CHECK(black_pixels(other, 6) > 20 && black_pixels(other, 7) > 20 && black_pixels(other, 8) > 20);
+    CHECK(black_pixels(other, 9) == 0);
+    int number_ink = 0;
+    for (int row = 2; row < 6; row++) {
+        number_ink += black_pixels(other, row);
+    }
+    CHECK(number_ink > 16 * 2 * 30);
+    /* Another number waiting changes the large digits and nothing else. */
+    offload.number = 65;
+    screen_draw_offload(&offload, font, picture);
+    for (int row = 0; row < SCREEN_ROWS; row++) {
+        CHECK(same_row(picture, other, row) == (row < 2 || row > 5));
+    }
+    /* Nothing waiting and no visit yet: there is no next visit to name. */
+    offload = (screen_offload_t){.tracker = true};
+    screen_draw_offload(&offload, font, other);
+    CHECK(!same_row(picture, other, 7) && !same_row(picture, other, 8));
+    /* A station has four lines; without a visit only the first and the last of them. */
+    offload = (screen_offload_t){
+        .number = 55, .has_last = true, .last_end = "complete", .last_age_seconds = 7300, .last_frames = 3,
+        .last_address = 0x0356FF24, .visits = 12,
+    };
+    screen_draw_offload(&offload, font, picture);
+    for (int row = 6; row < 10; row++) {
+        CHECK(black_pixels(picture, row) > 20);
+    }
+    offload.has_last = false;
+    screen_draw_offload(&offload, font, other);
+    CHECK(black_pixels(other, 6) > 20 && black_pixels(other, 7) == 0 && black_pixels(other, 8) == 0 && black_pixels(other, 9) > 20);
+    /* A number too long for the screen, and a long word, stay inside it. */
+    offload = (screen_offload_t){.number = 4000000000u, .has_last = true, .last_end = "a word that is far too long", .visits = 4000000000u};
+    screen_draw_offload(&offload, font, other);
+    for (int y = 2 * SCREEN_FONT_HEIGHT; y < 6 * SCREEN_FONT_HEIGHT; y++) {
+        CHECK(other[y * SCREEN_ROW_BYTES + SCREEN_ROW_BYTES] == other[(y + 1) * SCREEN_ROW_BYTES]);
+    }
+    for (int i = SCREEN_ROWS * SCREEN_FONT_HEIGHT * SCREEN_ROW_BYTES; i < SCREEN_BYTES; i++) {
+        CHECK(other[i] == 0);
+    }
+
+    /* The identity screen of a tracker: its address twice as large over two rows, its EUI and the firmware below. */
+    screen_identity_t identity = {.mode = "LP0 tracker", .tracker = true, .address = 0x0356FF24, .eui = "012345FFFE6789AB", .version = "0.1.0-dev"};
+    screen_draw_identity(&identity, font, other);
+    CHECK(black_pixels(other, 0) > SCREEN_WIDTH * SCREEN_FONT_HEIGHT / 2);
+    CHECK(black_pixels(other, 1) > 20 && black_pixels(other, 2) == 0);
+    CHECK(black_pixels(other, 3) + black_pixels(other, 4) > 4 * 8 * 30);
+    CHECK(black_pixels(other, 5) == 0 && black_pixels(other, 6) == 0);
+    CHECK(black_pixels(other, 7) > 20 && black_pixels(other, 8) > 20 && black_pixels(other, 10) > 20);
+    /* Another address is another picture, in the rows of the address only. */
+    identity.address = 0xA9C81B60;
+    screen_draw_identity(&identity, font, picture);
+    for (int row = 0; row < SCREEN_ROWS; row++) {
+        CHECK(same_row(picture, other, row) == (row != 3 && row != 4));
+    }
+    /* Every other mode shows the station EUI, in two halves over four rows, inside a margin. */
+    identity = (screen_identity_t){.mode = "LP0 station", .eui = "012345FFFE6789AB", .version = "0.1.0-dev"};
+    screen_draw_identity(&identity, font, picture);
+    CHECK(black_pixels(picture, 3) + black_pixels(picture, 4) > 4 * 8 * 30);
+    CHECK(black_pixels(picture, 5) + black_pixels(picture, 6) > 4 * 8 * 30);
+    CHECK(black_pixels(picture, 7) == 0 && black_pixels(picture, 8) > 20);
+    for (int y = 3 * SCREEN_FONT_HEIGHT; y < 7 * SCREEN_FONT_HEIGHT; y++) {
+        CHECK(picture[y * SCREEN_ROW_BYTES] == 0 && picture[y * SCREEN_ROW_BYTES + 1] == 0);
+        CHECK(picture[y * SCREEN_ROW_BYTES + SCREEN_ROW_BYTES - 1] == 0 && picture[y * SCREEN_ROW_BYTES + SCREEN_ROW_BYTES - 2] == 0);
+    }
+    /* An EUI that is too long or too short is drawn as far as it goes, inside the screen. */
+    identity.eui = "012345FFFE6789ABCDEF0123";
+    screen_draw_identity(&identity, font, other);
+    for (int row = 0; row < SCREEN_ROWS; row++) {
+        CHECK(same_row(picture, other, row));
+    }
+    identity.eui = "0123";
+    screen_draw_identity(&identity, font, other);
+    CHECK(black_pixels(other, 5) == 0 && black_pixels(other, 6) == 0);
 
     /* The code screen: the title, a line, the four digits over four rows, and what to do with them. */
     screen_draw_code("0345", font, other);
