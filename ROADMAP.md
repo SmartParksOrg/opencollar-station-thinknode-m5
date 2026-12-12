@@ -6,7 +6,9 @@ The sequence proves the radio link and the Protect round trip with the least cod
 
 ## Where the bench stands
 
-Both units run release `4e55c13`, the firmware the station app offers (2026-12-11, evening). Unit A is an LP0 tracker with an address and keys of its own; unit B is an LP0 station. Over the evening unit A offloaded its reports to unit B, 38 frames in all, each stored on the station and confirmed to the tracker, both at 22 dBm on one desk. That is this firmware's tracker against this firmware's station; a real tracker has not been tried. Unit B's export is read by Protect and Protect Go from their commits `51c6f98` and `1f11871` on; neither is deployed or released yet. Each row of what was seen is in the results table of `docs/hardware/thinknode-m5.md`.
+Unit A is an LP0 tracker with an address and keys of its own; unit B is an LP0 station. On the evening of 2026-12-11 unit A offloaded its reports to unit B, 38 frames in all, each stored on the station and confirmed to the tracker, both at 22 dBm on one desk. That is this firmware's tracker against this firmware's station; a real tracker has not been tried. Unit B's export is read by Protect and Protect Go from their commits `51c6f98` and `1f11871` on; neither is deployed or released yet. Each row of what was seen is in the results table of `docs/hardware/thinknode-m5.md`.
+
+On 2026-12-12 the firmware got its screens beside the status (offload, GNSS, identity), Bluetooth commands in a task of their own, and GNSS searches with a time limit, hot or cold; the Manage page got the whole tracker log and a GNSS card. Of these, the screens and Bluetooth with many stored frames are tried on a unit, and one cold search that ended at its limit. Both units run `373a0db`, the firmware the station app offers.
 
 **The night of 2026-12-11 to 12.** Unit A stayed on as a tracker with unit B switched off, reporting a status every 30 minutes and a position at every fix, asked for every 10 minutes. In the morning unit B was switched on next to it, and unit A offloaded the night in one visit at 07:00 UTC: 30 reports in three frames, of 11, 11 and 8 reports. Decrypted with unit A's keys they are 19 status reports, one at every half hour from 22:40 to 06:40 UTC without a gap and two from before, and 11 positions, from the fixes the receiver got indoors. Nothing is missing on the station's side. What unit A itself counted was not written down before it was flashed again. Three frames fit one window of five, so an offload of more than one window is still to be seen.
 
@@ -14,7 +16,7 @@ Next, in this order:
 
 1. **The first offload from a real tracker.** Set the power to 14 dBm, check that the LP0 radio settings match the tracker's, give the station the cluster key on the Manage page, and put a tracker next to it. It is not known whether the trackers' firmware 8.0.4 speaks the protocol version this station follows, development version 6 (D35): this test shows it. Record the station's log while it runs.
 2. **Pull the stored frames** with the Manage page and upload the file to Protect on the dev server (M3, done by Tim).
-3. **The checks that are still open in the results table:** the blink of the blue LED for a frame, the low battery flash of the red LED on the battery, GNSS outdoors with a fix, the battery voltage against a multimeter, the update over the cable, Bluetooth during an offload, the Flash page from an Android phone.
+3. **The checks that are still open in the results table:** an offload of more than one window, which needs more than 55 reports waiting; how long a GNSS fix takes outdoors, after a start and after ten minutes of sleep (D114); the blink of the blue LED for a frame, the low battery flash of the red LED on the battery, the battery voltage against a multimeter, the update over the cable, Bluetooth during an offload, the Flash page from an Android phone.
 4. **The M2 criteria:** LP1 frames against a ChirpStack gateway, the packet error rate, the DISCOVER pings of a tracker.
 
 Found on the bench and not fixed yet:
@@ -28,7 +30,7 @@ Found on the bench and not fixed yet:
 | `tools/station.py` needs a serial port of Linux or macOS; on Windows the station is reached with the Manage page | `tools/` |
 | A tracker's log is kept in memory, 120 reports: a restart loses it, and a night at the default intervals overflows it. A collar keeps its log in flash | `components/lp0_tracker` |
 | As a tracker the unit sends a DISCOVER every visit interval, 60 seconds by default, at 22 dBm on 869.15 MHz. That is the collar firmware's default; in Europe that sub-band allows 25 mW and 0.1 % of the time. Power and interval are settings, and whoever runs a unit sets them for the place (D58) | Settings |
-| The sound, the menu's settings, the GNSS screen and the large Bluetooth code have not been confirmed on a unit | `components/ui` |
+| The sound and the menu's settings have not been confirmed on a unit | `components/ui` |
 | Protect Go's dependency audit fails on `tar` 7 under `electron-builder`; the fix is a major version | The Protect Go repository |
 
 | Milestone | Depends on | Deliverables | Acceptance criteria |
@@ -59,7 +61,7 @@ Preparation that needs no device:
 | The command window on port 34, and STATUS frames of the station's own | Not built, by decision (D66) |
 | The station's position with every frame | Done (D66) |
 | M5, on-device controls: status screen, two buttons, battery and USB power | Done (D48, D49), since then with a menu (D94). Runs on unit B |
-| Power saving: the radio sleeps between listens while waiting for a tracker; GNSS sleeps after a fix | Done (D65). On unit B the station answers a tracker's DISCOVER with the radio asleep between listens, and GNSS sleeps after a fix; the current is not measured, and the processor still stays awake |
+| Power saving: the radio sleeps between listens while waiting for a tracker; GNSS sleeps after a fix | Done (D65), and for GNSS a search with a time limit, hot or cold, with a battery floor (D114). On unit B the station answers a tracker's DISCOVER with the radio asleep between listens, GNSS sleeps after a fix, and a cold search ended at its limit; the current is not measured, and the processor still stays awake |
 | The station app's Manage page, over USB and Bluetooth: status, time, mode, LP0 settings, stored frames as a file | Done (D64). Tried on unit B over USB and Bluetooth, from Chrome on Windows |
 | M6: the command protocol over Bluetooth LE, off until asked, with a code on the screen | Done (D53, D54, D87). Tried on unit B with the Manage page from Chrome on Windows |
 | M7: firmware update over the cable with a checksum and rollback | Done (D51). Not run on a device |
