@@ -528,8 +528,9 @@ static void fill_log(screen_log_t *shown)
         shown->number = counts.stored;
         shown->positions = counts.positions;
         shown->status = counts.stored - counts.positions;
+        shown->positions_confirmed = counts.positions - counts.queued_positions;
+        shown->status_confirmed = shown->status - (counts.queued - counts.queued_positions);
         shown->waiting = counts.queued;
-        shown->confirmed = counts.stored - counts.queued;
         shown->full_percent = counts.capacity == 0 ? 0 : (uint32_t)((uint64_t)counts.stored * 100 / counts.capacity);
         newest = counts.newest_seconds;
     } else {

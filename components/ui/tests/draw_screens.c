@@ -114,7 +114,7 @@ int main(int argc, char **argv)
 
     const screen_log_t reports = {
         .tracker = true, .number = 148, .full_percent = 5, .has_newest = true, .newest_age_seconds = 190,
-        .status = 37, .positions = 111, .confirmed = 121, .waiting = 27,
+        .status = 37, .status_confirmed = 34, .positions = 111, .positions_confirmed = 87, .waiting = 27,
     };
     screen_draw_log(&reports, s_font, s_picture);
     failed += save("log-tracker");

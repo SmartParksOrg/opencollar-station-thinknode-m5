@@ -72,8 +72,7 @@ A tracker shows its own reports. They stay in the log after a station has confir
 | Line | Meaning |
 | --- | --- |
 | Large number | Reports in flash |
-| Status, Position | How many of them are status reports and how many positions |
-| Confirmed | Reports a station has stored and confirmed |
+| Status, Position | How many of them are status reports and how many positions, and behind each number the percentage of them that a station has stored and confirmed |
 | Waiting | Reports no station has confirmed yet: the next offload takes these |
 | Full, new | How full the log is, and how long ago the newest report was made |
 

@@ -180,6 +180,7 @@ int tlog_open(tlog_t *log, const flog_flash_t *flash)
             log->newest_seconds = get_le32(raw + 1 + TRACKER_MESSAGE_BYTES);
             if (raw[FLAGS_AT] & TLOG_FLAG_LP0) {
                 log->unconfirmed++;
+                log->unconfirmed_positions += raw[0] == TRACKER_PORT_POSITION ? 1u : 0u;
                 if (!found_unconfirmed) {
                     found_unconfirmed = true;
                     log->first_unconfirmed = sector * log->slots + slot + 1u;
@@ -215,6 +216,7 @@ static int forget_tail(tlog_t *log)
         log->positions -= raw[0] == TRACKER_PORT_POSITION ? 1u : 0u;
         if (raw[FLAGS_AT] & TLOG_FLAG_LP0) {
             log->unconfirmed--;
+            log->unconfirmed_positions -= raw[0] == TRACKER_PORT_POSITION ? 1u : 0u;
             log->overwritten++;
         }
     }
@@ -296,6 +298,7 @@ int tlog_append(tlog_t *log, const tracker_record_t *record, uint32_t *id)
     log->positions += record->port == TRACKER_PORT_POSITION ? 1u : 0u;
     log->newest_seconds = record->unix_seconds;
     log->unconfirmed++;
+    log->unconfirmed_positions += record->port == TRACKER_PORT_POSITION ? 1u : 0u;
     if (id != NULL) {
         *id = log->head * log->slots + slot + 1u;
     }
@@ -372,6 +375,7 @@ int tlog_confirm(tlog_t *log, uint32_t id)
         return -EIO;
     }
     log->unconfirmed--;
+    log->unconfirmed_positions -= raw[0] == TRACKER_PORT_POSITION ? 1u : 0u;
     if (id == log->first_unconfirmed) {
         log->first_unconfirmed = id + 1u;
     }
@@ -417,6 +421,7 @@ int tlog_clear(tlog_t *log)
     log->positions = 0;
     log->newest_seconds = 0;
     log->unconfirmed = 0;
+    log->unconfirmed_positions = 0;
     log->first_unconfirmed = next_id(log);
     return 0;
 }

@@ -551,6 +551,7 @@ void lp0_tracker_get_counts(lp0_tracker_counts_t *counts)
         .queued = s_log.unconfirmed,
         .stored = s_log.records,
         .positions = s_log.positions,
+        .queued_positions = s_log.unconfirmed_positions,
         .newest_seconds = s_log.newest_seconds,
         .capacity = s_has_log ? tlog_capacity(&s_log) : 0,
         .overwritten = s_log.overwritten,

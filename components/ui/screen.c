@@ -188,6 +188,17 @@ void screen_draw_offload(const screen_offload_t *offload, const uint8_t *font, u
     draw_text(picture, font, SCREEN_ROWS - 1, "> again       O next", false);
 }
 
+/* A kind of report on the log screen: how many there are, and which part of them a station confirmed. */
+static void format_kind(char *out, size_t size, const char *name, uint32_t count, uint32_t confirmed)
+{
+    if (count == 0) {
+        snprintf(out, size, "%-9s%5u", name, 0u);
+        return;
+    }
+    const uint32_t part = confirmed >= count ? 100 : (uint32_t)((uint64_t)confirmed * 100 / count);
+    snprintf(out, size, "%-9s%5" PRIu32 " %3" PRIu32 " %%", name, count, part);
+}
+
 void screen_draw_log(const screen_log_t *log, const uint8_t *font, uint8_t *picture)
 {
     enum { SCALE = 3, NUMBER_ROW = 2, DETAIL_ROW = 5, DETAILS = 5 };
@@ -214,14 +225,13 @@ void screen_draw_log(const screen_log_t *log, const uint8_t *font, uint8_t *pict
         format_age(age, sizeof(age), log->newest_age_seconds);
     }
     if (log->tracker) {
-        snprintf(text[0], sizeof(text[0]), "Status     %" PRIu32, log->status);
-        snprintf(text[1], sizeof(text[1]), "Position   %" PRIu32, log->positions);
-        snprintf(text[2], sizeof(text[2]), "Confirmed  %" PRIu32, log->confirmed);
-        snprintf(text[3], sizeof(text[3]), "Waiting    %" PRIu32, log->waiting);
+        format_kind(text[0], sizeof(text[0]), "Status", log->status, log->status_confirmed);
+        format_kind(text[1], sizeof(text[1]), "Position", log->positions, log->positions_confirmed);
+        snprintf(text[2], sizeof(text[2]), "Waiting  %5" PRIu32, log->waiting);
         if (log->has_newest) {
-            snprintf(text[4], sizeof(text[4]), "Full %" PRIu32 " %%  new %s", full, age);
+            snprintf(text[3], sizeof(text[3]), "Full %" PRIu32 " %%  new %s", full, age);
         } else {
-            snprintf(text[4], sizeof(text[4]), "Full %" PRIu32 " %%", full);
+            snprintf(text[3], sizeof(text[3]), "Full %" PRIu32 " %%", full);
         }
     } else {
         snprintf(text[0], sizeof(text[0]), "Trackers   %" PRIu32 "%s", log->trackers, log->more_trackers ? "+" : "");

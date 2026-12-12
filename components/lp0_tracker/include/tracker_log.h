@@ -47,6 +47,7 @@ typedef struct {
     uint32_t positions;         /**< records of port 13; the others are status messages */
     uint32_t newest_seconds;    /**< the time in the newest record; 0 for an empty log */
     uint32_t unconfirmed;
+    uint32_t unconfirmed_positions; /**< of the unconfirmed records, those of port 13 */
     uint32_t overwritten;       /**< unconfirmed records erased for new ones, since the log was opened */
     uint32_t first_unconfirmed; /**< no record with a lower id is unconfirmed */
 } tlog_t;

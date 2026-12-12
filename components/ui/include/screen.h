@@ -115,8 +115,9 @@ typedef struct {
     int64_t newest_age_seconds; /**< since the newest report was made or the newest frame received */
     /* A tracker. */
     uint32_t status;          /**< status reports in the log */
+    uint32_t status_confirmed; /**< of them, those a station has confirmed; shown as a percentage */
     uint32_t positions;       /**< positions in the log */
-    uint32_t confirmed;       /**< reports a station has confirmed */
+    uint32_t positions_confirmed;
     uint32_t waiting;         /**< reports no station has confirmed yet */
     /* A station. */
     uint32_t trackers;        /**< different trackers among the stored frames */
@@ -126,7 +127,8 @@ typedef struct {
 
 /**
  * Draw the log screen: the number of reports or frames in flash three times as large as
- * other text, and below it what they are. Times are those of the moment it is drawn.
+ * other text, and below it what they are. Each kind of a tracker's reports shows which
+ * percentage of it a station confirmed. Times are those of the moment it is drawn.
  */
 void screen_draw_log(const screen_log_t *log, const uint8_t *font, uint8_t *picture);
 

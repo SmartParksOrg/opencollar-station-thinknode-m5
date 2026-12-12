@@ -229,23 +229,29 @@ int main(int argc, char **argv)
     screen_draw_status(&status, font, other);
     CHECK(black_pixels(other, 8) > 20);
 
-    /* The log screen of a tracker: title, what the number is, the number over three rows, five lines, the buttons. */
+    /* The log screen of a tracker: title, what the number is, the number over three rows, four lines, the buttons. */
     screen_log_t log = {
         .tracker = true, .number = 148, .full_percent = 5, .has_newest = true, .newest_age_seconds = 190,
-        .status = 37, .positions = 111, .confirmed = 121, .waiting = 27,
+        .status = 37, .status_confirmed = 34, .positions = 111, .positions_confirmed = 87, .waiting = 27,
     };
     screen_draw_log(&log, font, other);
     CHECK(black_pixels(other, 0) > SCREEN_WIDTH * SCREEN_FONT_HEIGHT / 2);
     CHECK(black_pixels(other, 1) > 20 && black_pixels(other, 10) > 20);
-    for (int row = 2; row < 10; row++) {
+    for (int row = 2; row < 9; row++) {
         CHECK(black_pixels(other, row) > 20);
     }
-    /* Another report waiting changes its own line and nothing else. */
-    log.waiting = 28;
+    CHECK(black_pixels(other, 9) == 0);
+    /* More positions confirmed changes the percentage on their line and nothing else. */
+    log.positions_confirmed = 111;
     screen_draw_log(&log, font, picture);
     for (int row = 0; row < SCREEN_ROWS; row++) {
-        CHECK(same_row(picture, other, row) == (row != 8));
+        CHECK(same_row(picture, other, row) == (row != 6));
     }
+    /* A kind without reports has no percentage. */
+    log.status = 0;
+    log.status_confirmed = 0;
+    screen_draw_log(&log, font, other);
+    CHECK(black_pixels(other, 5) > 20 && black_pixels(other, 5) < black_pixels(picture, 5));
     /* A station has four lines. More trackers than it tells apart show on the first. */
     log = (screen_log_t){.number = 64, .full_percent = 3, .trackers = 32, .not_taken = 64};
     screen_draw_log(&log, font, other);
@@ -257,8 +263,8 @@ int main(int argc, char **argv)
     }
     /* Numbers too long for the screen stay inside it. */
     log = (screen_log_t){.tracker = true, .number = 4000000000u, .full_percent = 4000000000u, .has_newest = true,
-                         .newest_age_seconds = 4000000000ll, .status = 4000000000u, .positions = 4000000000u,
-                         .confirmed = 4000000000u, .waiting = 4000000000u};
+                         .newest_age_seconds = 4000000000ll, .status = 4000000000u, .status_confirmed = 4000000000u,
+                         .positions = 4000000000u, .positions_confirmed = 5, .waiting = 4000000000u};
     screen_draw_log(&log, font, other);
     for (int i = SCREEN_ROWS * SCREEN_FONT_HEIGHT * SCREEN_ROW_BYTES; i < SCREEN_BYTES; i++) {
         CHECK(other[i] == 0);
