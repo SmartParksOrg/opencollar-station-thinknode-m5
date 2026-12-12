@@ -4,7 +4,9 @@
 and the station logic of this repository: discovery, the channel switch, DATA windows with
 repairs, receipts and FINISH. `test_tracker_messages.c` checks the tracker's messages, its
 records and its LoRaWAN frames against the examples of the OpenCollar documentation.
-This test builds and runs both; the C programs report their own checks.
+`test_tracker_log.c` runs the tracker's log on a flash made of memory: confirmations that
+last, a full log, a clear, and a power cut at every byte of a write.
+This test builds and runs all three; the C programs report their own checks.
 """
 
 import shutil
@@ -17,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CORE = ROOT / "third_party" / "lp0_core"
 STATION = ROOT / "components" / "lp0_station"
 TRACKER = ROOT / "components" / "lp0_tracker"
+FRAME_LOG = ROOT / "components" / "frame_log"
 
 
 class Lp0TrackerTest(unittest.TestCase):
@@ -32,7 +35,7 @@ class Lp0TrackerTest(unittest.TestCase):
                     # the firmware's files are kept as they are, see third_party/lp0_core/CMakeLists.txt
                     "-Wno-type-limits",
                     f"-I{CORE / 'include'}", f"-I{CORE / 'port'}", f"-I{STATION / 'include'}",
-                    f"-I{TRACKER / 'include'}",
+                    f"-I{TRACKER / 'include'}", f"-I{FRAME_LOG / 'include'}",
                     *(str(source) for source in sources),
                     "-o", str(program),
                 ],
@@ -63,6 +66,12 @@ class Lp0TrackerTest(unittest.TestCase):
                 TRACKER / "tracker_messages.c",
                 TRACKER / "tests" / "test_tracker_messages.c",
             ],
+        )
+
+    def test_the_log_in_flash(self) -> None:
+        self.run_c_test(
+            "test_tracker_log",
+            [TRACKER / "tracker_log.c", TRACKER / "tests" / "test_tracker_log.c"],
         )
 
 

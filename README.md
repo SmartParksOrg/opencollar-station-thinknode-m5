@@ -95,7 +95,7 @@ The LP0 station firmware has one more mode, **LP0 tracker**: the M5 is a tracker
 
 A device makes itself a device address and two session keys at its first start (D104); the card "Tracker settings" on the Manage page shows them, and you may enter your own there or with `tracker set`. It needs the cluster key, reply slots and radio settings of its stations. Then choose the mode LP0 tracker. In this mode the Manage page shows the tracker: what it is doing, where it is on a small map, and its log of reports with whether a station has confirmed each. What a station stores are LoRaWAN uplinks on port 29 under the tracker's address and keys; register a device with those in Protect to see them decoded.
 
-What it does not have of a collar: its messages wait in memory, 120 at most, and a restart loses them; it has no accelerometer; and it reports its type as a RangerEdge and its firmware as 8.0, the collar firmware whose messages it sends.
+Like a collar it keeps its messages in flash (D115): they survive a restart, each is marked once a station has confirmed it, and only the unconfirmed ones are offloaded. The log holds about 2,500 messages; when it is full the oldest make room, and "Erase log" on the Manage page or `tracker clear` empties it. What it does not have of a collar: it has no accelerometer; and it reports its type as a RangerEdge and its firmware as 8.0, the collar firmware whose messages it sends.
 
 In this mode the M5 transmits by itself, a DISCOVER at every visit interval while messages wait. Set the power to what the place allows, and to something low when two units share a desk.
 

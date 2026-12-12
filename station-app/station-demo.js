@@ -237,7 +237,7 @@ export class DemoStation {
       return [
         `ok devaddr=${t.devaddr ?? "none"} nwkskey=${t.nwkskey ?? "none"} appskey=${t.appskey ?? "none"} eui=${t.eui} ` +
           `status_s=${t.status_s} position_s=${t.position_s} visit_s=${t.visit_s} active=${active ? 1 : 0} ` +
-          `state=${active ? (this.trackerState ?? "waiting") : "off"} queued=${t.queued} refused=0 discovers=0 unanswered=0 complete=0 partial=0 lost=0 ` +
+          `state=${active ? (this.trackerState ?? "waiting") : "off"} queued=${t.queued} stored=${this.reports.length} capacity=2550 overwritten=0 discovers=0 unanswered=0 complete=0 partial=0 lost=0 ` +
           `frames_confirmed=0 messages_confirmed=${this.confirmed} next_visit_s=${active && t.queued > 0 ? 20 : 0}`,
       ];
     }

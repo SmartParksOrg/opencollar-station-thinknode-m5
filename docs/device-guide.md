@@ -42,8 +42,8 @@ A tracker shows how many of its messages wait for a station:
 
 | Line | Meaning |
 | --- | --- |
-| Large number | Messages waiting to be offloaded |
-| Confirmed | Messages a station has stored and confirmed since the device started |
+| Large number | Messages in the log that wait to be offloaded. They are kept in flash: switching the device off does not lose them |
+| Confirmed | Messages in the log that a station has stored and confirmed |
 | Last | How the last visit to a station ended, and how long ago: complete, partial (something is left) or lost |
 | Next | When the tracker looks for a station again; "-" when nothing waits |
 

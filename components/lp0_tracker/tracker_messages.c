@@ -62,41 +62,14 @@ tracker_fix_t tracker_fix_check(int64_t asked_ms, int64_t now_ms, bool has_fix, 
     return now_ms - asked_ms >= allowed_ms ? TRACKER_FIX_NONE : TRACKER_FIX_WAIT;
 }
 
-bool tracker_queue_add(tracker_queue_t *queue, uint8_t port, const uint8_t message[TRACKER_MESSAGE_BYTES],
-                       uint32_t unix_seconds)
+size_t tracker_records_payload(const tracker_record_t *records, size_t count, uint8_t *out, size_t capacity)
 {
-    if (queue->count >= TRACKER_QUEUE_RECORDS) {
-        queue->refused++;
-        return false;
-    }
-    tracker_record_t *record = &queue->records[queue->count++];
-    record->port = port;
-    memcpy(record->message, message, TRACKER_MESSAGE_BYTES);
-    record->unix_seconds = unix_seconds;
-    return true;
-}
-
-void tracker_queue_remove(tracker_queue_t *queue, size_t first, size_t count)
-{
-    if (first >= queue->count) {
-        return;
-    }
-    if (count > queue->count - first) {
-        count = queue->count - first;
-    }
-    memmove(&queue->records[first], &queue->records[first + count],
-            (queue->count - first - count) * sizeof(queue->records[0]));
-    queue->count -= count;
-}
-
-size_t tracker_records_payload(const tracker_queue_t *queue, size_t first, size_t count, uint8_t *out, size_t capacity)
-{
-    if (first > queue->count || count > queue->count - first || count * TRACKER_RECORD_BYTES > capacity) {
+    if (count * TRACKER_RECORD_BYTES > capacity) {
         return 0;
     }
     size_t offset = 0;
     for (size_t i = 0; i < count; i++) {
-        const tracker_record_t *record = &queue->records[first + i];
+        const tracker_record_t *record = &records[i];
         out[offset++] = record->port;
         memcpy(out + offset, record->message, TRACKER_MESSAGE_BYTES);
         offset += TRACKER_MESSAGE_BYTES;

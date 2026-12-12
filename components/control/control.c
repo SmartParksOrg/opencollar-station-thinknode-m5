@@ -379,11 +379,13 @@ static void on_tracker(const context_t *context, const char *arguments)
         lp0_tracker_get_counts(&counts);
         respond(context,
                 "ok devaddr=%s nwkskey=%s appskey=%s eui=%s status_s=%" PRIu32 " position_s=%" PRIu32 " visit_s=%" PRIu32
-                " active=%d state=%s queued=%" PRIu32 " refused=%" PRIu32 " discovers=%" PRIu32 " unanswered=%" PRIu32
+                " active=%d state=%s queued=%" PRIu32 " stored=%" PRIu32 " capacity=%" PRIu32 " overwritten=%" PRIu32
+                " discovers=%" PRIu32 " unanswered=%" PRIu32
                 " complete=%" PRIu32 " partial=%" PRIu32 " lost=%" PRIu32 " frames_confirmed=%" PRIu32
                 " messages_confirmed=%" PRIu32 " next_visit_s=%" PRIu32,
                 address, network_key, application_key, eui, settings.status_seconds, settings.position_seconds,
-                settings.visit_seconds, (int)lp0_tracker_active(), lp0_tracker_state(), counts.queued, counts.refused,
+                settings.visit_seconds, (int)lp0_tracker_active(), lp0_tracker_state(), counts.queued, counts.stored,
+                counts.capacity, counts.overwritten,
                 counts.discovers, counts.unanswered, counts.visits_complete, counts.visits_partial, counts.visits_lost,
                 counts.frames_confirmed, counts.messages_confirmed, counts.next_visit_seconds);
     } else if (strncmp(arguments, "set ", 4) == 0) {

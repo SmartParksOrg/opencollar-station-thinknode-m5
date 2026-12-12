@@ -405,7 +405,7 @@
           <button id="tracker-log-download" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download log</button>
           <button id="tracker-log-erase" class="danger"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Erase log</button>
         </div>
-        <p class="hint" id="tracker-log-note" aria-live="polite">The list shows the whole log, the newest report first. It holds up to 120 reports, until the tracker restarts.</p>
+        <p class="hint" id="tracker-log-note" aria-live="polite">The list shows the newest 120 reports of the log. The log is kept in flash and survives a restart; when it is full, the oldest reports make room.</p>
       </section>
 
       <section class="card" id="heard-card" hidden>
@@ -1010,7 +1010,7 @@
     // A device in tracker mode is shown as a tracker: what it is doing, where it is and what it
     // reported. What only a station has makes room.
     let mapShown = "";
-    const LOG_REPORTS = 120;  // all a tracker remembers
+    const LOG_REPORTS = 120;  // the most a tracker gives of its log at once
     let logShown = { state: "", reports: [] };
     const showTrackerView = async (status, tracker) => {
       const isTracker = status.mode === "lp0_tracker" && tracker !== null;
@@ -1024,7 +1024,8 @@
       pairs($("tracker-counts"), {
         "Doing": tracker.state,
         "Reports waiting": tracker.queued,
-        "Reports confirmed": tracker.messages_confirmed,
+        "Reports confirmed": Number(tracker.stored) - Number(tracker.queued),
+        "Reports in the log": `${tracker.stored} of ${tracker.capacity}`,
         "Next look for a station": tracker.state !== "waiting" ? "now" : Number(tracker.queued) === 0 ? "when there is a report" : next > 0 ? `in ${span(next)}` : "now",
         "Visits": `${tracker.complete} complete, ${tracker.partial} partial, ${tracker.lost} lost`,
         "Looked for a station": `${tracker.discovers} times, ${tracker.unanswered} unanswered`,
@@ -1050,8 +1051,8 @@
         ? "The map comes from openstreetmap.org, which gets the position to draw it."
         : "No position yet. A position report is made once the GNSS receiver has a fix.";
 
-      // The whole log, read again only when the tracker made a report or a station confirmed some.
-      const logState = [tracker.queued, tracker.refused, tracker.messages_confirmed, tracker.frames_confirmed].join("/");
+      // The log, read again only when the tracker made a report or a station confirmed some.
+      const logState = [tracker.queued, tracker.stored, tracker.overwritten, tracker.frames_confirmed].join("/");
       if (logState !== logShown.state) logShown = { state: logState, reports: (await station.trackerReports(LOG_REPORTS)) ?? [] };
       const reports = logShown.reports;
       $("tracker-reports-note").hidden = reports.length > 0;

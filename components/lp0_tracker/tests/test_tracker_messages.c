@@ -69,42 +69,24 @@ static void test_messages(void)
 
 static void test_records(void)
 {
-    static tracker_queue_t queue;
-    uint8_t message[TRACKER_MESSAGE_BYTES];
+    static tracker_record_t records[TRACKER_FRAME_RECORDS + 1];
     uint8_t payload[TRACKER_PAYLOAD_MAX];
-    memset(&queue, 0, sizeof(queue));
 
     /* The flash log example of the documentation: a position of port 13, stored 7 seconds after its fix. */
-    tracker_message_position(1701339964, 520987132, 51254909, 12, message);
-    CHECK(tracker_queue_add(&queue, TRACKER_PORT_POSITION, message, 1701339971));
-    CHECK(tracker_records_payload(&queue, 0, 1, payload, sizeof(payload)) == TRACKER_RECORD_BYTES);
+    records[0] = (tracker_record_t){.port = TRACKER_PORT_POSITION, .unix_seconds = 1701339971};
+    tracker_message_position(1701339964, 520987132, 51254909, 12, records[0].message);
+    CHECK(tracker_records_payload(records, 1, payload, sizeof(payload)) == TRACKER_RECORD_BYTES);
     CHECK(equals_hex(payload, TRACKER_RECORD_BYTES, "0D930E3C636865FCA10D1F7D160E030C0043636865"));
 
     /* Eleven records fill a frame as the collar firmware fills it. */
     CHECK(TRACKER_FRAME_RECORDS == 11);
-    for (uint32_t i = 1; i < 30; i++) {
-        tracker_message_position(1701340000 + i, (int32_t)i, 0, 5, message);
-        CHECK(tracker_queue_add(&queue, TRACKER_PORT_POSITION, message, 1701340000 + i));
+    for (uint32_t i = 1; i <= TRACKER_FRAME_RECORDS; i++) {
+        records[i] = (tracker_record_t){.port = TRACKER_PORT_POSITION, .unix_seconds = 1701340000 + i};
+        tracker_message_position(1701340000 + i, (int32_t)i, 0, 5, records[i].message);
     }
-    CHECK(tracker_records_payload(&queue, 0, TRACKER_FRAME_RECORDS, payload, sizeof(payload)) == 231);
-    CHECK(tracker_records_payload(&queue, 0, TRACKER_FRAME_RECORDS + 1, payload, sizeof(payload)) == 0);
-    CHECK(tracker_records_payload(&queue, 25, 6, payload, sizeof(payload)) == 0); /* only five are left there */
+    CHECK(tracker_records_payload(records, TRACKER_FRAME_RECORDS, payload, sizeof(payload)) == 231);
+    CHECK(tracker_records_payload(records, TRACKER_FRAME_RECORDS + 1, payload, sizeof(payload)) == 0);
     CHECK(payload[TRACKER_RECORD_BYTES] == TRACKER_PORT_POSITION && payload[TRACKER_RECORD_BYTES + 7] == 1);
-
-    /* Records leave from anywhere; the others keep their order. */
-    tracker_queue_remove(&queue, 1, 10);
-    CHECK(queue.count == 20 && queue.records[0].unix_seconds == 1701339971 && queue.records[1].unix_seconds == 1701340011);
-    tracker_queue_remove(&queue, 18, 50);
-    CHECK(queue.count == 18);
-    tracker_queue_remove(&queue, 40, 1);
-    CHECK(queue.count == 18);
-
-    /* A full queue refuses and counts; it never overwrites. */
-    while (queue.count < TRACKER_QUEUE_RECORDS) {
-        CHECK(tracker_queue_add(&queue, TRACKER_PORT_STATUS, message, 5));
-    }
-    CHECK(!tracker_queue_add(&queue, TRACKER_PORT_STATUS, message, 6) && queue.refused == 1);
-    CHECK(queue.records[0].unix_seconds == 1701339971);
 }
 
 static void test_waiting_for_a_fix(void)

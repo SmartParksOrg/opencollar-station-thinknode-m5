@@ -492,7 +492,7 @@ static void fill_offload(screen_offload_t *offload)
         lp0_tracker_counts_t counts;
         lp0_tracker_get_counts(&counts);
         offload->number = counts.queued;
-        offload->confirmed = counts.messages_confirmed;
+        offload->confirmed = counts.stored - counts.queued; /* in the log, so a restart keeps the number */
         offload->next_seconds = counts.next_visit_seconds;
         offload->has_last = counts.last_visit != NULL;
         offload->last_end = counts.last_visit;

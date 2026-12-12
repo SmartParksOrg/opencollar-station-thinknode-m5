@@ -30,6 +30,7 @@ static flog_t s_log;
 static SemaphoreHandle_t s_lock;
 static nvs_handle_t s_nvs;
 static uint32_t s_first_unacknowledged;
+static uint32_t s_tracker_offset; /* where the tracker's end of the partition starts; 0: it has none */
 
 static int flash_read(void *context, uint32_t offset, void *bytes, size_t length)
 {
@@ -44,6 +45,42 @@ static int flash_write(void *context, uint32_t offset, const void *bytes, size_t
 static int flash_erase(void *context, uint32_t offset)
 {
     return esp_partition_erase_range(s_partition, offset, s_partition->erase_size) == ESP_OK ? 0 : -EIO;
+}
+
+/* The same three for the tracker's end of the partition. */
+static int tracker_read(void *context, uint32_t offset, void *bytes, size_t length)
+{
+    return flash_read(context, s_tracker_offset + offset, bytes, length);
+}
+
+static int tracker_write(void *context, uint32_t offset, const void *bytes, size_t length)
+{
+    return flash_write(context, s_tracker_offset + offset, bytes, length);
+}
+
+static int tracker_erase(void *context, uint32_t offset)
+{
+    return flash_erase(context, s_tracker_offset + offset);
+}
+
+static flog_flash_t tracker_flash(void)
+{
+    return (flog_flash_t){
+        .read = tracker_read,
+        .write = tracker_write,
+        .erase_sector = tracker_erase,
+        .size_bytes = FRAME_LOG_TRACKER_BYTES,
+        .sector_bytes = s_partition->erase_size,
+    };
+}
+
+bool frame_log_tracker_flash(flog_flash_t *flash)
+{
+    if (s_tracker_offset == 0) {
+        return false;
+    }
+    *flash = tracker_flash();
+    return true;
 }
 
 /* The station's settings partition. One that cannot be read holds nothing usable. */
@@ -75,13 +112,27 @@ esp_err_t frame_log_init(void)
     const esp_err_t ack_err = nvs_get_u32(s_nvs, NVS_FIRST_UNACKED, &s_first_unacknowledged);
     ESP_RETURN_ON_FALSE(ack_err == ESP_OK || ack_err == ESP_ERR_NVS_NOT_FOUND, ack_err, TAG, "acknowledge mark");
 
-    const flog_flash_t flash = {
+    ESP_RETURN_ON_FALSE(s_partition->size > 2 * FRAME_LOG_TRACKER_BYTES, ESP_ERR_INVALID_SIZE, TAG,
+                        "the %s partition is too small", FRAMES_PARTITION);
+    flog_flash_t flash = {
         .read = flash_read,
         .write = flash_write,
         .erase_sector = flash_erase,
-        .size_bytes = s_partition->size,
+        .size_bytes = s_partition->size - FRAME_LOG_TRACKER_BYTES,
         .sector_bytes = s_partition->erase_size,
     };
+    /* A station that ran before the end was set aside may have frames there. They are kept:
+       the frame log then has the whole partition, and a tracker has no log until it is cleared. */
+    s_tracker_offset = flash.size_bytes;
+    const flog_flash_t end = tracker_flash();
+    static flog_t in_the_end;
+    ESP_RETURN_ON_FALSE(flog_open(&in_the_end, &end, 0) == 0, ESP_FAIL, TAG, "open the end");
+    if (in_the_end.records > 0) {
+        ESP_LOGW(TAG, "%lu stored frames lie where a tracker's log goes: take them off and clear the log",
+                 (unsigned long)in_the_end.records);
+        s_tracker_offset = 0;
+        flash.size_bytes = s_partition->size;
+    }
     ESP_RETURN_ON_FALSE(flog_open(&s_log, &flash, floor) == 0, ESP_FAIL, TAG, "open");
     if (s_log.records == 0 && s_log.write_offset != 0) {
         /* Bytes of another firmware and not one record of ours: nothing to lose. */
