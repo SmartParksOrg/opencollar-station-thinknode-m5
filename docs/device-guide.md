@@ -154,9 +154,9 @@ Whose firmware this is and which version runs.
 
 ![The Bluetooth code](screens/code.png)
 
-Hold ">" until this screen shows. Type the four digits on the Manage page, under Bluetooth. The code is new every time Bluetooth is switched on, and three wrong codes switch it off.
+Hold ">" until this screen shows. Type the four digits on the Manage page, under Bluetooth. The code is new every time Bluetooth is switched on, and three wrong codes switch it off. A press on "O", or holding ">" again, puts the code away and switches Bluetooth off.
 
-For a station in a remote place the Manage page has two settings, both off at first. With **Bluetooth always on** the station can be reached without a press; a phone may need a few seconds to find it, and holding ">" shows the code. With **Connect without a code** no code is asked. Then anyone in range can read and change everything, so use it only where nobody else comes.
+For a station in a remote place the Manage page has two settings, both off at first. With **Bluetooth always on** the station can be reached without a press; a phone may need a few seconds to find it, and holding ">" shows the code; a press on "O" puts it away again, with Bluetooth still on. With **Connect without a code** no code is asked. Then anyone in range can read and change everything, so use it only where nobody else comes.
 
 ## The lights
 

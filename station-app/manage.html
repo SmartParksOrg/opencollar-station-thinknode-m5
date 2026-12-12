@@ -114,6 +114,14 @@
     .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.8rem 0.9rem; }
     .fields + .row, .field + .fields, .fields + .fields { margin-top: 0.9rem; }
     /* A value on a scale: a slider to go far, a minus and a plus to go one step, and the value in words. */
+    /* A label that takes two lines does not push its control below its neighbour's. */
+    .fields:not(.scales) { align-items: end; }
+    .hint + .row { margin-top: 0.9rem; }
+    /* Explanations wait behind the card's "i". */
+    .card:not(.explained) .hint.more { display: none; }
+    .card > header > h2:only-child { flex: 1; }
+    button.info { width: 1.7rem; height: 1.7rem; min-height: 0; padding: 0; margin-left: 0.5rem; border-radius: 50%; font: italic 600 0.95rem Georgia, serif; color: var(--muted-foreground); }
+    button.info[aria-expanded="true"] { color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); }
     .fields.scales { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
     .tuner {
       display: grid; grid-template-columns: var(--control) 1fr var(--control); align-items: center; gap: 0.35rem 0.5rem;
@@ -261,8 +269,9 @@
       .row > button:not(.square) { flex: 1 1 8rem; }
       .fields { grid-template-columns: 1fr 1fr; } /* two to a row */
       input.key { flex: 1 1 100%; min-width: 0; }
-      .segments { display: flex; }
-      .segments button { flex: 1; min-width: 0; padding: 0 0.25rem; font-size: 0.9rem; }
+      .segments { display: flex; flex-wrap: wrap; }
+      .segments button { flex: 1 1 40%; min-width: 0; padding: 0 0.25rem; font-size: 0.9rem; } /* four modes: two rows, so no name is cut */
+      .field.long { grid-column: 1 / -1; } /* a value that needs the whole width to be read */
       .device { top: 0.4rem; gap: 0.6rem; padding: 0.5rem 0.55rem 0.5rem 0.7rem; }
       .device .chip span { display: none; } /* the icon alone says how it is connected */
       .device .chip { padding: 0.4rem; }
@@ -352,7 +361,7 @@
           <button id="connect-demo" class="demo"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>As a station</button>
           <button id="connect-demo-tracker" class="demo"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>As a tracker</button>
         </div>
-        <p class="hint">A made-up device, to try this page without an M5. It starts as an LP0 station or as an LP0 tracker, and can change its mode like a real one.</p>
+        <p class="hint more">A made-up device, to try this page without an M5.</p>
       </section>
     </div>
 
@@ -405,7 +414,8 @@
           <button id="tracker-log-download" class="quiet"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download log</button>
           <button id="tracker-log-erase" class="danger"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Erase log</button>
         </div>
-        <p class="hint" id="tracker-log-note" aria-live="polite">The list shows the newest 120 reports of the log. The log is kept in flash and survives a restart; when it is full, the oldest reports make room.</p>
+        <p class="hint" id="tracker-log-note" aria-live="polite"></p>
+        <p class="hint more">The list shows the newest 120 reports. The log is kept in flash and survives a restart; when it is full, the oldest reports make room.</p>
       </section>
 
       <section class="card" id="heard-card" hidden>
@@ -472,7 +482,7 @@
         <div class="row">
           <button id="save-place"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
         </div>
-        <p class="hint">Reply slots as set in the trackers. Stations near each other need different ids.</p>
+        <p class="hint more">Reply slots as set in the trackers. Stations near each other need different ids.</p>
 
         <hr class="split">
         <div class="fields">
@@ -543,7 +553,7 @@
         <div class="row">
           <button id="save-radio"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
         </div>
-        <p class="hint">Must match the trackers, except the power.</p>
+        <p class="hint more">Must match the trackers, except the power.</p>
 
         <hr class="split">
         <div class="row">
@@ -557,7 +567,7 @@
 
       <section class="card" id="gnss-card" hidden>
         <header><h2>GNSS</h2></header>
-        <p class="hint">How long the receiver looks for a fix before it sleeps again. A hot fix follows a recent one and is quick; a cold fix is the first after a start, after a long sleep, or after hot fixes that failed.</p>
+        <p class="hint more">How long the receiver looks for a fix before it sleeps again. A hot fix follows a recent one; a cold fix is the first after a start, a long sleep, or hot fixes that failed.</p>
         <dl id="gnss-search"></dl>
         <div class="fields">
           <div class="field">
@@ -577,32 +587,32 @@
           <label class="check"><input type="checkbox" id="gnss-always">Keep the receiver awake</label>
           <button id="save-gnss"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
         </div>
-        <p class="hint">Cold fixes that keep failing are tried less often, up to once an hour. On the battery the receiver sleeps below 3.3 V and wakes again at 3.5 V.</p>
+        <p class="hint more">Cold fixes that keep failing are tried less often, up to once an hour. On the battery the receiver sleeps below 3.3 V and wakes again at 3.5 V.</p>
       </section>
 
       <section class="card" id="bluetooth-card" hidden>
         <header><h2>Bluetooth</h2></header>
-        <p class="hint">For a station in a remote place that you want to read from a phone without touching it. Leave both as they are where other people come.</p>
+        <p class="hint more">For a station in a remote place, to read it from a phone without touching it.</p>
         <div class="row">
           <label class="check"><input type="checkbox" id="ble-always">Bluetooth always on</label>
         </div>
-        <p class="hint">On from the start and never off by itself. The station shows itself about once a second, so finding it takes a few seconds; this costs some battery all day. With a code, hold the &gt; button to see it.</p>
+        <p class="hint more">Always on: finding the station takes a few seconds, and it costs some battery all day. With a code, hold the &gt; button to see it.</p>
         <div class="row">
           <label class="check"><input type="checkbox" id="ble-no-code">Connect without a code</label>
         </div>
-        <p class="hint" id="ble-note" aria-live="polite">Without a code anyone in range can read the cluster key, change settings, clear the station and install firmware.</p>
+        <p class="hint" id="ble-note" aria-live="polite">Without a code anyone in range can read and change everything.</p>
       </section>
 
       <section class="card" id="tracker" hidden>
         <header><h2>Tracker settings</h2></header>
-        <p class="hint">What this M5 is as an LP0 tracker. It made itself a device address and session keys; register them in Protect, or enter your own. The cluster key, reply slots and radio settings are those of the LP0 card above.</p>
+        <p class="hint more">This M5 as an LP0 tracker. It made itself a device address and session keys; register them in Protect, or enter your own. The cluster key, reply slots and radio settings are those of the LP0 card.</p>
         <h3>Credentials</h3>
         <div class="fields">
           <div class="field">
             <label for="tracker-devaddr">Device address</label>
             <input class="key" id="tracker-devaddr" autocomplete="off" spellcheck="false" placeholder="8 hex digits" maxlength="8">
           </div>
-          <div class="field">
+          <div class="field long">
             <label for="tracker-eui">Tracker EUI</label>
             <input class="key" id="tracker-eui" autocomplete="off" spellcheck="false" placeholder="16 hex digits" maxlength="16">
           </div>
@@ -1174,6 +1184,15 @@
         eye.setAttribute("aria-pressed", String(visible));
         eye.setAttribute("aria-label", visible ? "Hide the key" : "Show the key");
       });
+    }
+    // A card's explanations show when its "i" is pressed.
+    for (const card of document.querySelectorAll(".card")) {
+      if (!card.querySelector(".hint.more")) continue;
+      const info = Object.assign(document.createElement("button"), { className: "info quiet", type: "button", textContent: "i" });
+      info.setAttribute("aria-label", "Explain");
+      info.setAttribute("aria-expanded", "false");
+      info.addEventListener("click", () => info.setAttribute("aria-expanded", String(card.classList.toggle("explained"))));
+      card.querySelector("header").append(info);
     }
     for (const copy of document.querySelectorAll("[data-copies]")) {
       copy.addEventListener("click", guard(async () => {
