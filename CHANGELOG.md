@@ -61,6 +61,7 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - An identity screen on the device (D111): a tracker's device address, or in every other mode the station EUI, twice as large as other text. It shows for eight seconds at start, after the logo, and is one of the screens of button B. Tried on unit A as a tracker; the station's side is not confirmed on a device.
 - A night's reports offloaded in one visit (2026-12-12): 30 reports from unit A to unit B, none missing, recorded in `docs/hardware/thinknode-m5.md`.
 - Hot and cold GNSS fixes (D114): a search for a fix has a time limit, 200 seconds for a cold fix and 65 for a hot one, with a cold fix after four hot ones that failed or after two hours without a fix. Cold fixes that keep failing are tried less often, up to once an hour. On the battery the receiver sleeps below 3.3 V and searches again from 3.5 V. `gnss get` and `gnss set` read and change the times, the Manage page has a GNSS card for them, and the GNSS screen says how long the last fix took. On unit B a cold search ended at its time limit; a fix, a hot fix and the battery limit are not tried on a device.
+- Two Bluetooth settings for a station in a remote place (D118), on the Manage page and as `ble always` and `ble code`: Bluetooth always on, shown about once a second to spare the battery, and connecting without a code. Both are off at first.
 
 ### Changed
 

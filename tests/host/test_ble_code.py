@@ -33,6 +33,25 @@ class BleCodeTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(" 0 failures", result.stdout)
 
+    def test_the_policy(self) -> None:
+        """When Bluetooth is on, and how often it shows itself (D118)."""
+        compiler = shutil.which("cc")
+        if compiler is None:
+            raise FileNotFoundError("no C compiler: the host tests need cc")
+        with tempfile.TemporaryDirectory() as folder:
+            program = Path(folder) / "test_ble_policy"
+            subprocess.run(
+                [
+                    compiler, "-std=c11", "-Wall", "-Wextra", "-Werror",
+                    f"-I{COMPONENT / 'include'}",
+                    str(COMPONENT / "ble_policy.c"), str(COMPONENT / "tests" / "test_ble_policy.c"),
+                    "-o", str(program),
+                ],
+                check=True,
+            )  # fmt: skip
+            result = subprocess.run([str(program)], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

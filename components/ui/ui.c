@@ -241,8 +241,12 @@ static void fill_menu_context(menu_context_t *context)
 
 static void toggle_bluetooth(void)
 {
-    ESP_LOGI(TAG, "Bluetooth %s", transfer_ble_is_on() ? "off" : "on");
-    if (transfer_ble_is_on()) {
+    /* A station whose Bluetooth is always on (D118) is opened and closed, not switched off. */
+    const bool on = transfer_ble_always() ? transfer_ble_is_open() : transfer_ble_is_on();
+    ESP_LOGI(TAG, "Bluetooth %s", on ? "off" : "on");
+    if (on && transfer_ble_always()) {
+        transfer_ble_rest();
+    } else if (on) {
         transfer_ble_off();
     } else if (transfer_ble_on(BLUETOOTH_MINUTES) != ESP_OK) {
         ESP_LOGE(TAG, "Bluetooth did not start");
@@ -589,7 +593,8 @@ static bool blue_led_wanted(int64_t now_ms, int64_t *frame_until_ms)
     bool on = false;
     if (transfer_ble_unlocked()) {
         on = true;
-    } else if (transfer_ble_is_on()) {
+    } else if (transfer_ble_is_open()) {
+        /* Not while it only waits to be found (D118): a blink all day costs battery. */
         on = now_ms % LED_WAIT_PERIOD_MS < LED_WAIT_ON_MS;
     }
     if (*frame_until_ms == 0 && atomic_exchange(&s_frame_seen, false)) {

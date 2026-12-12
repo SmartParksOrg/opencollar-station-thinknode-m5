@@ -466,8 +466,17 @@ static void on_ble(const context_t *context, const char *arguments)
         respond(context, "ok ble=0");
     } else if (strcmp(arguments, "on") == 0 || (sscanf(arguments, "on %u", &minutes) == 1 && minutes > 0 && minutes <= 1440)) {
         respond(context, transfer_ble_on(minutes) == ESP_OK ? "ok ble=1" : "err bluetooth");
+    } else if (strcmp(arguments, "get") == 0) {
+        respond(context, "ok ble=%d always=%d code=%d", (int)transfer_ble_is_on(), (int)transfer_ble_always(),
+                (int)transfer_ble_code_needed());
+    } else if (strcmp(arguments, "always on") == 0 || strcmp(arguments, "always off") == 0) {
+        const bool always = strcmp(arguments, "always on") == 0;
+        respond(context, transfer_ble_set_always(always) == ESP_OK ? "ok always=%d" : "err bluetooth", (int)always);
+    } else if (strcmp(arguments, "code on") == 0 || strcmp(arguments, "code off") == 0) {
+        const bool needed = strcmp(arguments, "code on") == 0;
+        respond(context, transfer_ble_set_code_needed(needed) == ESP_OK ? "ok code=%d" : "err flash", (int)needed);
     } else {
-        respond(context, "err usage ble on [minutes] | ble off");
+        respond(context, "err usage ble on [minutes] | ble off | ble get | ble always on|off | ble code on|off");
     }
 }
 

@@ -131,7 +131,7 @@ What can be done now. For a tracker: "send now" makes a status report, takes a n
 | Line | Choice |
 | --- | --- |
 | Mode | Opens the list of modes |
-| Bluetooth | On for ten minutes, or off |
+| Bluetooth | On for ten minutes, or off. With Bluetooth always on: easy to find and with its code for ten minutes, or back to waiting |
 | GNSS | Saving power, or always on |
 | LP0 power | The transmit power: 2, 10, 14 or 22 dBm. Choose what the place allows |
 | Sound | A short sound for every frame an LP0 station stores. Off unless switched on |
@@ -156,13 +156,15 @@ Whose firmware this is and which version runs.
 
 Hold ">" until this screen shows. Type the four digits on the Manage page, under Bluetooth. The code is new every time Bluetooth is switched on, and three wrong codes switch it off.
 
+For a station in a remote place the Manage page has two settings, both off at first. With **Bluetooth always on** the station can be reached without a press; a phone may need a few seconds to find it, and holding ">" shows the code. With **Connect without a code** no code is asked. Then anyone in range can read and change everything, so use it only where nobody else comes.
+
 ## The lights
 
 | Light | Meaning |
 | --- | --- |
 | Blue, three blinks | The device has started |
 | Blue, a short blink | A frame was received |
-| Blue, a flash every two seconds | Bluetooth waits for a host |
+| Blue, a flash every two seconds | Bluetooth waits for a host, in the minutes after a press |
 | Blue, steady | A host is connected over Bluetooth |
 | Red, with the cable in | The board's own charging light |
 | Red, a flash every five seconds on the battery | The battery is low |

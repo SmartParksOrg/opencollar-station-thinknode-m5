@@ -126,9 +126,11 @@ Radio settings that every unit must confirm (D24), as unit B did with its first 
 | Sound from the buzzer (D107) | | | |
 | An offload of a night's reports, with full frames of two fragments | A and B | 2026-12-12 | Unit A collected reports for nine hours with unit B off, and offloaded them in one visit when unit B came on: three frames of 244, 244 and 181 bytes in one window, with 11, 11 and 8 reports. Decrypted with unit A's keys: 19 status reports, one at every half hour without a gap, and 11 positions. Unit A's own counts were not noted |
 | An offload of more than one window | | | Needs more than five frames, so more than 55 reports waiting |
-| Front light on at start (D117): lit from the start, off 30 s after the first screen | | | |
-| The log screen (D116) in tracker and in station mode: its numbers agree with `tracker get` and with the stored frames a host reads | | | |
-| Tracker log in flash (D115): reports survive switching the unit off and on, those a station confirmed stay marked and are not offloaded again, and `tracker clear` empties the log | | | |
+| Front light on at start (D117): lit from the start, off 30 s after the first screen | A, B | 2026-12-12 | Yes, seen by Tim |
+| Bluetooth always on and without a code (D118): reached from a phone without a press, found within some seconds, no code asked; the settings survive a restart | | | |
+| What Bluetooth always on costs on the battery, against a station with Bluetooth off | | | |
+| The log screen (D116) in tracker and in station mode: its numbers agree with `tracker get` and with the stored frames a host reads | A, B | 2026-12-12 | The screens show and read well, seen by Tim; the numbers were not compared |
+| Tracker log in flash (D115): reports survive switching the unit off and on, those a station confirmed stay marked and are not offloaded again, and `tracker clear` empties the log | A | 2026-12-12 | In part: a report and its confirmed mark stayed over restarts by the cable and over a firmware update. Not tried: the knob with reports waiting, and `tracker clear` |
 | Current of the station: waiting for a tracker, in a visit, with GNSS asleep | | | |
 | Bluetooth: visible after a long press, the code on the screen accepted, `status` answered; an LP0 offload still works while it is on | B | 2026-12-11 | Manage page from Chrome on Windows: the code is asked and accepted, the status follows, the code shows again after a disconnect, three wrong codes switch Bluetooth off. With the earlier pairing, Chrome on Windows never asked for the code; it worked only after pairing in the system's settings (D87). Not tried during an LP0 offload |
 | Bluetooth with many stored frames: the Manage page opens and lists the newest stored frames (D109) | B | 2026-12-12 | With 55 stored frames, three of them of 244 bytes, the page did not open after the code, from a phone or a computer. With commands in a task of their own it opens |

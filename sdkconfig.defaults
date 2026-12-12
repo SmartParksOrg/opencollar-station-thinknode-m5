@@ -34,3 +34,5 @@ CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
 # No pairing: a host gives the code on the station's screen instead (docs/decisions.md, D87).
 CONFIG_BT_NIMBLE_SECURITY_ENABLE=n
 CONFIG_BT_NIMBLE_ATT_PREFERRED_MTU=247
+# The Bluetooth controller sleeps between its events: a station that is always visible (D118) spends little on it
+CONFIG_BT_CTRL_MODEM_SLEEP=y
