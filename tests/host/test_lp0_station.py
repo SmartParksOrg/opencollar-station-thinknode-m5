@@ -45,6 +45,27 @@ class Lp0StationTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn(" 0 failures", result.stdout)
 
+    def test_the_summary_of_stored_frames(self) -> None:
+        compiler = shutil.which("cc")
+        if compiler is None:
+            raise FileNotFoundError("no C compiler: the host tests need cc")
+        capture = ROOT / "components" / "capture"
+        with tempfile.TemporaryDirectory() as folder:
+            program = Path(folder) / "test_stored_summary"
+            subprocess.run(
+                [
+                    compiler, "-std=c11", "-D_POSIX_C_SOURCE=200809L", "-Wall", "-Wextra", "-Werror",
+                    f"-I{STATION / 'include'}", f"-I{capture / 'include'}",
+                    str(capture / "station_line.c"), str(STATION / "stored_summary.c"),
+                    str(STATION / "tests" / "test_stored_summary.c"),
+                    "-o", str(program),
+                ],
+                check=True,
+            )  # fmt: skip
+            result = subprocess.run([str(program)], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(" 0 failures", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -106,6 +106,30 @@ typedef struct {
  */
 void screen_draw_offload(const screen_offload_t *offload, const uint8_t *font, uint8_t *picture);
 
+/** What the log screen shows: what is in flash, for a tracker its own reports, for a station the frames it stored. */
+typedef struct {
+    bool tracker;             /**< an LP0 tracker; false for an LP0 station */
+    uint32_t number;          /**< drawn large: reports or frames in flash */
+    uint32_t full_percent;    /**< how full the log is */
+    bool has_newest;          /**< `newest_age_seconds` counts */
+    int64_t newest_age_seconds; /**< since the newest report was made or the newest frame received */
+    /* A tracker. */
+    uint32_t status;          /**< status reports in the log */
+    uint32_t positions;       /**< positions in the log */
+    uint32_t confirmed;       /**< reports a station has confirmed */
+    uint32_t waiting;         /**< reports no station has confirmed yet */
+    /* A station. */
+    uint32_t trackers;        /**< different trackers among the stored frames */
+    bool more_trackers;       /**< more of them than the station tells apart */
+    uint32_t not_taken;       /**< frames no host has confirmed to have */
+} screen_log_t;
+
+/**
+ * Draw the log screen: the number of reports or frames in flash three times as large as
+ * other text, and below it what they are. Times are those of the moment it is drawn.
+ */
+void screen_draw_log(const screen_log_t *log, const uint8_t *font, uint8_t *picture);
+
 /** What the identity screen shows: which device this is. */
 typedef struct {
     const char *mode;         /**< "LP1 monitor", "LP0 listen", "LP0 station" or "LP0 tracker", for the title */

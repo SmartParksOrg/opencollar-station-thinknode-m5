@@ -513,6 +513,44 @@ static void fill_offload(screen_offload_t *offload)
 #endif
 }
 
+/* What the log screen shows now: a tracker's reports in flash, or a station's stored frames. */
+static void fill_log(screen_log_t *shown)
+{
+    *shown = (screen_log_t){.tracker = tracker_active()};
+#if CONFIG_STATION_RADIO_TX_ENABLE
+    /* A time from before the device knew the time says nothing about how long ago it was. */
+    enum { A_REAL_TIME = 1700000000 };
+    const int64_t now = timekeeping_now(NULL);
+    int64_t newest = 0;
+    if (shown->tracker) {
+        lp0_tracker_counts_t counts;
+        lp0_tracker_get_counts(&counts);
+        shown->number = counts.stored;
+        shown->positions = counts.positions;
+        shown->status = counts.stored - counts.positions;
+        shown->waiting = counts.queued;
+        shown->confirmed = counts.stored - counts.queued;
+        shown->full_percent = counts.capacity == 0 ? 0 : (uint32_t)((uint64_t)counts.stored * 100 / counts.capacity);
+        newest = counts.newest_seconds;
+    } else {
+        frame_log_info_t frames;
+        frame_log_info(&frames);
+        lp0_station_log_t stored;
+        lp0_station_get_log(&stored);
+        shown->number = frames.records;
+        shown->full_percent = frames.used_percent;
+        const uint32_t unconfirmed =
+            frames.next_sequence > frames.first_unacknowledged ? frames.next_sequence - frames.first_unacknowledged : 0;
+        shown->not_taken = unconfirmed < frames.records ? unconfirmed : frames.records;
+        shown->trackers = stored.trackers;
+        shown->more_trackers = stored.more_trackers;
+        newest = stored.has_newest ? stored.newest_seconds : 0;
+    }
+    shown->has_newest = newest >= A_REAL_TIME && now >= newest;
+    shown->newest_age_seconds = shown->has_newest ? now - newest : 0;
+#endif
+}
+
 /* True when the offload screen would show other numbers than it does. Times alone do not count. */
 static bool offload_differs(const screen_offload_t *a, const screen_offload_t *b)
 {
@@ -573,7 +611,7 @@ static void ui_task(void *arg)
     static screen_identity_t identity_shown, identity_now;
     static char identity_eui_shown[17]; /* the EUI on the identity screen; what is shown only points at one */
     /* What button B chose: the status, or one of the screens beside it. */
-    enum { VIEW_STATUS, VIEW_OFFLOAD, VIEW_GNSS, VIEW_IDENTITY } view = VIEW_STATUS, view_on_screen = VIEW_STATUS;
+    enum { VIEW_STATUS, VIEW_OFFLOAD, VIEW_LOG, VIEW_GNSS, VIEW_IDENTITY } view = VIEW_STATUS, view_on_screen = VIEW_STATUS;
     int64_t start_identity_until_ms = -1; /* the identity screen of the start: -1 before it, 0 after it */
     const uint8_t *font = font_pbm_start + strlen(FONT_PBM_HEADER);
     uint8_t held_a = 0, held_b = 0;
@@ -644,11 +682,12 @@ static void ui_task(void *arg)
             toggle_bluetooth();
             refresh = true;
         } else if (press_b == PRESS_SHORT && !atomic_load(&s_code_shown)) {
-            /* The next screen: status, offload in the modes that have one, GNSS, identity, and round again. */
-            static const char *const NAMES[] = {"status", "offload", "GNSS", "identity"};
+            /* The next screen: status, offload and log in the modes that have them, GNSS, identity, and round again. */
+            static const char *const NAMES[] = {"status", "offload", "log", "GNSS", "identity"};
             const bool has_offload = station_active() || tracker_active();
             view = view == VIEW_STATUS ? (has_offload ? VIEW_OFFLOAD : VIEW_GNSS)
-                   : view == VIEW_OFFLOAD ? VIEW_GNSS
+                   : view == VIEW_OFFLOAD ? VIEW_LOG
+                   : view == VIEW_LOG     ? VIEW_GNSS
                    : view == VIEW_GNSS    ? VIEW_IDENTITY
                                           : VIEW_STATUS;
             ESP_LOGI(TAG, "button B: the %s screen", NAMES[view]);
@@ -745,8 +784,8 @@ static void ui_task(void *arg)
             }
             start_identity_until_ms = 0;
         }
-        if (view == VIEW_OFFLOAD && !(station_active() || tracker_active())) {
-            view = VIEW_STATUS; /* the mode has no offload any more */
+        if ((view == VIEW_OFFLOAD || view == VIEW_LOG) && !(station_active() || tracker_active())) {
+            view = VIEW_STATUS; /* the mode has no offload and no log any more */
         }
         if (view != VIEW_STATUS) {
             bool draw = refresh || view_on_screen != view;
@@ -763,6 +802,17 @@ static void ui_task(void *arg)
                 }
                 if (draw) {
                     offload_shown = offload_now;
+                }
+            } else if (view == VIEW_LOG) {
+                /* As it is at the press that asked for it; button A draws it again. */
+                draw = draw || refresh_if_stale;
+                if (draw && display_ok) {
+                    screen_log_t log;
+                    fill_log(&log);
+                    screen_draw_log(&log, font, picture);
+                    if (show(picture, false) != ESP_OK) {
+                        ESP_LOGE(TAG, "the display did not take the log screen");
+                    }
                 }
             } else if (view == VIEW_GNSS) {
                 /* As it is at the press that asked for it; button A draws it again. */

@@ -30,6 +30,7 @@ typedef struct {
     uint32_t records;
     uint32_t next_sequence;
     uint32_t free_bytes; /**< room for one more record, 0 when the log is full */
+    uint32_t used_percent; /**< how far the log is written, 100 when it is full */
     uint32_t first_unacknowledged; /**< the lowest sequence number a host has not confirmed */
 } frame_log_info_t;
 

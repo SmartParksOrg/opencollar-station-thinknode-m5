@@ -550,6 +550,8 @@ void lp0_tracker_get_counts(lp0_tracker_counts_t *counts)
     *counts = (lp0_tracker_counts_t){
         .queued = s_log.unconfirmed,
         .stored = s_log.records,
+        .positions = s_log.positions,
+        .newest_seconds = s_log.newest_seconds,
         .capacity = s_has_log ? tlog_capacity(&s_log) : 0,
         .overwritten = s_log.overwritten,
         .discovers = s_tracker.counters.discovers,

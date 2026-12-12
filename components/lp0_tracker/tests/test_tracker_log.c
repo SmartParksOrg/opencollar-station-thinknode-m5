@@ -98,8 +98,14 @@ static unsigned check_all(const tlog_t *log)
         CHECK(i == 0 || entries[i].id < entries[i - 1].id);
         unconfirmed += entries[i].confirmed ? 0 : 1;
     }
+    unsigned positions = 0;
+    for (size_t i = 0; i < count; i++) {
+        positions += entries[i].record.port == TRACKER_PORT_POSITION ? 1 : 0;
+    }
     CHECK(count == log->records);
     CHECK(unconfirmed == log->unconfirmed);
+    CHECK(positions == log->positions);
+    CHECK(log->newest_seconds == (count == 0 ? 0 : entries[0].record.unix_seconds));
     return (unsigned)count;
 }
 

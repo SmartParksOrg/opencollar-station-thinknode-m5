@@ -188,6 +188,57 @@ void screen_draw_offload(const screen_offload_t *offload, const uint8_t *font, u
     draw_text(picture, font, SCREEN_ROWS - 1, "> again       O next", false);
 }
 
+void screen_draw_log(const screen_log_t *log, const uint8_t *font, uint8_t *picture)
+{
+    enum { SCALE = 3, NUMBER_ROW = 2, DETAIL_ROW = 5, DETAILS = 5 };
+    char text[DETAILS][SCREEN_COLUMNS + 24];
+    char digits[12], age[24] = "";
+    memset(text, 0, sizeof(text));
+    memset(picture, 0, SCREEN_BYTES);
+
+    draw_text(picture, font, 0, " Log", true);
+    draw_text(picture, font, 1, log->tracker ? "  Reports in flash" : "  Frames in flash", false);
+    /* More digits than fit show as the most that do. */
+    snprintf(digits, sizeof(digits), "%" PRIu32, log->number);
+    if (strlen(digits) > SCREEN_CODE_DIGITS_MAX) {
+        snprintf(digits, sizeof(digits), "99999");
+    }
+    const int count = (int)strlen(digits);
+    const int left = (SCREEN_WIDTH - count * SCREEN_FONT_WIDTH * SCALE) / 2;
+    for (int i = 0; i < count; i++) {
+        draw_large(picture, font, left + i * SCREEN_FONT_WIDTH * SCALE, NUMBER_ROW * SCREEN_FONT_HEIGHT, SCALE, digits[i]);
+    }
+
+    const uint32_t full = log->full_percent > 100 ? 100 : log->full_percent;
+    if (log->has_newest) {
+        format_age(age, sizeof(age), log->newest_age_seconds);
+    }
+    if (log->tracker) {
+        snprintf(text[0], sizeof(text[0]), "Status     %" PRIu32, log->status);
+        snprintf(text[1], sizeof(text[1]), "Position   %" PRIu32, log->positions);
+        snprintf(text[2], sizeof(text[2]), "Confirmed  %" PRIu32, log->confirmed);
+        snprintf(text[3], sizeof(text[3]), "Waiting    %" PRIu32, log->waiting);
+        if (log->has_newest) {
+            snprintf(text[4], sizeof(text[4]), "Full %" PRIu32 " %%  new %s", full, age);
+        } else {
+            snprintf(text[4], sizeof(text[4]), "Full %" PRIu32 " %%", full);
+        }
+    } else {
+        snprintf(text[0], sizeof(text[0]), "Trackers   %" PRIu32 "%s", log->trackers, log->more_trackers ? "+" : "");
+        snprintf(text[1], sizeof(text[1]), "Not taken  %" PRIu32, log->not_taken);
+        snprintf(text[2], sizeof(text[2]), "Full       %" PRIu32 " %%", full);
+        if (log->has_newest) {
+            snprintf(text[3], sizeof(text[3]), "Newest     %s ago", age);
+        } else {
+            snprintf(text[3], sizeof(text[3]), "Newest     -");
+        }
+    }
+    for (int i = 0; i < DETAILS; i++) {
+        draw_text(picture, font, DETAIL_ROW + i, text[i], false);
+    }
+    draw_text(picture, font, SCREEN_ROWS - 1, "> again       O next", false);
+}
+
 /* Text at `scale` times its size, in the middle of the screen, with its top at text row `row`. */
 static void draw_large_centred(uint8_t *picture, const uint8_t *font, int row, int scale, const char *text, int count)
 {

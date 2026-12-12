@@ -52,6 +52,8 @@ typedef struct {
 typedef struct {
     uint32_t queued;             /**< messages in the log that no station has confirmed */
     uint32_t stored;             /**< messages in the log, confirmed or not */
+    uint32_t positions;          /**< of them positions; the others are status messages */
+    uint32_t newest_seconds;     /**< the Unix time of the newest message in the log; 0 for an empty log */
     uint32_t capacity;           /**< how many the log holds before the oldest make room */
     uint32_t overwritten;        /**< unconfirmed messages that made room for new ones */
     uint32_t discovers;

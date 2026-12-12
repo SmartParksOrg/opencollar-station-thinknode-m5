@@ -61,9 +61,37 @@ A station shows how many frames it holds for a host:
 
 The screen follows its numbers within a few seconds. The times on it are those of the moment it was drawn: ">" draws it again.
 
+## The log screen
+
+The next screen with "O", after the offload screen, in the same two modes. It shows what is in flash. It is drawn when it is asked for: ">" draws it again.
+
+A tracker shows its own reports. They stay in the log after a station has confirmed them, until the log is erased from the Manage page or the oldest make room:
+
+![The log screen of a tracker](screens/log-tracker.png)
+
+| Line | Meaning |
+| --- | --- |
+| Large number | Reports in flash |
+| Status, Position | How many of them are status reports and how many positions |
+| Confirmed | Reports a station has stored and confirmed |
+| Waiting | Reports no station has confirmed yet: the next offload takes these |
+| Full, new | How full the log is, and how long ago the newest report was made |
+
+A station shows the frames it stored. It cannot read what is in them; it does know which tracker sent each:
+
+![The log screen of a station](screens/log-station.png)
+
+| Line | Meaning |
+| --- | --- |
+| Large number | Frames in flash |
+| Trackers | From how many different trackers they came; a "+" behind 32 means more |
+| Not taken | Frames no host has confirmed to have |
+| Full | How full the frame log is |
+| Newest | How long ago the newest frame was received |
+
 ## The GNSS screen
 
-The next screen with "O", after the offload screen.
+The next screen with "O", after the log screen.
 
 ![The GNSS screen](screens/gnss.png)
 

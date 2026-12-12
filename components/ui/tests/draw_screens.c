@@ -112,6 +112,18 @@ int main(int argc, char **argv)
     screen_draw_offload(&stored, s_font, s_picture);
     failed += save("offload-station");
 
+    const screen_log_t reports = {
+        .tracker = true, .number = 148, .full_percent = 5, .has_newest = true, .newest_age_seconds = 190,
+        .status = 37, .positions = 111, .confirmed = 121, .waiting = 27,
+    };
+    screen_draw_log(&reports, s_font, s_picture);
+    failed += save("log-tracker");
+    const screen_log_t frames = {
+        .number = 64, .full_percent = 3, .has_newest = true, .newest_age_seconds = 190, .trackers = 2, .not_taken = 64,
+    };
+    screen_draw_log(&frames, s_font, s_picture);
+    failed += save("log-station");
+
     const screen_identity_t tracker_identity = {
         .mode = "LP0 tracker", .tracker = true, .address = 0x0A0B0C0D, .eui = "012345FFFE6789AB", .version = "0.1.0-dev",
     };

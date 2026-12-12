@@ -176,6 +176,7 @@ void frame_log_info(frame_log_info_t *info)
     info->records = s_log.records;
     info->next_sequence = s_log.next_sequence;
     info->free_bytes = flog_free_bytes(&s_log);
+    info->used_percent = info->free_bytes == 0 ? 100 : (uint32_t)((uint64_t)s_log.write_offset * 100 / s_log.flash.size_bytes);
     info->first_unacknowledged = s_first_unacknowledged;
     xSemaphoreGive(s_lock);
 }
