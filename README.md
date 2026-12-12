@@ -2,7 +2,7 @@
 
 Open-source firmware that turns an [Elecrow ThinkNode M5](https://www.elecrow.com/) (ESP32-S3, SX1262) into a handheld OpenCollar station.
 
-**Status: M2 passive reception, running on the first unit.** The firmware powers the board, shows the Smart Parks logo and the status screen, listens on one channel and prints every frame as a station line over USB serial. On two ThinkNode M5 units (2026-12-11) the M1 checks pass, and one unit as LP0 tracker has offloaded to the other as LP0 station. Reception and offload have not yet been checked against a real tracker. See `ROADMAP.md` and `docs/hardware/thinknode-m5.md`.
+**Status: runs on two units, not yet tried against a real tracker.** The firmware powers the board, shows the Smart Parks logo and the status screen, listens on one channel and prints every frame as a station line over USB serial. On two ThinkNode M5 units (2026-12-11) the M1 checks pass, and one unit as LP0 tracker has offloaded to the other as LP0 station. Reception and offload have not yet been checked against a real tracker. See `ROADMAP.md` and `docs/hardware/thinknode-m5.md`.
 
 ## What it is
 
@@ -70,8 +70,8 @@ A station file can also be uploaded to Protect by hand, without Protect Go.
 | --- | --- | --- |
 | Station firmware (`main/`, `components/`) | Runs on the ThinkNode M5: board support, the SX1262 radio, the e-paper with the Smart Parks logo, turning a received frame into a station line, sending lines to the host | Runs on two units: passive reception, the LP0 station and the LP0 tracker. Not tried against a real tracker |
 | Station line format (`protocol/station-line.md`) | The contract with Protect: one JSON line per frame, parsed by Protect's own parser without change | Defined, tested in CI against Protect's parser |
-| Serial protocol (`protocol/serial.md`) | How Protect Go reads a station over USB | Plain lines defined for M2; the command set comes later |
-| Station app (`station-app/`) | A web app with two pages: Flash puts the firmware on a ThinkNode M5 from the browser, Manage sets up and reads out a station over USB or Bluetooth | Public, with development builds. Flash is not yet tried on a device; Manage only against a simulated station |
+| Serial protocol (`protocol/serial.md`) | How Protect Go reads a station over USB | Defined, with its commands, over USB and Bluetooth. `tools/station.py` and the Manage page speak it; Protect Go's side is Protect Go's |
+| Station app (`station-app/`) | A web app with two pages: Flash puts the firmware on a ThinkNode M5 from the browser, Manage sets up and reads out a station over USB or Bluetooth | Public, with development builds. Both pages are tried on unit B from Chrome on Windows; Flash from an Android phone is not |
 
 The station is a carrier and nothing more. It holds no tracker keys and cannot read what it carries, so a lost station gives away no animal's data. `ARCHITECTURE.md` describes the inside of the firmware.
 
@@ -85,7 +85,7 @@ A station that takes an offload must answer the tracker. That is the LP0 station
 idf.py -B build-lp0 -D SDKCONFIG=build-lp0/sdkconfig -D "SDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.lp0" build
 ```
 
-It transmits inside the LP0 protocol only, never on LP1. As a station it only answers trackers. This is the firmware the station app offers. It listens until someone gives it a cluster key, runs on unit B, and has not yet been tried against a real tracker.
+It transmits inside the LP0 protocol only, never on LP1. As a station it only answers trackers. This is the firmware the station app offers. It listens until someone gives it a cluster key, runs on both units, and has not yet been tried against a real tracker.
 
 Its radio settings are those of the collar firmware by default (EU868, 869.15 MHz, SF7 at 250 kHz) and can be changed on the station, with the Manage page or `lp0 set`; they must match the trackers. By default it sends at 22 dBm, as the collar firmware does. That is above the 25 mW most sub-bands between 863 and 870 MHz allow in Europe: whoever deploys a station sets the power the place allows.
 
@@ -103,7 +103,7 @@ In this mode the M5 transmits by itself, a DISCOVER at every visit interval whil
 
 | Board | Module | Radio | Status |
 | --- | --- | --- | --- |
-| Elecrow ThinkNode M5 | ESP32-S3, 4 MB flash, 8 MB PSRAM (not used) | SX1262 | Bring-up on unit B: M1 checks pass |
+| Elecrow ThinkNode M5 | ESP32-S3, 4 MB flash, 8 MB PSRAM (not used) | SX1262 | Runs on units A and B, PCB v2.0 |
 
 The pins and their verification state are in `docs/hardware/thinknode-m5.md`. Other hardware gets its own repository.
 

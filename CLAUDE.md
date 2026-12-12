@@ -8,7 +8,7 @@ Firmware that turns an Elecrow ThinkNode M5 (ESP32-S3, SX1262) into a handheld O
 
 ## Scope
 
-Milestones M1 to M3. The LP0 station protocol (M4) waits for the released protocol version, not for a licence. Passive reception needs none of it.
+Milestones M1 to M3, and what Tim has added since (below). The LP0 station (M4) is built on development version 6 of the protocol (D35); its sync to the released version waits for that release, not for a licence. Passive reception needs none of it.
 
 - **M1 Hardware bring-up:** minimal app, serial log, board file, power rails, SX1262 answers on SPI.
 - **M2 Passive reception:** continuous RX with two switchable profiles, frames printed as station lines over USB serial.
@@ -22,7 +22,9 @@ In scope since 2026-12-06 (Tim): the Smart Parks logo on the e-paper at start (D
 
 Two ThinkNode M5 units are at hand (2026-12-11). Unit B is the test unit: backed up, restored once and flashed with this firmware; its backup is kept outside the repository. Unit A was backed up and flashed with this firmware on 2026-12-11, after the restore was proven on unit B; its backup is kept outside the repository too. What `docs/hardware/thinknode-m5.md` does not record as verified is still "not run on a device"; do not present such code as working.
 
-Out of scope until told otherwise: LP0 discovery replies and sessions on the air, flash frame log, GNSS, the status screen on the display, buttons, BLE, WiFi, OTA, Secure Boot, flash encryption.
+Built on Tim's request, beyond M1 to M3: the LP0 station on the air, the frame log in flash, GNSS and the clock chip, the status screen with its menu and buttons, Bluetooth, and the update over the cable.
+
+Out of scope until told otherwise: WiFi, signed images, Secure Boot and flash encryption (D60), and the command window on port 34 with the station's own STATUS frames (D66).
 
 ## Hard rules
 
@@ -72,7 +74,7 @@ node --test tests/web/*.test.mjs
 python3 tools/build_station_app.py build-lp0 station-app-site
 python3 -m http.server 8000 --bind 127.0.0.1 --directory station-app-site
 
-# Flash and monitor, unit B only until the restore is proven
+# Flash and monitor
 idf.py -p /dev/ttyUSB0 flash monitor
 ```
 

@@ -12,15 +12,15 @@ There is no release yet. After the first release, only the latest tagged release
 
 ## What a station stores
 
-| Data | Now (M1 to M3) | Later |
-| --- | --- | --- |
-| Received frames | Not stored; printed over USB serial | Stored in flash, each inner frame still encrypted under the tracker's own keys |
-| DevAddr of trackers in range | In clear text in every frame | The same |
-| Cluster master key | Not present in the default firmware | In the LP0 station variant: in the `cfg` partition, in the clear. It is set and can be read back in the clear, over the cable or over Bluetooth by a host that gave the code on the screen (D68, D87) |
-| The station's own GNSS track | Not present | Stored with the frames from M5 |
-| Device keys of trackers, LP1 session keys | Never | Never; they do not leave the server. A device set up as an LP0 tracker (D92) holds a device address and session keys, made by the device itself or given by its user, in the `cfg` partition in the clear, readable back like the cluster key. Give it an address and keys of its own, never those of another tracker |
+| Data | What a station holds |
+| --- | --- |
+| Received frames | Frames heard passively are printed over USB serial and not stored. Frames of an LP0 offload are stored in flash, in the `frames` partition, until a host has taken them; each inner frame is still encrypted under the tracker's own keys |
+| DevAddr of trackers in range | In clear text in every frame |
+| Cluster master key | Not present in the default firmware. In the LP0 station variant: in the `cfg` partition, in the clear. It is set and can be read back in the clear, over the cable or over Bluetooth by a host that gave the code on the screen (D68, D87) |
+| The station's own position | With a GNSS fix, every station line carries where the station was when it received the frame (D66). A track of its own is not stored |
+| Device keys of trackers, LP1 session keys | Never; they do not leave the server. A device set up as an LP0 tracker (D92) holds a device address and session keys, made by the device itself or given by its user, in the `cfg` partition in the clear, readable back like the cluster key. Give it an address and keys of its own, never those of another tracker |
 
-A station cannot decrypt the frames it carries. A person who holds a station can read which DevAddr was heard, when and how strong, and from M5 where the station was.
+A station cannot decrypt the frames it carries. A person who holds a station can read which DevAddr was heard, when and how strong, and where the station was at that moment.
 
 ## Bluetooth
 
@@ -32,7 +32,7 @@ A person who holds the station can switch Bluetooth on and read the code: holdin
 
 ## A lost or stolen station
 
-From M4 a station holds the cluster master key. When a station is lost, rotate the cluster key on the trackers and on the other stations of that cluster. Frames already on the lost station stay encrypted under the trackers' own keys.
+An LP0 station holds the cluster master key. When a station is lost, rotate the cluster key on the trackers and on the other stations of that cluster. Frames already on the lost station stay encrypted under the trackers' own keys.
 
 Treat the flash of a station as readable by anyone who holds it.
 
