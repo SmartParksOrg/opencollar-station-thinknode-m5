@@ -4,6 +4,11 @@
  * The service is the "Nordic UART Service" that many tools and browsers know: the host
  * writes lines to one characteristic and gets reply lines as notifications on the other.
  * A line may come in several writes and go out in several notifications; a newline ends it.
+ *
+ * The stack's own task only collects the bytes of a line. A task of this component carries
+ * the command out and sends the reply (docs/decisions.md, D109): a reply longer than the
+ * stack's buffers leaves only while the stack's task is free to send, and a command may
+ * take its time, as an erase of flash does.
  */
 
 #include "transfer_ble.h"
@@ -16,6 +21,8 @@
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "host/ble_hs.h"
 #include "host/util/util.h"
@@ -31,6 +38,8 @@ static const char *TAG = "ble";
 
 #define LINE_MAX_CHARS  640
 #define NOTIFY_RETRIES  50
+#define LINES_WAITING   2
+#define COMMAND_TASK_STACK_BYTES 4096
 
 /* 6E400001-B5A3-F393-E0A9-E50E24DCCA9E and its two characteristics. */
 static const ble_uuid128_t SERVICE_UUID = BLE_UUID128_INIT(0x9E, 0xCA, 0xDC, 0x24, 0x0E, 0xE5, 0xA9, 0xE0, 0x93, 0xF3,
@@ -53,6 +62,8 @@ static uint16_t s_connection = BLE_HS_CONN_HANDLE_NONE;
 static uint16_t s_tx_handle;
 static char s_line[LINE_MAX_CHARS];
 static size_t s_line_length;
+static QueueHandle_t s_lines;      /* complete lines, from the stack's task to the command task */
+static SemaphoreHandle_t s_stack; /* held while the stack is used or stopped from outside its own task */
 
 /* What the host writes: bytes of a line. */
 static int on_write(uint16_t connection, uint16_t attribute, struct ble_gatt_access_ctxt *context, void *arg)
@@ -67,7 +78,10 @@ static int on_write(uint16_t connection, uint16_t attribute, struct ble_gatt_acc
             if (s_line_length > 0) {
                 s_line[s_line_length] = '\0';
                 s_line_length = 0;
-                s_on_line(s_line);
+                /* A host sends its next line after the reply; one that does not is asked again. */
+                if (xQueueSend(s_lines, s_line, 0) != pdTRUE) {
+                    ESP_LOGW(TAG, "a line from the host was dropped: the one before is still worked on");
+                }
             }
         } else if (s_line_length < sizeof(s_line) - 1) {
             s_line[s_line_length++] = (char)bytes[i];
@@ -120,6 +134,7 @@ static int on_gap_event(struct ble_gap_event *event, void *arg)
         s_unlocked = false;
         s_connection = event->connect.conn_handle;
         s_line_length = 0;
+        xQueueReset(s_lines);
         break;
     case BLE_GAP_EVENT_DISCONNECT:
         s_connection = BLE_HS_CONN_HANDLE_NONE;
@@ -177,10 +192,27 @@ static void host_task(void *arg)
     nimble_port_freertos_deinit();
 }
 
+/* Carries out the lines of a host, one after the other, outside the stack's own task. */
+static void command_task(void *arg)
+{
+    static char line[LINE_MAX_CHARS];
+    for (;;) {
+        if (xQueueReceive(s_lines, line, portMAX_DELAY) == pdTRUE) {
+            s_on_line(line);
+        }
+    }
+}
+
 void transfer_ble_init(transfer_ble_line_t on_line, transfer_ble_code_t on_code)
 {
     s_on_line = on_line;
     s_on_code = on_code;
+    s_lines = xQueueCreate(LINES_WAITING, LINE_MAX_CHARS);
+    s_stack = xSemaphoreCreateMutex();
+    if (s_lines == NULL || s_stack == NULL ||
+        xTaskCreate(command_task, "ble_cmd", COMMAND_TASK_STACK_BYTES, NULL, tskIDLE_PRIORITY + 2, NULL) != pdPASS) {
+        ESP_ERROR_CHECK(ESP_ERR_NO_MEM);
+    }
 }
 
 esp_err_t transfer_ble_on(uint32_t minutes)
@@ -218,6 +250,8 @@ void transfer_ble_off(void)
     if (!s_on) {
         return;
     }
+    /* Not while a reply is being handed to the stack. */
+    xSemaphoreTake(s_stack, portMAX_DELAY);
     s_on = false;
     s_synced = false;
     s_unlocked = false;
@@ -226,6 +260,7 @@ void transfer_ble_off(void)
         nimble_port_deinit();
     }
     s_connection = BLE_HS_CONN_HANDLE_NONE;
+    xSemaphoreGive(s_stack);
     ESP_LOGI(TAG, "Bluetooth off");
 }
 
@@ -248,7 +283,7 @@ bool transfer_ble_try_code(const char *digits)
         ESP_LOGI(TAG, "a host gave the code");
         return true;
     case BLE_CODE_CLOSED:
-        /* Not here: this runs in the Bluetooth stack's own task, which cannot stop itself. */
+        /* Not here: the reply to this line must still go out. */
         ESP_LOGW(TAG, "%d wrong codes: Bluetooth goes off", BLE_CODE_TRIES);
         s_close_request = true;
         return false;
@@ -260,19 +295,23 @@ bool transfer_ble_try_code(const char *digits)
 
 void transfer_ble_write_line(const char *line)
 {
-    const uint16_t connection = s_connection;
-    if (!s_on || !s_synced || connection == BLE_HS_CONN_HANDLE_NONE) {
-        return;
-    }
     size_t left = strlen(line);
     while (left > 0) {
-        const uint16_t mtu = ble_att_mtu(connection);
-        const size_t piece = left < (size_t)(mtu - 3) ? left : (size_t)(mtu - 3);
+        size_t piece = 0;
         int result = BLE_HS_ENOMEM;
-        /* The stack's buffers fill up on a long reply; wait for them to drain. */
+        /* The stack's buffers fill up on a long reply; wait for its task to send them. */
         for (int attempt = 0; attempt < NOTIFY_RETRIES && result != 0; attempt++) {
+            xSemaphoreTake(s_stack, portMAX_DELAY);
+            const uint16_t connection = s_connection;
+            if (!s_on || !s_synced || connection == BLE_HS_CONN_HANDLE_NONE) {
+                xSemaphoreGive(s_stack);
+                return;
+            }
+            const uint16_t mtu = ble_att_mtu(connection);
+            piece = left < (size_t)(mtu - 3) ? left : (size_t)(mtu - 3);
             struct os_mbuf *buffer = ble_hs_mbuf_from_flat(line, (uint16_t)piece);
             result = buffer == NULL ? BLE_HS_ENOMEM : ble_gatts_notify_custom(connection, s_tx_handle, buffer);
+            xSemaphoreGive(s_stack);
             if (result == BLE_HS_ENOMEM || result == BLE_HS_EBUSY) {
                 vTaskDelay(pdMS_TO_TICKS(20));
             } else if (result != 0) {

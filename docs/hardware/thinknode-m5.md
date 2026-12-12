@@ -127,6 +127,7 @@ Radio settings that every unit must confirm (D24), as unit B did with its first 
 | An offload of more than one window, with frames of two fragments | | | To be seen on the morning of 2026-12-12: unit A collects reports overnight with unit B off |
 | Current of the station: waiting for a tracker, in a visit, with GNSS asleep | | | |
 | Bluetooth: visible after a long press, the code on the screen accepted, `status` answered; an LP0 offload still works while it is on | B | 2026-12-11 | Manage page from Chrome on Windows: the code is asked and accepted, the status follows, the code shows again after a disconnect, three wrong codes switch Bluetooth off. With the earlier pairing, Chrome on Windows never asked for the code; it worked only after pairing in the system's settings (D87). Not tried during an LP0 offload |
+| Bluetooth with many stored frames: the Manage page opens and lists the newest stored frames (D109) | B | 2026-12-12 | With 55 stored frames, three of them of 244 bytes, the page did not open after the code, from a phone or a computer. With commands in a task of their own it opens |
 | Buttons: which is A (GPIO21) and which is B (GPIO14); pressed reads low | B | 2026-12-11 | A is ">", B is "O"; both work |
 | Battery voltage against a multimeter (divider 2); USB power sense | | | |
 | LEDs: blue on IO1, red on IO3, their supply on IO2, each lit by a high level | B | 2026-12-11 | Both switch from the firmware. The board also lights the red LED by itself as its charging light |
