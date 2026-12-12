@@ -97,5 +97,27 @@ int main(int argc, char **argv)
 
     screen_draw_code("0345", s_font, s_picture);
     failed += save("code");
+
+    const screen_offload_t waiting = {
+        .tracker = true, .number = 12, .has_last = true, .last_end = "complete", .last_age_seconds = 130,
+        .confirmed = 30, .next_seconds = 48,
+    };
+    screen_draw_offload(&waiting, s_font, s_picture);
+    failed += save("offload-tracker");
+    const screen_offload_t stored = {
+        .number = 42, .has_last = true, .last_end = "complete", .last_age_seconds = 130, .last_frames = 3,
+        .last_address = 0x0A0B0C0D, .visits = 12,
+    };
+    screen_draw_offload(&stored, s_font, s_picture);
+    failed += save("offload-station");
+
+    const screen_identity_t tracker_identity = {
+        .mode = "LP0 tracker", .tracker = true, .address = 0x0A0B0C0D, .eui = "012345FFFE6789AB", .version = "0.1.0-dev",
+    };
+    screen_draw_identity(&tracker_identity, s_font, s_picture);
+    failed += save("identity-tracker");
+    const screen_identity_t station_identity = {.mode = "LP0 station", .eui = "012345FFFE6789AB", .version = "0.1.0-dev"};
+    screen_draw_identity(&station_identity, s_font, s_picture);
+    failed += save("identity-station");
     return failed == 0 ? 0 : 1;
 }

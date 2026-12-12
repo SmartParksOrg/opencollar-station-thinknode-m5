@@ -58,6 +58,8 @@ typedef struct {
     uint32_t frames_confirmed;
     uint32_t messages_confirmed;
     uint32_t next_visit_seconds; /**< until it looks for a station again; 0 when it does so now or has nothing to offload */
+    const char *last_visit;      /**< how the last visit ended: "complete", "partial" or "lost"; NULL before the first */
+    int64_t last_visit_age_seconds; /**< since it ended */
 } lp0_tracker_counts_t;
 
 /** How many of its last messages the tracker remembers, for a host that shows or saves them: its log. */

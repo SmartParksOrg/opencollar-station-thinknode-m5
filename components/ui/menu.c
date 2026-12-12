@@ -12,7 +12,6 @@ const int8_t MENU_POWERS_DBM[4] = {2, 10, 14, 22};
 /* What a line does when it is chosen. */
 typedef enum {
     LINE_OPEN_ACTIONS,
-    LINE_OPEN_GNSS,
     LINE_OPEN_SETTINGS,
     LINE_OPEN_MODE,
     LINE_OPEN_ABOUT,
@@ -62,7 +61,6 @@ static int page_lines(const menu_t *menu, const menu_context_t *context, line_ki
     switch (menu->page) {
     case MENU_MAIN:
         LINE(LINE_OPEN_ACTIONS, "Actions");
-        LINE(LINE_OPEN_GNSS, "GNSS");
         LINE(LINE_OPEN_SETTINGS, "Settings");
         LINE(LINE_OPEN_ABOUT, "About");
         LINE(LINE_CLOSE, "Back");
@@ -117,7 +115,7 @@ void menu_close(menu_t *menu)
 
 int menu_lines(const menu_t *menu, const menu_context_t *context, const char **title, menu_line_t lines[MENU_ITEMS_MAX])
 {
-    static const char *const TITLES[] = {"", " Menu", " Actions", " GNSS", " Settings", " Mode", " About"};
+    static const char *const TITLES[] = {"", " Menu", " Actions", " Settings", " Mode", " About"};
     line_kind_t kinds[MENU_ITEMS_MAX];
     *title = TITLES[menu->page];
     return page_lines(menu, context, kinds, lines);
@@ -126,9 +124,6 @@ int menu_lines(const menu_t *menu, const menu_context_t *context, const char **t
 menu_action_t menu_next(menu_t *menu, const menu_context_t *context)
 {
     line_kind_t kinds[MENU_ITEMS_MAX];
-    if (menu->page == MENU_GNSS) {
-        return MENU_REFRESH;
-    }
     if (menu->page == MENU_ABOUT) {
         return MENU_NOTHING;
     }
@@ -152,9 +147,9 @@ menu_action_t menu_choose(menu_t *menu, const menu_context_t *context)
     if (menu->page == MENU_CLOSED) {
         return MENU_NOTHING;
     }
-    if (menu->page == MENU_GNSS || menu->page == MENU_ABOUT) {
+    if (menu->page == MENU_ABOUT) {
         /* Back to the line it was opened from. */
-        menu->cursor = menu->page == MENU_GNSS ? 1 : 3;
+        menu->cursor = 2;
         menu->page = MENU_MAIN;
         return MENU_NOTHING;
     }
@@ -172,9 +167,6 @@ menu_action_t menu_choose(menu_t *menu, const menu_context_t *context)
         return MENU_NOTHING;
     case LINE_CANCEL_MODE:
         go_to(menu, MENU_SETTINGS);
-        return MENU_NOTHING;
-    case LINE_OPEN_GNSS:
-        go_to(menu, MENU_GNSS);
         return MENU_NOTHING;
     case LINE_OPEN_ABOUT:
         go_to(menu, MENU_ABOUT);

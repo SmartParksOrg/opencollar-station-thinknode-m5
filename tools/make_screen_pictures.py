@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 UI = ROOT / "components" / "ui"
 OUT = ROOT / "docs" / "screens"
-NAMES = ("status", "menu", "actions", "settings", "mode", "gnss", "about", "code")
+NAMES = ("status", "offload-tracker", "offload-station", "identity-tracker", "identity-station", "menu", "actions", "settings", "mode", "gnss", "about", "code")
 SIZE = 200
 #: Each pixel of the screen becomes a square of this many pixels, with a white edge around.
 SCALE = 2

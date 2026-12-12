@@ -67,6 +67,8 @@ static int64_t s_next_status_ms;
 static bool s_first_status_due;  /* the status message of the start has not been made yet */
 static int64_t s_next_position_ms;
 static int64_t s_next_visit_ms;
+static const char *s_last_visit; /* how the last visit ended; NULL before the first */
+static int64_t s_last_visit_ms;
 static int64_t s_fix_asked_ms;   /* when the tracker asked the GNSS receiver for a fix; 0: it waits for none */
 static bool s_visit_after_fix;   /* look for a station as soon as that fix is reported */
 static uint8_t s_window_records[LP0_CODEC_WINDOW_MAX]; /* how many records each frame of the window holds */
@@ -537,6 +539,8 @@ void lp0_tracker_get_counts(lp0_tracker_counts_t *counts)
         .visits_lost = s_tracker.counters.visits_lost,
         .frames_confirmed = s_tracker.counters.frames_confirmed,
         .messages_confirmed = s_messages_confirmed,
+        .last_visit = s_last_visit,
+        .last_visit_age_seconds = (now_ms() - s_last_visit_ms) / 1000,
     };
     const int64_t wait_ms = s_next_visit_ms - now_ms();
     if (s_active && s_tracker.phase == LP0_TRACKER_IDLE && s_queue.count > 0 && wait_ms > 0) {
@@ -585,8 +589,8 @@ esp_err_t lp0_tracker_send_now(void)
     return active ? ESP_OK : ESP_ERR_INVALID_STATE;
 }
 
-/* Say in the log how a visit ended, when one did. */
-static void log_changes(lp0_tracker_phase_t before, const lp0_tracker_counters_t *counters)
+/* Say in the log how a visit ended, when one did, and keep it for the offload screen. */
+static void note_changes(lp0_tracker_phase_t before, const lp0_tracker_counters_t *counters)
 {
     if (s_tracker.phase != before) {
         ESP_LOGI(TAG, "phase %d -> %d", (int)before, (int)s_tracker.phase);
@@ -599,8 +603,12 @@ static void log_changes(lp0_tracker_phase_t before, const lp0_tracker_counters_t
         ESP_LOGI(TAG, "a visit ended %s: %lu frames confirmed so far, %u messages wait",
                  now->visits_complete != counters->visits_complete ? "complete" : "partial",
                  (unsigned long)now->frames_confirmed, (unsigned)s_queue.count);
+        s_last_visit = now->visits_complete != counters->visits_complete ? "complete" : "partial";
+        s_last_visit_ms = now_ms();
     }
     if (now->visits_lost != counters->visits_lost) {
+        s_last_visit = "lost";
+        s_last_visit_ms = now_ms();
         ESP_LOGW(TAG, "a visit was lost; %u messages wait", (unsigned)s_queue.count);
     }
 }
@@ -623,7 +631,7 @@ void lp0_tracker_handle(const radio_frame_t *event)
             lp0_tracker_on_tx_failed(&s_tracker);
             break;
         }
-        log_changes(before, &counters);
+        note_changes(before, &counters);
     }
     xSemaphoreGive(s_lock);
 }
@@ -653,7 +661,7 @@ void lp0_tracker_tick(void)
             }
         }
         lp0_tracker_on_tick(&s_tracker, now);
-        log_changes(before, &counters);
+        note_changes(before, &counters);
     }
     xSemaphoreGive(s_lock);
 }

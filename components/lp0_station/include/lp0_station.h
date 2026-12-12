@@ -88,6 +88,18 @@ bool lp0_station_active(void);
 /** What the station is doing, in a few words for the screen. */
 const char *lp0_station_state(void);
 
+/** What the station took in visits since it started, for the offload screen. */
+typedef struct {
+    uint32_t visits;          /**< sessions opened */
+    bool has_last;            /**< a visit has stored a frame: the fields below count */
+    uint32_t last_frames;     /**< frames stored in the last such visit */
+    uint32_t last_address;    /**< DevAddr of its tracker, from the header of the frames */
+    int64_t last_age_seconds; /**< since its last frame was stored */
+    const char *last_end;     /**< "complete", "lost", or "running" while it goes on */
+} lp0_station_offload_t;
+
+void lp0_station_get_offload(lp0_station_offload_t *offload);
+
 /** Give an event of the radio to the station. Call from the task that reads the radio. */
 void lp0_station_handle(const radio_frame_t *event);
 

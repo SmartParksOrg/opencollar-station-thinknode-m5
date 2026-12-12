@@ -84,6 +84,43 @@ void screen_draw_menu(const char *title, const char *const *lines, int count, in
  */
 void screen_draw_about(const uint8_t *logo, const char *version, const uint8_t *font, uint8_t *picture);
 
+/** What the offload screen shows: for a tracker what waits, for a station what it holds. */
+typedef struct {
+    bool tracker;             /**< an LP0 tracker; false for an LP0 station */
+    uint32_t number;          /**< drawn large: messages waiting for a station, or frames stored for a host */
+    bool has_last;            /**< there has been a visit since start: `last_end` and `last_age_seconds` count */
+    const char *last_end;     /**< how the last visit ended, or "running": one word */
+    int64_t last_age_seconds; /**< since the last visit ended, or since its last frame */
+    /* A tracker. */
+    uint32_t confirmed;       /**< messages a station has confirmed since start */
+    uint32_t next_seconds;    /**< until it looks for a station again; 0 when it does so now or nothing waits */
+    /* A station. */
+    uint32_t last_frames;     /**< frames stored in the last visit */
+    uint32_t last_address;    /**< DevAddr of the tracker of the last visit */
+    uint32_t visits;          /**< visits since start */
+} screen_offload_t;
+
+/**
+ * Draw the offload screen: the number that matters four times as large as other text, and
+ * below it the last visit. Times are those of the moment it is drawn.
+ */
+void screen_draw_offload(const screen_offload_t *offload, const uint8_t *font, uint8_t *picture);
+
+/** What the identity screen shows: which device this is. */
+typedef struct {
+    const char *mode;         /**< "LP1 monitor", "LP0 listen", "LP0 station" or "LP0 tracker", for the title */
+    bool tracker;             /**< an LP0 tracker is known by its device address; every other mode by the station EUI */
+    uint32_t address;         /**< the tracker's DevAddr */
+    const char *eui;          /**< sixteen hex digits: the station EUI, or the EUI a tracker gives in a DISCOVER */
+    const char *version;
+} screen_identity_t;
+
+/**
+ * Draw the identity screen: the tracker's device address, or the station EUI in two halves,
+ * twice as large as other text. A station is known to Protect by its EUI, as a gateway is.
+ */
+void screen_draw_identity(const screen_identity_t *identity, const uint8_t *font, uint8_t *picture);
+
 /** What the GNSS screen shows. */
 typedef struct {
     const char *state;        /**< "searching", "fix", "asleep", "lost", "absent" or "off" */

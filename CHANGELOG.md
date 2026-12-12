@@ -56,9 +56,13 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 - The Manage page shows the stored data in every mode (D105): a station lists its newest stored frames with what can be read of each without its keys, and a tracker's log can be saved as a CSV file and erased. `tracker reports [count]` gives up to 120 reports and `tracker clear` erases the log.
 - A guide to the device with pictures of its screens, `docs/device-guide.md` (D106). The pictures are drawn by the firmware's screen code, and a host test keeps them up to date.
 - Sound for stored frames (D107): with it on, the buzzer gives a short sound for every frame the LP0 station stores. Off by default. Not run on a device.
+- An offload screen on the device (D110): one large number, the messages a tracker still has to offload or the frames a station holds for a host, and below it the last visit. Tried on unit A as a tracker; the station's side is not confirmed on a device.
+- An identity screen on the device (D111): a tracker's device address, or in every other mode the station EUI, twice as large as other text. It shows for eight seconds at start, after the logo, and is one of the screens of button B. Tried on unit A as a tracker; the station's side is not confirmed on a device.
 
 ### Changed
 
+- A short press on button B goes to the next screen: the status, the new offload screen in LP0 station and LP0 tracker mode, the GNSS screen and the new identity screen (D110 to D112). It did nothing since D94.
+- The GNSS screen is one of the screens of button B and no longer a page of the menu (D112).
 - A device makes itself a device address and session keys at its first start, so the LP0 tracker mode needs only the cluster key (D104).
 - The Flash page offers one firmware, the latest build of the LP0 variant (D103): its second step names the version instead of offering a choice. It offered receive only as the default and the LP0 station as a test firmware.
 - In the menu a press that changes nothing no longer redraws the screen.
