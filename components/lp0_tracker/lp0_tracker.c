@@ -38,8 +38,8 @@ static const char *TAG = "tracker";
 #define COUNTER_BLOCK      64u
 /* A station acknowledges a repeated FINISH for a while and hears no DISCOVER meanwhile. */
 #define VISIT_SECONDS_MIN  30u
-/* How long the tracker waits for a fix it asked for, at most; a shorter position interval is the limit. */
-#define FIX_WAIT_MS_MAX    180000
+/* The tracker waits for a fix as long as the receiver's search may take, and this much longer. */
+#define FIX_MARGIN_MS      5000
 /* The first status message waits this long after the mode starts, for the clock and the battery reading. */
 #define FIRST_STATUS_MS    15000
 /* The M5 has no type of its own among the OpenCollar devices: it reports as a RangerEdge. */
@@ -70,6 +70,7 @@ static int64_t s_next_visit_ms;
 static const char *s_last_visit; /* how the last visit ended; NULL before the first */
 static int64_t s_last_visit_ms;
 static int64_t s_fix_asked_ms;   /* when the tracker asked the GNSS receiver for a fix; 0: it waits for none */
+static int64_t s_fix_allowed_ms; /* how long it waits for that fix */
 static bool s_visit_after_fix;   /* look for a station as soon as that fix is reported */
 static uint8_t s_window_records[LP0_CODEC_WINDOW_MAX]; /* how many records each frame of the window holds */
 static uint32_t s_messages_confirmed;
@@ -174,8 +175,21 @@ static void queue_position(void)
 /* Wake the GNSS receiver for a new fix; the position is reported when it has one. */
 static void ask_for_fix(int64_t now)
 {
+    /* The receiver says how long its search may take: a hot or a cold fix (timekeeping.h). */
+    const uint32_t search_seconds = timekeeping_gnss_request_fix();
+    if (search_seconds == 0) {
+        ESP_LOGW(TAG, "the GNSS receiver looks for no fix now: no position this time");
+        s_fix_asked_ms = 0;
+        s_visit_after_fix = false;
+        return;
+    }
+    /* A shorter position interval is the limit: the next asking then takes over. */
+    const int64_t interval_ms = (int64_t)s_settings.position_seconds * 1000;
+    s_fix_allowed_ms = (int64_t)search_seconds * 1000 + FIX_MARGIN_MS;
+    if (interval_ms > 0 && interval_ms < s_fix_allowed_ms) {
+        s_fix_allowed_ms = interval_ms;
+    }
     s_fix_asked_ms = now;
-    timekeeping_gnss_wake();
 }
 
 /* A position goes out only after a fix from after the asking, as on a collar. */
@@ -187,8 +201,7 @@ static void follow_fix(int64_t now)
     int32_t latitude = 0, longitude = 0;
     int64_t age = 0;
     const bool has_fix = timekeeping_position(&latitude, &longitude, &age);
-    const int64_t interval_ms = (int64_t)s_settings.position_seconds * 1000;
-    const int64_t allowed_ms = interval_ms > 0 && interval_ms < FIX_WAIT_MS_MAX ? interval_ms : FIX_WAIT_MS_MAX;
+    const int64_t allowed_ms = s_fix_allowed_ms;
     switch (tracker_fix_check(s_fix_asked_ms, now, has_fix, age, allowed_ms)) {
     case TRACKER_FIX_NEW:
         queue_position();
@@ -581,8 +594,8 @@ esp_err_t lp0_tracker_send_now(void)
         /* The status goes at once. The position follows with a new fix, and with it another visit. */
         const int64_t now = now_ms();
         queue_status();
-        ask_for_fix(now);
         s_visit_after_fix = true;
+        ask_for_fix(now);
         s_next_visit_ms = now;
     }
     xSemaphoreGive(s_lock);

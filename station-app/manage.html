@@ -172,6 +172,7 @@
     /* A long list keeps its card short: it scrolls inside. */
     .heard.long { max-height: 26rem; overflow-y: auto; padding-right: 0.5rem; }
     #tracker-reports-card .row { margin-top: 0.9rem; }
+    #gnss-card dl { margin: 0.9rem 0 1.1rem; }
     .field label { font-size: 0.8rem; color: var(--muted-foreground); }
 
     /* A choice of one out of a few, as one control. */
@@ -554,6 +555,31 @@
         <p class="hint" id="settings-note" aria-live="polite">A file with the key is as secret as the key.</p>
       </section>
 
+      <section class="card" id="gnss-card" hidden>
+        <header><h2>GNSS</h2></header>
+        <p class="hint">How long the receiver looks for a fix before it sleeps again. A hot fix follows a recent one and is quick; a cold fix is the first after a start, after a long sleep, or after hot fixes that failed.</p>
+        <dl id="gnss-search"></dl>
+        <div class="fields">
+          <div class="field">
+            <label for="gnss-cold">Cold fix, at most</label>
+            <select id="gnss-cold"></select>
+          </div>
+          <div class="field">
+            <label for="gnss-hot">Hot fix, at most</label>
+            <select id="gnss-hot"></select>
+          </div>
+          <div class="field">
+            <label for="gnss-retries">Hot tries before a cold fix</label>
+            <select id="gnss-retries"></select>
+          </div>
+        </div>
+        <div class="row">
+          <label class="check"><input type="checkbox" id="gnss-always">Keep the receiver awake</label>
+          <button id="save-gnss"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>Save</button>
+        </div>
+        <p class="hint">Cold fixes that keep failing are tried less often, up to once an hour. On the battery the receiver sleeps below 3.3 V and wakes again at 3.5 V.</p>
+      </section>
+
       <section class="card" id="tracker" hidden>
         <header><h2>Tracker settings</h2></header>
         <p class="hint">What this M5 is as an LP0 tracker. It made itself a device address and session keys; register them in Protect, or enter your own. The cluster key, reply slots and radio settings are those of the LP0 card above.</p>
@@ -626,7 +652,7 @@
 
   <script type="module">
     import { Station } from "./station-protocol.js";
-    import { bandFor, decodeReport, frameSummary, idChoices, mapUrl, milliwatts, POWER_DBM, readSettingsFile, reportText, settingsFile, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand, trackerLogCsv } from "./station-settings.js";
+    import { bandFor, decodeReport, frameSummary, gnssCommand, GNSS_CHOICES, idChoices, mapUrl, milliwatts, POWER_DBM, readSettingsFile, reportText, settingsFile, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand, trackerLogCsv } from "./station-settings.js";
     import { bluetoothSupported, connectBluetooth, connectSerial, serialSupported } from "./station-transports.js";
 
     const $ = (id) => document.getElementById(id);
@@ -708,7 +734,8 @@
         searching: `searching, ${values.sats} sat, ${span(Number(values.gnss_age))}`,
         fix: `fix, ${values.sats} sat${accuracy}`,
         asleep: `asleep, last fix ${span(Number(values.fix_age))} ago`,
-        lost: `no fix found, last ${span(Number(values.fix_age))} ago`,
+        lost: Number(values.fix_age) >= 0 ? `no fix found, last ${span(Number(values.fix_age))} ago` : "no fix found yet",
+        battery: "asleep, the battery is low",
       }[values.gnss] ?? values.gnss;
       const hasPosition = Number(values.fix_age) >= 0;
       shown.position = hasPosition ? `${Number(values.lat).toFixed(5)}, ${Number(values.lon).toFixed(5)}` : "not known";
@@ -929,6 +956,36 @@
       );
       select.value = current;
     };
+    // The GNSS receiver's search: what it is set to, and how the last one went.
+    const numberChoices = (select, offered, current, words) => {
+      const all = [...new Set([...offered, current])].sort((a, b) => a - b);
+      select.replaceChildren(
+        ...all.map((value) => Object.assign(document.createElement("option"), { value, textContent: words(value) })),
+      );
+      select.value = current;
+    };
+    const showGnss = async ({ settings = true } = {}) => {
+      const reply = await station.request("gnss get");
+      const last = reply[reply.length - 1];
+      // A firmware from before these settings does not know the command.
+      const known = last.startsWith("ok");
+      $("gnss-card").hidden = !known;
+      if (!known) return;
+      const gnss = Object.fromEntries(last.slice(3).split(" ").map((pair) => pair.split("=")));
+      const failures = Number(gnss.hot_failures) + Number(gnss.cold_failures);
+      pairs($("gnss-search"), {
+        "Last fix took": Number(gnss.last_s) >= 0 ? `${gnss.last_s} s, ${gnss.last_kind}` : "none yet",
+        [gnss.searching === "1" ? "Looking for" : "Next search"]: `a ${gnss.kind} fix`,
+        "Failed in a row": failures === 0 ? "none" : `${gnss.hot_failures} hot, ${gnss.cold_failures} cold`,
+        "Next search waits": gnss.battery_low === "1" ? "for the battery" : Number(gnss.wait_s) > 0 ? span(Number(gnss.wait_s)) : "no",
+      });
+      if (settings) {
+        numberChoices($("gnss-cold"), GNSS_CHOICES.cold_s, Number(gnss.cold_s), (seconds) => `${seconds} s`);
+        numberChoices($("gnss-hot"), GNSS_CHOICES.hot_s, Number(gnss.hot_s), (seconds) => `${seconds} s`);
+        numberChoices($("gnss-retries"), GNSS_CHOICES.hot_retries, Number(gnss.hot_retries), (count) => (count === 0 ? "Never hot" : String(count)));
+        $("gnss-always").checked = gnss.always_on === "1";
+      }
+    };
     const showTracker = async ({ settings = true } = {}) => {
       const reply = await station.request("tracker get");
       const last = reply[reply.length - 1];
@@ -979,7 +1036,7 @@
       pairs($("tracker-gnss"), {
         "Position": hasPosition ? `${Number(status.lat).toFixed(5)}, ${Number(status.lon).toFixed(5)}` : "not known",
         "Fix": hasPosition ? `${span(Number(status.fix_age))} ago` : "none yet",
-        "GNSS": { absent: "no receiver heard", off: "switched off on the tracker", searching: "searching", fix: "fix", asleep: "asleep after a fix", lost: "no fix found" }[status.gnss] ?? status.gnss,
+        "GNSS": { absent: "no receiver heard", off: "switched off on the tracker", searching: "searching", fix: "fix", asleep: "asleep after a fix", lost: "no fix found", battery: "asleep, the battery is low" }[status.gnss] ?? status.gnss,
         "Satellites": status.sats,
         "Accuracy": accuracy,
       });
@@ -1045,6 +1102,7 @@
         $("tracker").hidden = true;
         $("mode-tracker").hidden = true;
       }
+      await showGnss({ settings });
       await showTrackerView(status, tracker ?? null);
       if (!reading && status.mode !== "lp0_tracker") await showFrames(status);
       // The sound for stored frames: a firmware that knows it says so in its status.
@@ -1098,6 +1156,14 @@
         tick(copy);
       }));
     }
+    $("save-gnss").addEventListener("click", guard(async () => {
+      await station.ok(gnssCommand({
+        cold_s: $("gnss-cold").value, hot_s: $("gnss-hot").value, hot_retries: $("gnss-retries").value,
+        always_on: $("gnss-always").checked,
+      }));
+      tick($("save-gnss"));
+      await refresh();
+    }));
     $("save-tracker").addEventListener("click", guard(async () => {
       await station.ok(trackerCommand({
         devaddr: $("tracker-devaddr").value, eui: $("tracker-eui").value,

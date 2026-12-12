@@ -180,6 +180,31 @@ export function trackerCommand({ devaddr, eui, nwkskey, appskey, status_s, posit
   return `tracker set ${parts.join(" ")}`;
 }
 
+// What the page offers for the GNSS receiver's search: the longest search for a cold and for a
+// hot fix, in seconds, and how many hot fixes may fail in a row before the next one is cold.
+export const GNSS_CHOICES = {
+  cold_s: [60, 120, 200, 300, 600],
+  hot_s: [30, 45, 65, 90, 120],
+  hot_retries: [0, 1, 2, 4, 6, 10],
+};
+
+/**
+ * The `gnss set` command for what the page holds, checked first as the station checks it:
+ * a cold fix gets 30 to 600 seconds, a hot fix 10 to 300 and not more than a cold one.
+ */
+export function gnssCommand({ cold_s, hot_s, hot_retries, always_on }) {
+  const whole = (label, value, least, most) => {
+    const number = Number(value);
+    if (!Number.isInteger(number) || number < least || number > most) throw new Error(`${label} is ${least} to ${most}.`);
+    return number;
+  };
+  const cold = whole("The time for a cold fix", cold_s, 30, 600);
+  const hot = whole("The time for a hot fix", hot_s, 10, 300);
+  const retries = whole("The number of hot tries", hot_retries, 0, 10);
+  if (hot > cold) throw new Error("A hot fix does not get more time than a cold one.");
+  return `gnss set cold_s=${cold} hot_s=${hot} hot_retries=${retries} always_on=${always_on ? 1 : 0}`;
+}
+
 // ---- a tracker's reports: its messages as an OpenCollar device sends them ----
 
 const bytesOf = (hex) => (String(hex).match(/../g) ?? []).map((pair) => parseInt(pair, 16));

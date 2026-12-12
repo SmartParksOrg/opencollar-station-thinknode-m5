@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { bandFor, BANDS, idChoices, milliwatts, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand, decodeReport, frameSummary, mapUrl, reportText, trackerLogCsv } from "../../station-app/station-settings.js";
+import { gnssCommand, GNSS_CHOICES, bandFor, BANDS, idChoices, milliwatts, signalBars, slotChoices, snap, span, stepFrequency, TRACKER_INTERVALS, trackerCommand, decodeReport, frameSummary, mapUrl, reportText, trackerLogCsv } from "../../station-app/station-settings.js";
 
 test("every region the page offers has a band", () => {
   for (const region of [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13]) {
@@ -296,4 +296,27 @@ test("the demo tracker gives its whole log and erases it; the demo station sound
   assert.equal((await station.ok("status")).sound, "1");
   await station.ok("sound test");
   assert.equal(fake.beeps, 1);
+});
+
+test("the GNSS search times become one command, checked as the station checks them", async () => {
+  assert.equal(gnssCommand({ cold_s: "200", hot_s: "65", hot_retries: "4", always_on: false }), "gnss set cold_s=200 hot_s=65 hot_retries=4 always_on=0");
+  assert.equal(gnssCommand({ cold_s: 120, hot_s: 120, hot_retries: 0, always_on: true }), "gnss set cold_s=120 hot_s=120 hot_retries=0 always_on=1");
+  assert.throws(() => gnssCommand({ cold_s: 60, hot_s: 65, hot_retries: 4, always_on: false }), /does not get more time/);
+  assert.throws(() => gnssCommand({ cold_s: 20, hot_s: 10, hot_retries: 4, always_on: false }), /cold fix is 30 to 600/);
+  assert.throws(() => gnssCommand({ cold_s: 200, hot_s: 5, hot_retries: 4, always_on: false }), /hot fix is 10 to 300/);
+  assert.throws(() => gnssCommand({ cold_s: 200, hot_s: 65, hot_retries: 11, always_on: false }), /hot tries is 0 to 10/);
+  assert.throws(() => gnssCommand({ cold_s: "", hot_s: 65, hot_retries: 4, always_on: false }), /cold fix/);
+  // A station takes every choice the page offers, with the shortest cold time as long as the hot one allows.
+  const station = new Station(new DemoStation({ frames: 0 }), { timeoutMs: 20 });
+  const defaults = await station.ok("gnss get");
+  assert.deepEqual([defaults.cold_s, defaults.hot_s, defaults.hot_retries, defaults.always_on], ["200", "65", "4", "0"]);
+  for (const cold_s of GNSS_CHOICES.cold_s) {
+    for (const hot_s of GNSS_CHOICES.hot_s.filter((hot) => hot <= cold_s)) {
+      for (const hot_retries of GNSS_CHOICES.hot_retries) await station.ok(gnssCommand({ cold_s, hot_s, hot_retries, always_on: false }));
+    }
+  }
+  await station.ok(gnssCommand({ cold_s: 300, hot_s: 90, hot_retries: 2, always_on: true }));
+  const kept = await station.ok("gnss get");
+  assert.deepEqual([kept.cold_s, kept.hot_s, kept.hot_retries, kept.always_on], ["300", "90", "2", "1"]);
+  await assert.rejects(station.ok("gnss set cold_s=60 hot_s=90"), /refused/);
 });

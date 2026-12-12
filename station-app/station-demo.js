@@ -60,6 +60,7 @@ export class DemoStation {
     };
     this.sound = false;
     this.beeps = 0; // for the tests: how often the buzzer was asked to sound
+    this.gnssSettings = { always_on: 0, cold_s: 200, hot_s: 65, hot_retries: 4 };
     this.reports = [];
     this.reportId = 0;
     this.confirmed = 0;
@@ -275,6 +276,26 @@ export class DemoStation {
     if (text === "sound on" || text === "sound off") {
       this.sound = text === "sound on";
       return [`ok sound=${this.sound ? 1 : 0}`];
+    }
+    if (text === "gnss get") {
+      const g = this.gnssSettings;
+      return [
+        `ok always_on=${g.always_on} cold_s=${g.cold_s} hot_s=${g.hot_s} hot_retries=${g.hot_retries} searching=0 kind=hot ` +
+          `hot_failures=0 cold_failures=0 wait_s=0 battery_low=0 last_s=${this.live ? 9 : -1} last_kind=${this.live ? "hot" : "none"}`,
+      ];
+    }
+    if (text.startsWith("gnss set ")) {
+      const wanted = { ...this.gnssSettings };
+      for (const pair of words.slice(2)) {
+        const [name, value] = pair.split("=");
+        if (!(name in wanted) || !/^\d+$/.test(value ?? "")) return ["err usage gnss set [cold_s=] [hot_s=] [hot_retries=] [always_on=0|1]"];
+        wanted[name] = Number(value);
+      }
+      const ok = wanted.cold_s >= 30 && wanted.cold_s <= 600 && wanted.hot_s >= 10 && wanted.hot_s <= 300 &&
+        wanted.hot_s <= wanted.cold_s && wanted.hot_retries <= 10 && wanted.always_on <= 1;
+      if (!ok) return ["err refused"];
+      this.gnssSettings = wanted;
+      return ["ok"];
     }
     if (text === "sound test") {
       this.beeps++;

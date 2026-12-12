@@ -367,8 +367,17 @@ int main(int argc, char **argv)
     screen_draw_gnss(&gnss, font, picture);
     CHECK(black_pixels(picture, 0) > SCREEN_WIDTH * SCREEN_FONT_HEIGHT / 2);
     for (int row = 1; row < SCREEN_ROWS; row++) {
-        CHECK((black_pixels(picture, row) > 20) == (row != 9));
+        CHECK(black_pixels(picture, row) > 20);
     }
+    /* How long the last search took changes its row and no other. */
+    gnss.has_search = true;
+    gnss.search_seconds = 9;
+    gnss.search_hot = true;
+    screen_draw_gnss(&gnss, font, other);
+    for (int row = 0; row < SCREEN_ROWS; row++) {
+        CHECK(same_row(picture, other, row) == (row != 9));
+    }
+    gnss.has_search = false;
     gnss.fix_age_seconds = 5400;
     screen_draw_gnss(&gnss, font, other);
     for (int row = 0; row < SCREEN_ROWS; row++) {

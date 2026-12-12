@@ -139,6 +139,8 @@ Radio settings that every unit must confirm (D24), as unit B did with its first 
 | Status screen readable, 20 columns by 11 rows | B | 2026-12-11 | Readable. The GNSS line is cut off: `searching 0 sats` is too long |
 | Station app, Flash: port found, bootloader entered without a button, firmware boots | B | 2026-12-11 | Yes, on Windows with Chrome. The port picker also offers the laptop's own serial port; picking that one gives "Failed to initialize" |
 | Station app, Flash: after Connect the installer opens with the picked port at step 3; also from Chrome on an Android phone with a USB cable | | | |
+| GNSS search with a time limit (D114) | B | 2026-12-12 | Indoors, after a start: the search for a cold fix began, ended after 200 s without a fix, the state became `lost` and the receiver slept; `gnss get` gave one cold failure. A fix, a hot fix, the longer waits and the battery limit are not tried |
+| GNSS fix times (D114): outdoors, how long the first fix after a start takes, and a fix after ten minutes of sleep, read from "Took" on the GNSS screen or `gnss get`. A fix after sleep that takes as long as the first one means the receiver loses what it knows with its core rail off | | | |
 | GNSS accuracy: `accuracy_m` in `status` against the distance to a known point, under an open sky | | | |
 | `heard`: an LP1 tracker in LP1 monitor mode and a tracker's offload in LP0 station mode appear with the right address or EUI, count and signal | | | |
 | Station app, Manage, over USB: status, clock set, mode changed | B | 2026-12-11 | Yes, from Chrome on Windows. The station's clock was set and shown as in step; a mode chosen on the page shows on the station at once |

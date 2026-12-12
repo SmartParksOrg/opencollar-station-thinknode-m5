@@ -123,7 +123,7 @@ void screen_draw_identity(const screen_identity_t *identity, const uint8_t *font
 
 /** What the GNSS screen shows. */
 typedef struct {
-    const char *state;        /**< "searching", "fix", "asleep", "lost", "absent" or "off" */
+    const char *state;        /**< in a person's words: "searching", "fix", "asleep", "no fix found", "switched off" */
     uint8_t satellites;       /**< used in the fix, by the receiver's last report */
     uint16_t accuracy_m;      /**< 0 when not known */
     bool has_position;        /**< there has been a fix since start: the three fields below count */
@@ -133,6 +133,9 @@ typedef struct {
     int64_t unix_seconds;
     const char *time_source;  /**< "none", "host", "rtc" or "gnss" */
     bool always_on;           /**< the receiver does not sleep after a fix */
+    bool has_search;          /**< a search has ended in a fix since start: the two fields below count */
+    uint32_t search_seconds;  /**< how long the last such search took */
+    bool search_hot;          /**< it was for a hot fix */
 } screen_gnss_t;
 
 /** Draw the GNSS screen: how the receiver is doing, where the station is and since when. */

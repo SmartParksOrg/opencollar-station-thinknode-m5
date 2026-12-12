@@ -353,6 +353,12 @@ static void fill_status(screen_status_t *status)
     case TIMEKEEPING_GNSS_ASLEEP:
         snprintf(gnss_text, sizeof(gnss_text), "asleep %um", (unsigned)(gnss.state_seconds / 60 % 1000));
         break;
+    case TIMEKEEPING_GNSS_LOST:
+        snprintf(gnss_text, sizeof(gnss_text), "no fix %um", (unsigned)(gnss.state_seconds / 60 % 1000));
+        break;
+    case TIMEKEEPING_GNSS_BATTERY:
+        snprintf(gnss_text, sizeof(gnss_text), "low battery");
+        break;
     default:
         snprintf(gnss_text, sizeof(gnss_text), "%s %u sat", timekeeping_gnss_state_name(gnss.state), gnss.satellites);
         break;
@@ -404,6 +410,28 @@ static bool differs(const screen_status_t *a, const screen_status_t *b)
            strcmp(a->time_source, b->time_source) != 0;
 }
 
+/* How the receiver is doing, in the words of a person and not of the protocol. */
+static const char *gnss_words(timekeeping_gnss_state_t state)
+{
+    switch (state) {
+    case TIMEKEEPING_GNSS_ABSENT:
+        return "no receiver";
+    case TIMEKEEPING_GNSS_SEARCHING:
+        return "searching";
+    case TIMEKEEPING_GNSS_FIX:
+        return "fix";
+    case TIMEKEEPING_GNSS_ASLEEP:
+        return "asleep";
+    case TIMEKEEPING_GNSS_LOST:
+        return "no fix found";
+    case TIMEKEEPING_GNSS_OFF:
+        return "switched off";
+    case TIMEKEEPING_GNSS_BATTERY:
+        return "low battery";
+    }
+    return "-";
+}
+
 /* How the GNSS receiver is doing and where the device is, for the GNSS screen. */
 static void fill_gnss(screen_gnss_t *shown)
 {
@@ -411,13 +439,18 @@ static void fill_gnss(screen_gnss_t *shown)
     timekeeping_gnss(&gnss);
     timekeeping_source_t source;
     *shown = (screen_gnss_t){
-        .state = timekeeping_gnss_state_name(gnss.state),
+        .state = gnss_words(gnss.state),
         .satellites = gnss.satellites,
         .accuracy_m = gnss.accuracy_m,
         .unix_seconds = timekeeping_now(&source),
         .always_on = timekeeping_gnss_always_on(),
     };
     shown->time_source = timekeeping_source_name(source);
+    timekeeping_gnss_search_t search;
+    timekeeping_gnss_search(&search);
+    shown->has_search = search.has_last;
+    shown->search_seconds = search.last_seconds;
+    shown->search_hot = search.last_hot;
     shown->has_position = timekeeping_position(&shown->latitude_e7, &shown->longitude_e7, &shown->fix_age_seconds);
 }
 

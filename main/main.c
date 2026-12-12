@@ -197,7 +197,7 @@ void app_main(void)
     /* Bluetooth is prepared and stays off until it is switched on at the station. */
     transfer_ble_init(on_ble_line, ui_show_code);
     /* The clock chip and GNSS, when they are there. */
-    timekeeping_start();
+    timekeeping_start(ui_battery_mv, ui_usb_power);
     /* The screen and the buttons last: they show what the others do. */
     ESP_ERROR_CHECK(ui_start());
     /* Everything started: a firmware that was just installed has proven itself. */
