@@ -40,6 +40,7 @@ typedef struct {
     bool station_ready;   /**< the station mode can be chosen: key and place are set */
     bool tracker_ready;   /**< the tracker mode can be chosen: the cluster key is set */
     bool bluetooth;
+    bool bluetooth_always; /**< the setting: Bluetooth is on from the start and stays on (D118) */
     bool gnss_always_on;
     bool sound;           /**< the buzzer sounds for stored frames */
     int8_t power_dbm;

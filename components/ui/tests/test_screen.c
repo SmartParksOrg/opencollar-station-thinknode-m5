@@ -134,6 +134,13 @@ static void test_menu(void)
     context.bluetooth = true;
     menu.page = MENU_SETTINGS;
     CHECK(strcmp(label(&menu, &context, 1), "Bluetooth   on") == 0);
+    /* Bluetooth that is always on says so; choosing the line switches it off. */
+    context.bluetooth_always = true;
+    CHECK(strcmp(label(&menu, &context, 1), "Bluetooth   always") == 0);
+    context.bluetooth = false;
+    CHECK(strcmp(label(&menu, &context, 1), "Bluetooth   off") == 0);
+    context.bluetooth = true;
+    context.bluetooth_always = false;
     menu.cursor = 5;
     CHECK(menu_choose(&menu, &context) == MENU_NOTHING && menu.page == MENU_MAIN);
 

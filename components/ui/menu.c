@@ -85,7 +85,8 @@ static int page_lines(const menu_t *menu, const menu_context_t *context, line_ki
         break;
     case MENU_SETTINGS:
         LINE(LINE_OPEN_MODE, "Mode   %s", MODE_NAMES[context->mode]);
-        LINE(LINE_BLUETOOTH, "Bluetooth   %s", context->bluetooth ? "on" : "off");
+        /* Choosing it switches Bluetooth off, and with it the setting that keeps it on. */
+        LINE(LINE_BLUETOOTH, "Bluetooth   %s", !context->bluetooth ? "off" : context->bluetooth_always ? "always" : "on");
         LINE(LINE_GNSS_POWER, "GNSS   %s", context->gnss_always_on ? "always on" : "saving");
         if (context->may_transmit) {
             LINE(LINE_POWER, "LP0 power %d dBm", (int)context->power_dbm);
