@@ -273,6 +273,7 @@
   <script type="module">
     import { FlashFlow, NOTE } from "./flash-flow.js";
     import { loadInstallDialog, openNoPortPicked, requestUsbSerialPort } from "./esp-web-tools-entry.js";
+    import { requestSerialPort } from "./station-transports.js";
 
     const $ = (id) => document.getElementById(id);
     const CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -319,7 +320,7 @@
       say("");
       $("connect").classList.add("busy");
       try {
-        port = overUsb ? await requestUsbSerialPort() : await navigator.serial.requestPort();
+        port = overUsb ? await requestUsbSerialPort() : await requestSerialPort();
         if (port) flow.connect();
       } catch (error) {
         if (error.name === "NotFoundError") openNoPortPicked(connect); // no device was picked: the installer's own help

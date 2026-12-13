@@ -143,7 +143,7 @@ Radio settings that every unit must confirm (D24), as unit B did with its first 
 | Blue LED: three blinks at start, a blink for a received frame, a flash every two seconds while Bluetooth waits, steady with a host connected | B | 2026-12-11 | The blinks at start and the three Bluetooth states are as described. The blink for a frame waits for a tracker |
 | Red LED: dark on the battery by itself; flashes every five seconds below 3.5 V; the board's charging light with USB power | | | |
 | Front light: off after start, on for 30 s after a short press on A, dimmed by the knob | B | 2026-12-11 | Yes; a second press restarts the 30 s; a press on a current screen does not refresh it |
-| Status screen readable, 20 columns by 11 rows | B | 2026-12-11 | Readable. The GNSS line is cut off: `searching 0 sats` is too long |
+| Status screen readable, 20 columns by 11 rows | B | 2026-12-11 | Readable. The GNSS line was cut off: `searching 0 sats` was too long. It says `searching` since 2026-12-13, not seen on a unit yet |
 | Station app, Flash: port found, bootloader entered without a button, firmware boots | B | 2026-12-11 | Yes, on Windows with Chrome. The port picker also offers the laptop's own serial port; picking that one gives "Failed to initialize" |
 | Station app, Flash: after Connect the installer opens with the picked port at step 3; also from Chrome on an Android phone with a USB cable | | | |
 | GNSS search with a time limit (D114) | B | 2026-12-12 | Indoors, after a start: the search for a cold fix began, ended after 200 s without a fix, the state became `lost` and the receiver slept; `gnss get` gave one cold failure. A fix, a hot fix, the longer waits and the battery limit are not tried |

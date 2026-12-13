@@ -371,7 +371,8 @@ static void fill_status(screen_status_t *status)
         snprintf(gnss_text, sizeof(gnss_text), "low battery");
         break;
     default:
-        snprintf(gnss_text, sizeof(gnss_text), "%s %u sat", timekeeping_gnss_state_name(gnss.state), gnss.satellites);
+        /* The row has 14 columns after its label: no room for a count, which the GNSS screen shows. */
+        snprintf(gnss_text, sizeof(gnss_text), "searching");
         break;
     }
 
