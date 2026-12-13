@@ -44,6 +44,31 @@ typedef struct {
     uint8_t type;             /**< high nibble firmware type, low nibble hardware type */
 } tracker_status_t;
 
+/* The error bits of a status message that mean something on an M5; a collar has four more. */
+#define TRACKER_ERROR_GNSS     0x04 /* no GNSS receiver answers */
+#define TRACKER_ERROR_BATTERY  0x10 /* the battery is nearly empty */
+#define TRACKER_ERROR_GNSS_FIX 0x20 /* the last search for a fix found none */
+#define TRACKER_ERROR_FLASH    0x40 /* the flash did not keep a message */
+
+/** What the device knows to be wrong with itself when it makes a status message. */
+typedef struct {
+    bool gnss_absent;
+    bool gnss_fix_failed;
+    bool battery_low;
+    bool flash_failed;
+} tracker_health_t;
+
+/** The errors byte of a status message (D119). */
+uint8_t tracker_status_errors(const tracker_health_t *health);
+
+/**
+ * Whether a status message is made now. Never during a visit, and never without the time
+ * (D120): the one that is due waits. `first_due` is the message of the start, which is made
+ * whatever the interval; an interval of 0 means no others.
+ */
+bool tracker_status_due(bool idle, bool has_time, bool first_due, uint32_t interval_seconds, int64_t now_ms,
+                        int64_t next_ms);
+
 /** The status message of port 4 (0xF4). Writes TRACKER_MESSAGE_BYTES. */
 void tracker_message_status(const tracker_status_t *status, uint8_t out[TRACKER_MESSAGE_BYTES]);
 

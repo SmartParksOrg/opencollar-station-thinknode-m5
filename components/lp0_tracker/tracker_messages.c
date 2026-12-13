@@ -19,6 +19,19 @@ static uint8_t scaled(int16_t centi)
     return (uint8_t)(((limited + 10000) * 255 + 10000) / 20000);
 }
 
+uint8_t tracker_status_errors(const tracker_health_t *health)
+{
+    return (uint8_t)((health->gnss_absent ? TRACKER_ERROR_GNSS : 0) | (health->battery_low ? TRACKER_ERROR_BATTERY : 0) |
+                     (health->gnss_fix_failed ? TRACKER_ERROR_GNSS_FIX : 0) |
+                     (health->flash_failed ? TRACKER_ERROR_FLASH : 0));
+}
+
+bool tracker_status_due(bool idle, bool has_time, bool first_due, uint32_t interval_seconds, int64_t now_ms,
+                        int64_t next_ms)
+{
+    return idle && has_time && (first_due || interval_seconds != 0) && now_ms >= next_ms;
+}
+
 void tracker_message_status(const tracker_status_t *status, uint8_t out[TRACKER_MESSAGE_BYTES])
 {
     const uint32_t battery = status->battery_mv < 2500 ? 0 : (status->battery_mv - 2500u) / 10u;

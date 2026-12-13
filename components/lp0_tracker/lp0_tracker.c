@@ -68,6 +68,7 @@ static uint16_t s_counter;
 static uint16_t s_counter_end;
 static int64_t s_next_status_ms;
 static bool s_first_status_due;  /* the status message of the start has not been made yet */
+static bool s_flash_failed;      /* a message was not kept, and no status message has said so yet */
 static int64_t s_next_position_ms;
 static int64_t s_next_visit_ms;
 static const char *s_last_visit; /* how the last visit ended; NULL before the first */
@@ -86,20 +87,34 @@ static int64_t now_ms(void)
 
 /* ---- the messages ---- */
 
-/* Keep a message in the log, for the tracker's stations and for a host. */
-static void queue_message(uint8_t port, const uint8_t message[TRACKER_MESSAGE_BYTES], const char *what)
+/* Whether the device knows what time it is: without it a message has no place in time (D120). */
+static bool has_time(void)
 {
+    timekeeping_source_t source = TIMEKEEPING_NONE;
+    timekeeping_now(&source);
+    return source != TIMEKEEPING_NONE;
+}
+
+/* Keep a message in the log, for the tracker's stations and for a host. Returns whether it is kept. */
+static bool queue_message(uint8_t port, const uint8_t message[TRACKER_MESSAGE_BYTES], const char *what)
+{
+    if (!has_time()) {
+        ESP_LOGW(TAG, "no %s: the device does not know the time", what);
+        return false;
+    }
     tracker_record_t record = {.port = port, .unix_seconds = (uint32_t)timekeeping_now(NULL)};
     memcpy(record.message, message, TRACKER_MESSAGE_BYTES);
     const uint32_t overwritten = s_log.overwritten;
     if (tlog_append(&s_log, &record, NULL) != 0) {
         ESP_LOGE(TAG, "the flash did not keep a %s", what);
-        return;
+        s_flash_failed = true;
+        return false;
     }
     if (s_log.overwritten != overwritten) {
         ESP_LOGW(TAG, "the log is full: %lu messages no station had made room for new ones",
                  (unsigned long)(s_log.overwritten - overwritten));
     }
+    return true;
 }
 
 /* Why the chip last started, in the bits a collar uses for it. */
@@ -127,8 +142,19 @@ static void queue_status(void)
     if (s_temperature == NULL || temperature_sensor_get_celsius(s_temperature, &celsius) != ESP_OK) {
         celsius = 0;
     }
+    timekeeping_gnss_t gnss;
+    timekeeping_gnss(&gnss);
+    timekeeping_gnss_search_t search;
+    timekeeping_gnss_search(&search);
+    const tracker_health_t health = {
+        .gnss_absent = gnss.state == TIMEKEEPING_GNSS_ABSENT,
+        .gnss_fix_failed = search.hot_failures + search.cold_failures > 0,
+        .battery_low = search.battery_low,
+        .flash_failed = s_flash_failed,
+    };
     const tracker_status_t status = {
         .reset = reset_bits(),
+        .errors = tracker_status_errors(&health),
         .battery_mv = s_battery_mv != NULL ? s_battery_mv() : 0,
         .temperature_centi = (int16_t)(celsius * 100),
         .uptime_seconds = (uint32_t)(esp_timer_get_time() / 1000000),
@@ -139,7 +165,10 @@ static void queue_status(void)
     };
     uint8_t message[TRACKER_MESSAGE_BYTES];
     tracker_message_status(&status, message);
-    queue_message(TRACKER_PORT_STATUS, message, "status message");
+    if (queue_message(TRACKER_PORT_STATUS, message, "status message")) {
+        /* This message carries the news of a failed write, if there was one. */
+        s_flash_failed = false;
+    }
 }
 
 /* The GNSS fix the tracker asked for, as a position message. */
@@ -676,8 +705,9 @@ void lp0_tracker_tick(void)
         /* A message is written to flash between visits only: a write, and now and then the
            erasing of a sector, must not hold up the turns of a visit. One that is due waits. */
         const bool idle = s_tracker.phase == LP0_TRACKER_IDLE;
-        /* The one at the start is made whatever the interval, also when that is "never". */
-        if (idle && (s_first_status_due || s_settings.status_seconds != 0) && now >= s_next_status_ms) {
+        /* The one at the start is made whatever the interval, also when that is "never". A device
+           that does not know the time makes none: the one that is due is made when it does. */
+        if (tracker_status_due(idle, has_time(), s_first_status_due, s_settings.status_seconds, now, s_next_status_ms)) {
             s_first_status_due = false;
             s_next_status_ms = now + (int64_t)s_settings.status_seconds * 1000;
             queue_status();
