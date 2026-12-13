@@ -16,7 +16,7 @@ There is no release yet. After the first release, only the latest tagged release
 | --- | --- |
 | Received frames | Frames heard passively are printed over USB serial and not stored. Frames of an LP0 offload are stored in flash, in the `frames` partition, until a host has taken them; each inner frame is still encrypted under the tracker's own keys |
 | DevAddr of trackers in range | In clear text in every frame |
-| Cluster master key | Not present in the default firmware. In the LP0 station variant: in the `cfg` partition, in the clear. It is set and can be read back in the clear, over the cable or over Bluetooth by a host that gave the code on the screen (D68, D87) |
+| Cluster master key | Not present in the default firmware. In the LP0 station variant: in the `cfg` partition, in the clear. It is set and can be read back in the clear, over the cable or over Bluetooth by a host that gave the code on the screen, or by any host nearby when the station is set to ask for no code (D68, D87, D118) |
 | The station's own position | With a GNSS fix, every station line carries where the station was when it received the frame (D66). A track of its own is not stored |
 | Device keys of trackers, LP1 session keys | Never; they do not leave the server. A device set up as an LP0 tracker (D92) holds a device address and session keys, made by the device itself or given by its user, in the `cfg` partition in the clear, readable back like the cluster key. Give it an address and keys of its own, never those of another tracker |
 
@@ -24,11 +24,18 @@ A station cannot decrypt the frames it carries. A person who holds a station can
 
 ## Bluetooth
 
-Bluetooth is off until someone switches it on at the station, and it switches itself off again. A host must give the four-digit code that the station shows on its screen, new each time Bluetooth is switched on; only then does the station take commands, which include reading and setting the cluster key, erasing frames and installing firmware. Three wrong codes switch Bluetooth off.
+By default Bluetooth is off until someone switches it on at the station, and it switches itself off again after ten minutes without a host. A host must give the four-digit code that the station shows on its screen, new each time Bluetooth is switched on; only then does the station take commands, which include reading and setting the cluster key, erasing frames and installing firmware. Three wrong codes switch Bluetooth off.
+
+Two settings change that, for a station in a remote place (D118). Both are off at first, and both are set over the cable or by a host that is already let in.
+
+- **Always on.** Bluetooth is on from the start and does not switch itself off. A host still needs the code, and the code shows only after a long press on button A, so someone must still be at the station.
+- **Without a code.** A host that connects may give every command at once. Anyone within Bluetooth range can then read and set the cluster key, erase frames and install firmware, without touching the station.
+
+With both on, the station is open to anyone nearby at any time. Use that only where nobody else comes, and know that the cluster key is then as public as the place.
 
 There is no pairing and the link is not encrypted (D87 in `docs/decisions.md`), as with the OpenCollar trackers. Someone who listens to the radio link nearby while a host is connected can read what passes, the code and the cluster key included. Set or show the key over the cable where that matters.
 
-A person who holds the station can switch Bluetooth on and read the code: holding the station is holding its commands, as it is with the cable.
+A person who holds the station can switch Bluetooth on and read the code: holding the station is holding its commands, as it is with the cable. The Bluetooth line of the device's menu switches Bluetooth off, and the always-on setting with it.
 
 ## A lost or stolen station
 
