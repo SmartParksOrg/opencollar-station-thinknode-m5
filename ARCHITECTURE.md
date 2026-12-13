@@ -95,7 +95,7 @@ The processor is always awake. Two parts sleep:
 - **The radio**, while the LP0 station waits for a tracker: it listens for a short time and sleeps for a longer one, timed to the wake preamble of a DISCOVER (D65). A sleeping radio is woken before any command. In a visit, and in the passive modes, it listens without end.
 - **The GNSS receiver**, after a search: it sleeps half an hour and then searches again, unless it is set to stay awake (D95). A search ends at a fix or at its time limit, short for a hot fix and long for a cold one; cold fixes that keep failing are tried less often, and a battery below 3.3 V stops the searching (D114).
 
-Bluetooth is not started until it is asked for (D54).
+Bluetooth is not started until it is asked for (D54), unless the station is set to have it always on: then it shows itself about once a second and the controller sleeps between its events (D118).
 
 ## Station app
 
