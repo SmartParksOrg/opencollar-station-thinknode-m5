@@ -87,6 +87,8 @@ All notable changes to this firmware are recorded here. The format follows [Keep
 
 ### Fixed
 
+- The GNSS line of the status screen fits its row: a receiver that searches shows "searching", without the satellite count that was cut off. The GNSS screen shows the count. Not seen on a unit.
+- The station app's port list offers USB serial adapters only (D121), on the Flash page and the Manage page. Before, it also offered a computer's built-in serial port, and picking it gave "Failed to initialize". Not tried in a browser with a unit.
 - The device menu can switch off Bluetooth that is always on: its Bluetooth line shows "always", and choosing it switches Bluetooth and the setting off. Before, the line only opened and closed the ten minutes.
 - The Bluetooth code no longer holds the screen until a host gives it: a press on button B puts it away, and ends what it stands for. Before, button B did nothing while the code showed.
 - The Manage page on a phone: a label of two lines no longer pushes its field below the one beside it, the four mode buttons take two rows so that no name is cut, and the tracker EUI has the whole width.

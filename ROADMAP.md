@@ -6,7 +6,7 @@ The sequence proves the radio link and the Protect round trip with the least cod
 
 ## Where the bench stands
 
-Unit A is an LP0 tracker with an address and keys of its own; unit B is an LP0 station. On the evening of 2026-12-11 unit A offloaded its reports to unit B, 38 frames in all, each stored on the station and confirmed to the tracker, both at 22 dBm on one desk. That is this firmware's tracker against this firmware's station; a real tracker has not been tried. Unit B's export is read by Protect and Protect Go from their commits `51c6f98` and `1f11871` on; neither is deployed or released yet. Each row of what was seen is in the results table of `docs/hardware/thinknode-m5.md`.
+Unit A is an LP0 tracker with an address and keys of its own; unit B is an LP0 station. On the evening of 2026-12-11 unit A offloaded its reports to unit B, 38 frames in all, each stored on the station and confirmed to the tracker, both at 22 dBm on one desk. That is this firmware's tracker against this firmware's station; a real tracker has not been tried. Unit B's export is read by Protect and Protect Go from their commits `51c6f98` and `1f11871` on. Protect on the dev server runs that code since 2026-12-13; Protect Go has no release with it yet. Each row of what was seen is in the results table of `docs/hardware/thinknode-m5.md`.
 
 On 2026-12-12 the firmware got its screens beside the status (offload, GNSS, identity), Bluetooth commands in a task of their own, and GNSS searches with a time limit, hot or cold; the Manage page got the whole tracker log and a GNSS card. Of these, the screens and Bluetooth with many stored frames are tried on a unit, and one cold search that ended at its limit. 
 
@@ -29,8 +29,6 @@ Found on the bench and not fixed yet:
 
 | What | Where |
 | --- | --- |
-| The GNSS line of the status screen is cut off: `searching 0 sats` is longer than the 20 columns | `components/ui` |
-| The Flash page's port list also offers a computer's built-in serial port; picking it gives "Failed to initialize". The list can be limited to USB serial chips | `station-app/index.html` |
 | The flash runs in DIO mode at 80 MHz, though the chip has quad flash; the processor runs at 160 MHz. Neither is a fault | `sdkconfig.defaults` |
 | The 8 MB of PSRAM is not used | `sdkconfig.defaults` |
 | `tools/station.py` needs a serial port of Linux or macOS; on Windows the station is reached with the Manage page | `tools/` |

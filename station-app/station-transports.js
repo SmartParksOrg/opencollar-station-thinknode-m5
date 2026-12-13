@@ -13,9 +13,15 @@ const BLE_PIECE_BYTES = 180;
 export const serialSupported = () => "serial" in navigator;
 export const bluetoothSupported = () => "bluetooth" in navigator;
 
-/** The browser asks which port; the station's is the USB serial adapter of the M5. */
+/** The makers of USB serial adapters the installer knows: FTDI, Silicon Labs and WCH, twice (D121). */
+export const USB_SERIAL_FILTERS = [0x0403, 0x10c4, 0x1a86, 0x4348].map((usbVendorId) => ({ usbVendorId }));
+
+/** The browser asks which port, and lists USB serial adapters only: a computer's own serial port is no M5. */
+export const requestSerialPort = () => navigator.serial.requestPort({ filters: USB_SERIAL_FILTERS });
+
+/** Opens the port the person picks; the station's is the USB serial adapter of the M5. */
 export async function connectSerial() {
-  const port = await navigator.serial.requestPort();
+  const port = await requestSerialPort();
   await port.open({ baudRate: BAUD });
   const transport = { kind: "USB", onLine: () => {}, onClosed: () => {} };
   const splitter = new LineSplitter((line) => transport.onLine(line));
