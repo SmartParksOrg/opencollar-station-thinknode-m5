@@ -67,6 +67,35 @@ static void test_messages(void)
     CHECK(equals_hex(message, sizeof(message), "930e01000000fffffffffeffffff0000"));
 }
 
+static void test_what_is_wrong(void)
+{
+    /* Nothing wrong, no bits. Each fault has the bit a collar gives it. */
+    CHECK(tracker_status_errors(&(tracker_health_t){0}) == 0x00);
+    CHECK(tracker_status_errors(&(tracker_health_t){.gnss_absent = true}) == 0x04);
+    CHECK(tracker_status_errors(&(tracker_health_t){.battery_low = true}) == 0x10);
+    CHECK(tracker_status_errors(&(tracker_health_t){.gnss_fix_failed = true}) == 0x20);
+    CHECK(tracker_status_errors(&(tracker_health_t){.flash_failed = true}) == 0x40);
+    CHECK(tracker_status_errors(&(tracker_health_t){true, true, true, true}) == 0x74);
+    /* The byte is the fourth of the message. */
+    uint8_t message[TRACKER_MESSAGE_BYTES];
+    tracker_message_status(&(tracker_status_t){.errors = 0x24}, message);
+    CHECK(message[3] == 0x24);
+}
+
+static void test_when_a_status_is_due(void)
+{
+    /* At its time, between visits, with the time known. */
+    CHECK(tracker_status_due(true, true, false, 1800, 5000, 5000));
+    CHECK(!tracker_status_due(true, true, false, 1800, 4999, 5000));
+    CHECK(!tracker_status_due(false, true, false, 1800, 5000, 5000));
+    /* A device that does not know the time makes none, however late; it does once it knows. */
+    CHECK(!tracker_status_due(true, false, true, 1800, 900000, 5000));
+    CHECK(tracker_status_due(true, true, true, 1800, 900000, 5000));
+    /* An interval of 0 is "never", but for the one of the start. */
+    CHECK(!tracker_status_due(true, true, false, 0, 5000, 5000));
+    CHECK(tracker_status_due(true, true, true, 0, 5000, 5000));
+}
+
 static void test_records(void)
 {
     static tracker_record_t records[TRACKER_FRAME_RECORDS + 1];
@@ -153,6 +182,8 @@ static void test_lorawan(void)
 int main(void)
 {
     test_messages();
+    test_what_is_wrong();
+    test_when_a_status_is_due();
     test_records();
     test_waiting_for_a_fix();
     test_an_address_of_its_own();
